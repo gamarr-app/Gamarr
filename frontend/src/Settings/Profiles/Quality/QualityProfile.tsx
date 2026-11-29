@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { Error } from 'App/State/AppSectionState';
 import Card from 'Components/Card';
 import Label from 'Components/Label';
 import IconButton from 'Components/Link/IconButton';
@@ -24,8 +25,19 @@ interface QualityProfileProps {
   cutoff: number;
   items: QualityItem[];
   isDeleting: boolean;
+  deleteError?: Error | null;
   onConfirmDeleteQualityProfile: (id: number) => void;
   onCloneQualityProfilePress: (id: number) => void;
+}
+
+function getDeleteErrorMessage(error: Error) {
+  const json = error.responseJSON;
+
+  if (json && !Array.isArray(json) && json.message) {
+    return json.message;
+  }
+
+  return translate('DeleteQualityProfileFailed');
 }
 
 function QualityProfile({
@@ -35,6 +47,7 @@ function QualityProfile({
   cutoff,
   items,
   isDeleting,
+  deleteError,
   onConfirmDeleteQualityProfile,
   onCloneQualityProfilePress,
 }: QualityProfileProps) {
@@ -42,6 +55,15 @@ function QualityProfile({
     useState(false);
   const [isDeleteQualityProfileModalOpen, setIsDeleteQualityProfileModalOpen] =
     useState(false);
+
+  const [deleteAttempted, setDeleteAttempted] = useState(false);
+
+  // A failed delete (e.g. the profile is in use) must be shown, otherwise the
+  // button looks like it did nothing.
+  const failureMessage =
+    deleteAttempted && !isDeleting && deleteError
+      ? getDeleteErrorMessage(deleteError)
+      : null;
 
   const handleEditQualityProfilePress = useCallback(() => {
     setIsEditQualityProfileModalOpen(true);
@@ -53,14 +75,17 @@ function QualityProfile({
 
   const handleDeleteQualityProfilePress = useCallback(() => {
     setIsEditQualityProfileModalOpen(false);
+    setDeleteAttempted(false);
     setIsDeleteQualityProfileModalOpen(true);
   }, []);
 
   const handleDeleteQualityProfileModalClose = useCallback(() => {
+    setDeleteAttempted(false);
     setIsDeleteQualityProfileModalOpen(false);
   }, []);
 
   const handleConfirmDeleteQualityProfile = useCallback(() => {
+    setDeleteAttempted(true);
     onConfirmDeleteQualityProfile(id);
   }, [id, onConfirmDeleteQualityProfile]);
 
@@ -156,7 +181,14 @@ function QualityProfile({
         isOpen={isDeleteQualityProfileModalOpen}
         kind={kinds.DANGER}
         title={translate('DeleteQualityProfile')}
-        message={translate('DeleteQualityProfileMessageText', { name })}
+        message={
+          <div>
+            <div>{translate('DeleteQualityProfileMessageText', { name })}</div>
+            {failureMessage ? (
+              <div className={styles.deleteError}>{failureMessage}</div>
+            ) : null}
+          </div>
+        }
         confirmLabel={translate('Delete')}
         isSpinning={isDeleting}
         onConfirm={handleConfirmDeleteQualityProfile}

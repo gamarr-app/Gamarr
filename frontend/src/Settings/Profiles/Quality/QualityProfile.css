@@ -36,3 +36,8 @@
   margin: 0;
   border: none;
 }
+
+.deleteError {
+  margin-top: 15px;
+  color: var(--dangerColor);
+}
