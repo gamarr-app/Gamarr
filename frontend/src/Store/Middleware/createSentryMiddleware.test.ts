@@ -33,4 +33,38 @@ describe('cleanseData', () => {
       eventFor("Cannot destructure property 'title' of 'r' as it is undefined.")
     ).not.toBeNull();
   });
+
+  function eventThrownFrom(filenames: string[]) {
+    const event = {
+      exception: {
+        values: [
+          {
+            value: 'Failed to connect to MetaMask',
+            stacktrace: {
+              frames: filenames.map((filename) => ({ filename })),
+            },
+          },
+        ],
+      },
+    };
+
+    return cleanseData(event as sentry.ErrorEvent, {} as sentry.EventHint);
+  }
+
+  it('drops errors thrown by a browser extension script', () => {
+    expect(
+      eventThrownFrom([
+        'chrome-extension://nkbihfbeogaeaoehlefnkodbefgpgknn/scripts/inpage.js',
+      ])
+    ).toBeNull();
+  });
+
+  it('keeps our errors when an extension only wrapped our code', () => {
+    expect(
+      eventThrownFrom([
+        'moz-extension://abc/content.js',
+        'http://localhost:6767/frontend_src_bootstrap_tsx.js',
+      ])
+    ).not.toBeNull();
+  });
 });

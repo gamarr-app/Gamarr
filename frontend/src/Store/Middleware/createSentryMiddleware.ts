@@ -27,6 +27,24 @@ const IgnoreErrors: RegExp[] = [
   /Server timeout elapsed without receiving a message from the server/,
 ];
 
+// Browser extensions (wallets, ad blockers, password managers) inject scripts
+// into every page they run on, and their errors surface through our
+// window.onerror/unhandledrejection hooks. An error thrown by an extension's
+// own script is not a fault in Gamarr and nothing here can fix it. Judge by
+// the frame that threw (the last one): an extension frame further down the
+// stack only means it wrapped one of our functions, and our error must stay.
+const ExtensionUrl =
+  /^(chrome|moz|safari|safari-web|ms-browser)-extension:\/\//;
+
+function isThrownByBrowserExtension(event: sentry.ErrorEvent): boolean {
+  return (event.exception?.values ?? []).some((exception) => {
+    const frames = exception.stacktrace?.frames;
+    const thrower = frames?.[frames.length - 1];
+
+    return !!thrower?.filename && ExtensionUrl.test(thrower.filename);
+  });
+}
+
 function cleanseUrl(url: string): string {
   const properties = parseUrl(url);
 
@@ -41,6 +59,11 @@ export function cleanseData(
   event: sentry.ErrorEvent,
   hint: sentry.EventHint
 ): sentry.ErrorEvent | null {
+  // Must run before the frames are cleansed: cleanseUrl drops the scheme.
+  if (isThrownByBrowserExtension(event)) {
+    return null;
+  }
+
   const result = _.cloneDeep(event);
 
   const error = hint?.originalException as Error | undefined;
