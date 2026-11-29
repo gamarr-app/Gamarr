@@ -10,6 +10,8 @@ namespace NzbDrone.Core.Organizer
     {
         SampleResult GetGameSample(NamingConfig nameSpec);
         string GetGameFolderSample(NamingConfig nameSpec);
+        string GetUpdateSample(NamingConfig nameSpec);
+        string GetDlcSample(NamingConfig nameSpec);
     }
 
     public class FileNameSampleService : IFilenameSampleService
@@ -80,11 +82,21 @@ namespace NzbDrone.Core.Organizer
             return _buildFileNames.GetGameFolder(_game, nameSpec);
         }
 
-        private string BuildSample(Game game, GameFile gameFile, NamingConfig nameSpec)
+        public string GetUpdateSample(NamingConfig nameSpec)
+        {
+            return BuildSample(_game, _gameFile, nameSpec, ComponentNameContext.ForUpdate(new GameVersion(1, 5)));
+        }
+
+        public string GetDlcSample(NamingConfig nameSpec)
+        {
+            return BuildSample(_game, _gameFile, nameSpec, ComponentNameContext.ForDlc("The Game: The Expansion"));
+        }
+
+        private string BuildSample(Game game, GameFile gameFile, NamingConfig nameSpec, ComponentNameContext component = null)
         {
             try
             {
-                return _buildFileNames.BuildFileName(game, gameFile, nameSpec, _customFormats);
+                return _buildFileNames.BuildFileName(game, gameFile, nameSpec, _customFormats, component);
             }
             catch (NamingFormatException)
             {

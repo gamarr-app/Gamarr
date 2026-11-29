@@ -11217,6 +11217,14 @@
           "gameFolderFormat": {
             "type": "string",
             "nullable": true
+          },
+          "updateFileFormat": {
+            "type": "string",
+            "nullable": true
+          },
+          "dlcFileFormat": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false

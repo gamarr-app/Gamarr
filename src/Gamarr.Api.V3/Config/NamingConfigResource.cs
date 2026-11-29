@@ -11,5 +11,7 @@ namespace Gamarr.Api.V3.Config
         public ColonReplacementFormat ColonReplacementFormat { get; set; }
         public string StandardGameFormat { get; set; }
         public string GameFolderFormat { get; set; }
+        public string UpdateFileFormat { get; set; }
+        public string DlcFileFormat { get; set; }
     }
 }

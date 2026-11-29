@@ -42,8 +42,15 @@ function createNamingSelector() {
 }
 
 interface NamingModalOptions {
-  name: keyof Pick<NamingConfig, 'standardGameFormat' | 'gameFolderFormat'>;
+  name: keyof Pick<
+    NamingConfig,
+    | 'standardGameFormat'
+    | 'gameFolderFormat'
+    | 'updateFileFormat'
+    | 'dlcFileFormat'
+  >;
   game?: boolean;
+  component?: 'update' | 'dlc';
   additional?: boolean;
 }
 
@@ -99,6 +106,28 @@ function Naming() {
     });
   }, [setNamingModalOpen, setNamingModalOptions]);
 
+  const onUpdateNamingModalOpenClick = useCallback(() => {
+    setNamingModalOpen();
+
+    setNamingModalOptions({
+      name: 'updateFileFormat',
+      game: true,
+      component: 'update',
+      additional: true,
+    });
+  }, [setNamingModalOpen, setNamingModalOptions]);
+
+  const onDlcNamingModalOpenClick = useCallback(() => {
+    setNamingModalOpen();
+
+    setNamingModalOptions({
+      name: 'dlcFileFormat',
+      game: true,
+      component: 'dlc',
+      additional: true,
+    });
+  }, [setNamingModalOpen, setNamingModalOptions]);
+
   const onGameFolderNamingModalOpenClick = useCallback(() => {
     setNamingModalOpen();
 
@@ -108,6 +137,10 @@ function Naming() {
   }, [setNamingModalOpen, setNamingModalOptions]);
 
   const renameGames = hasSettings && settings.renameGames.value;
+  // The No-Intro and Ownfoil profiles name files from the catalog / title id,
+  // so the update and DLC formats only apply to the Gamarr profile.
+  const showComponentFormats =
+    renameGames && hasSettings && settings.renameProfile.value === 'gamarr';
   const replaceIllegalCharacters =
     hasSettings && settings.replaceIllegalCharacters.value;
 
@@ -141,6 +174,8 @@ function Naming() {
 
   const standardGameFormatHelpTexts = [];
   const standardGameFormatErrors = [];
+  const updateFileFormatHelpTexts = [translate('UpdateFileFormatHelpText')];
+  const dlcFileFormatHelpTexts = [translate('DlcFileFormatHelpText')];
   const gameFolderFormatHelpTexts = [];
   const gameFolderFormatErrors = [];
 
@@ -153,6 +188,18 @@ function Naming() {
       standardGameFormatErrors.push({
         message: translate('GameInvalidFormat'),
       });
+    }
+
+    if (examples.updateExample) {
+      updateFileFormatHelpTexts.push(
+        `${translate('Example')}: ${examples.updateExample}`
+      );
+    }
+
+    if (examples.dlcExample) {
+      dlcFileFormatHelpTexts.push(
+        `${translate('Example')}: ${examples.dlcExample}`
+      );
     }
 
     if (examples.gameFolderExample) {
@@ -248,6 +295,46 @@ function Naming() {
                   ...standardGameFormatErrors,
                   ...settings.standardGameFormat.errors,
                 ]}
+              />
+            </FormGroup>
+          ) : null}
+
+          {showComponentFormats ? (
+            <FormGroup size={sizes.LARGE}>
+              <FormLabel>{translate('UpdateFileFormat')}</FormLabel>
+
+              <FormInputGroup
+                inputClassName={styles.namingInput}
+                type={inputTypes.TEXT}
+                name="updateFileFormat"
+                buttons={
+                  <FormInputButton onPress={onUpdateNamingModalOpenClick}>
+                    ?
+                  </FormInputButton>
+                }
+                onChange={handleInputChange}
+                {...settings.updateFileFormat}
+                helpTexts={updateFileFormatHelpTexts}
+              />
+            </FormGroup>
+          ) : null}
+
+          {showComponentFormats ? (
+            <FormGroup size={sizes.LARGE}>
+              <FormLabel>{translate('DlcFileFormat')}</FormLabel>
+
+              <FormInputGroup
+                inputClassName={styles.namingInput}
+                type={inputTypes.TEXT}
+                name="dlcFileFormat"
+                buttons={
+                  <FormInputButton onPress={onDlcNamingModalOpenClick}>
+                    ?
+                  </FormInputButton>
+                }
+                onChange={handleInputChange}
+                {...settings.dlcFileFormat}
+                helpTexts={dlcFileFormatHelpTexts}
               />
             </FormGroup>
           ) : null}
