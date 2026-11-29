@@ -83,6 +83,33 @@ const fileNameTokens = [
   },
 ];
 
+const updateFileNameTokens = [
+  {
+    token: '{Game Title} - {Update Version}',
+    example: 'The Game - Title - v1.5',
+  },
+  {
+    token: 'Updates/{Game Title} - {[Update Version]}{[Quality Full]}',
+    example: 'Updates/The Game - Title - [v1.5]',
+  },
+];
+
+const dlcFileNameTokens = [
+  { token: '{DLC Title}', example: 'The Game - The Expansion' },
+  {
+    token: 'DLC/{Game Title} - {DLC Title}',
+    example: 'DLC/The Game - Title - The Expansion',
+  },
+];
+
+const updateTokens = [{ token: '{Update Version}', example: 'v1.5' }];
+
+const dlcTokens = [
+  { token: '{DLC Title}', example: 'The Game: The Expansion' },
+  { token: '{DLC CleanTitle}', example: 'The Game The Expansion' },
+  { token: '{DLC Title:30}', example: 'The Game: The Expansio...' },
+];
+
 const gameTokens = [
   { token: '{Game Title}', example: "Game's Title", footNotes: '1' },
   { token: '{Game Title:DE}', example: 'Spieltitel', footNotes: '1' },
@@ -155,9 +182,16 @@ const originalTokens = [
 
 interface NamingModalProps {
   isOpen: boolean;
-  name: keyof Pick<NamingConfig, 'standardGameFormat' | 'gameFolderFormat'>;
+  name: keyof Pick<
+    NamingConfig,
+    | 'standardGameFormat'
+    | 'gameFolderFormat'
+    | 'updateFileFormat'
+    | 'dlcFileFormat'
+  >;
   value: string;
   game?: boolean;
+  component?: 'update' | 'dlc';
   additional?: boolean;
   onInputChange: ({ name, value }: { name: string; value: string }) => void;
   onModalClose: () => void;
@@ -169,6 +203,7 @@ function NamingModal(props: NamingModalProps) {
     name,
     value,
     game = false,
+    component,
     additional = false,
     onInputChange,
     onModalClose,
@@ -256,7 +291,62 @@ function NamingModal(props: NamingModalProps) {
             />
           </div>
 
-          {game ? (
+          {component ? (
+            <FieldSet legend={translate('FileNames')}>
+              <div className={styles.groups}>
+                {(component === 'update'
+                  ? updateFileNameTokens
+                  : dlcFileNameTokens
+                ).map(({ token, example }) => (
+                  <NamingOption
+                    key={token}
+                    token={token}
+                    example={example}
+                    isFullFilename={true}
+                    tokenSeparator={tokenSeparator}
+                    tokenCase={tokenCase}
+                    size={sizes.LARGE}
+                    onPress={handleOptionPress}
+                  />
+                ))}
+              </div>
+
+              <div className={styles.footNote}>
+                <InlineMarkdown
+                  data={translate(
+                    component === 'update'
+                      ? 'UpdateFileFormatFootNote'
+                      : 'DlcFileFormatFootNote'
+                  )}
+                />
+              </div>
+            </FieldSet>
+          ) : null}
+
+          {component ? (
+            <FieldSet
+              legend={translate(
+                component === 'update' ? 'UpdateTokens' : 'DlcTokens'
+              )}
+            >
+              <div className={styles.groups}>
+                {(component === 'update' ? updateTokens : dlcTokens).map(
+                  ({ token, example }) => (
+                    <NamingOption
+                      key={token}
+                      token={token}
+                      example={example}
+                      tokenSeparator={tokenSeparator}
+                      tokenCase={tokenCase}
+                      onPress={handleOptionPress}
+                    />
+                  )
+                )}
+              </div>
+            </FieldSet>
+          ) : null}
+
+          {game && !component ? (
             <FieldSet legend={translate('FileNames')}>
               <div className={styles.groups}>
                 {fileNameTokens.map(({ token, example }) => (

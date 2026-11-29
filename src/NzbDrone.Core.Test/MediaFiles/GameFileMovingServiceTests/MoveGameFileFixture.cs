@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using FizzWare.NBuilder;
 using FluentAssertions;
 using Moq;
 using NUnit.Framework;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
+using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.Events;
 using NzbDrone.Core.Messaging.Events;
@@ -86,6 +89,34 @@ namespace NzbDrone.Core.Test.MediaFiles.GameFileMovingServiceTests
                   .Throws<InvalidOperationException>();
 
             Subject.MoveGameFile(_gameFile, _localGame);
+        }
+
+        [Test]
+        public void should_name_a_file_imported_alongside_the_base_through_the_import_name_builder()
+        {
+            // An update/DLC release has no component link yet, so the builder is
+            // handed the release to find out what it is (#271).
+            _localGame.ImportSubfolder = Path.Combine("Updates", "v1.5");
+
+            Mocker.GetMock<IBuildFileNames>()
+                  .Setup(s => s.BuildImportFileName(It.IsAny<Game>(), It.IsAny<GameFile>(), _localGame, It.IsAny<List<CustomFormat>>()))
+                  .Returns(Path.Combine("Updates", "Game - v1.5"));
+
+            Subject.MoveGameFile(_gameFile, _localGame);
+
+            Mocker.GetMock<IBuildFileNames>()
+                  .Verify(v => v.BuildImportFileName(It.IsAny<Game>(), It.IsAny<GameFile>(), _localGame, It.IsAny<List<CustomFormat>>()), Times.Once());
+            Mocker.GetMock<IBuildFileNames>()
+                  .Verify(v => v.BuildFileName(It.IsAny<Game>(), It.IsAny<GameFile>(), null, null), Times.Never());
+        }
+
+        [Test]
+        public void should_name_a_base_import_with_the_plain_name_builder()
+        {
+            Subject.MoveGameFile(_gameFile, _localGame);
+
+            Mocker.GetMock<IBuildFileNames>()
+                  .Verify(v => v.BuildImportFileName(It.IsAny<Game>(), It.IsAny<GameFile>(), It.IsAny<LocalGame>(), It.IsAny<List<CustomFormat>>()), Times.Never());
         }
 
         [Test]

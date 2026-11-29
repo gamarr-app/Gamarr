@@ -6,6 +6,8 @@ namespace Gamarr.Api.V3.Config
     {
         public string GameExample { get; set; }
         public string GameFolderExample { get; set; }
+        public string UpdateExample { get; set; }
+        public string DlcExample { get; set; }
     }
 
     public static class NamingConfigResourceMapper
@@ -21,7 +23,9 @@ namespace Gamarr.Api.V3.Config
                 ReplaceIllegalCharacters = model.ReplaceIllegalCharacters,
                 ColonReplacementFormat = model.ColonReplacementFormat,
                 StandardGameFormat = model.StandardGameFormat,
-                GameFolderFormat = model.GameFolderFormat
+                GameFolderFormat = model.GameFolderFormat,
+                UpdateFileFormat = model.UpdateFileFormat,
+                DlcFileFormat = model.DlcFileFormat
             };
         }
 
@@ -37,6 +41,8 @@ namespace Gamarr.Api.V3.Config
                 ColonReplacementFormat = resource.ColonReplacementFormat,
                 StandardGameFormat = resource.StandardGameFormat,
                 GameFolderFormat = resource.GameFolderFormat,
+                UpdateFileFormat = resource.UpdateFileFormat,
+                DlcFileFormat = resource.DlcFileFormat,
             };
         }
     }

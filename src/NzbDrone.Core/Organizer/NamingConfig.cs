@@ -20,6 +20,8 @@ namespace NzbDrone.Core.Organizer
             ColonReplacementFormat = ColonReplacementFormat.Smart,
             GameFolderFormat = "{Game Title} ({Release Year})",
             StandardGameFormat = "{Game Title} ({Release Year}) {Quality Full}",
+            UpdateFileFormat = string.Empty,
+            DlcFileFormat = string.Empty,
         };
 
         public bool RenameGames { get; set; }
@@ -28,5 +30,13 @@ namespace NzbDrone.Core.Organizer
         public ColonReplacementFormat ColonReplacementFormat { get; set; }
         public string StandardGameFormat { get; set; }
         public string GameFolderFormat { get; set; }
+
+        // Optional formats for update and DLC files (#271). Blank means "name
+        // it like any other game file" (StandardGameFormat), which is what
+        // every install did before these existed, so the default renames
+        // nothing. A non-blank format is a path relative to the Updates / DLC
+        // folder of the game folder.
+        public string UpdateFileFormat { get; set; }
+        public string DlcFileFormat { get; set; }
     }
 }

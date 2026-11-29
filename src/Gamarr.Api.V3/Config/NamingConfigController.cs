@@ -28,6 +28,8 @@ namespace Gamarr.Api.V3.Config
 
             SharedValidator.RuleFor(c => c.StandardGameFormat).ValidGameFormat();
             SharedValidator.RuleFor(c => c.GameFolderFormat).ValidGameFolderFormat();
+            SharedValidator.RuleFor(c => c.UpdateFileFormat).ValidUpdateFileFormat();
+            SharedValidator.RuleFor(c => c.DlcFileFormat).ValidDlcFileFormat();
         }
 
         protected override NamingConfigResource GetResourceById(int id)
@@ -75,6 +77,16 @@ namespace Gamarr.Api.V3.Config
             sampleResource.GameFolderExample = nameSpec.GameFolderFormat.IsNullOrWhiteSpace()
                 ? null
                 : _filenameSampleService.GetGameFolderSample(nameSpec);
+
+            // Blank means "named like any other game file", so there is no
+            // separate example to show.
+            sampleResource.UpdateExample = nameSpec.UpdateFileFormat.IsNullOrWhiteSpace()
+                ? null
+                : _filenameSampleService.GetUpdateSample(nameSpec);
+
+            sampleResource.DlcExample = nameSpec.DlcFileFormat.IsNullOrWhiteSpace()
+                ? null
+                : _filenameSampleService.GetDlcSample(nameSpec);
 
             return sampleResource;
         }

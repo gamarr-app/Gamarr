@@ -11,4 +11,6 @@ export default interface NamingConfig {
   colonReplacementFormat: ColonReplacementFormat;
   standardGameFormat: string;
   gameFolderFormat: string;
+  updateFileFormat: string;
+  dlcFileFormat: string;
 }

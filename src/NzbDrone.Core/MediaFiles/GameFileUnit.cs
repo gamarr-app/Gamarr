@@ -18,14 +18,17 @@ namespace NzbDrone.Core.MediaFiles
     /// </summary>
     public static class GameFileUnit
     {
+        public const string UpdatesFolder = "Updates";
+        public const string DlcFolder = "DLC";
+
         public static bool IsUpdate(GameFile file)
         {
-            return HasPrefix(file, "Updates/");
+            return HasPrefix(file, UpdatesFolder + "/");
         }
 
         public static bool IsDlc(GameFile file)
         {
-            return HasPrefix(file, "DLC/");
+            return HasPrefix(file, DlcFolder + "/");
         }
 
         public static bool IsBase(GameFile file)

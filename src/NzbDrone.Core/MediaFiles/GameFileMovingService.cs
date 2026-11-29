@@ -103,7 +103,7 @@ namespace NzbDrone.Core.MediaFiles
             }
             else
             {
-                var newFileName = _buildFileNames.BuildFileName(localGame.Game, gameFile, null, localGame.CustomFormats);
+                var newFileName = BuildImportFileName(gameFile, localGame);
                 destinationPath = _buildFileNames.BuildFilePath(localGame.Game, newFileName, GetDestinationExtension(localGame));
                 EnsureGameFolder(gameFile, localGame, destinationPath);
             }
@@ -134,7 +134,7 @@ namespace NzbDrone.Core.MediaFiles
             }
             else
             {
-                var newFileName = _buildFileNames.BuildFileName(localGame.Game, gameFile, null, localGame.CustomFormats);
+                var newFileName = BuildImportFileName(gameFile, localGame);
                 destinationPath = _buildFileNames.BuildFilePath(localGame.Game, newFileName, GetDestinationExtension(localGame));
                 EnsureGameFolder(gameFile, localGame, destinationPath);
             }
@@ -158,6 +158,18 @@ namespace NzbDrone.Core.MediaFiles
 
             _logger.Debug("Copying game {0}: {1} to {2}", isFolderDestination ? "folder" : "file", sourcePath, destinationPath);
             return TransferGamePath(gameFile, localGame.Game, sourcePath, destinationPath, TransferMode.Copy, isFolder, localGame);
+        }
+
+        // A release that imports alongside the base game (update, DLC) can have
+        // its own file name format; anything else is named like the base game.
+        private string BuildImportFileName(GameFile gameFile, LocalGame localGame)
+        {
+            if (localGame.ImportSubfolder.IsNotNullOrWhiteSpace())
+            {
+                return _buildFileNames.BuildImportFileName(localGame.Game, gameFile, localGame, localGame.CustomFormats);
+            }
+
+            return _buildFileNames.BuildFileName(localGame.Game, gameFile, null, localGame.CustomFormats);
         }
 
         private GameFile TransferGamePath(GameFile gameFile, Game game, string sourcePath, string destinationPath, TransferMode mode, bool isFolder, LocalGame localGame = null)
