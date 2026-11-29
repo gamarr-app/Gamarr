@@ -108,6 +108,7 @@ namespace NzbDrone.Core.RomCatalog
                 {
                     PlatformFamily.Nintendo,
                     PlatformFamily.NintendoSwitch,
+                    PlatformFamily.NintendoSwitch2,
                     PlatformFamily.NintendoWiiU,
                     PlatformFamily.NintendoWii,
                     PlatformFamily.Nintendo3DS,

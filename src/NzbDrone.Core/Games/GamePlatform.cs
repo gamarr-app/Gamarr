@@ -48,7 +48,8 @@ namespace NzbDrone.Core.Games
         NintendoDSi = 24,
         SonyPS3 = 25,
         SonyPSP = 26,
-        SonyPSVita = 27
+        SonyPSVita = 27,
+        NintendoSwitch2 = 28
     }
 
     /// <summary>
@@ -71,7 +72,7 @@ namespace NzbDrone.Core.Games
         /// /v4/platform_families): 1 PlayStation, 2 Xbox, 3 Sega, 4 Linux,
         /// 5 Nintendo. There is no Atari family, and 4 is Linux rather than
         /// Nintendo — the previous guesses sent every Nintendo platform that
-        /// isn't listed by id below (GameCube, Switch 2, Virtual Boy, ...) to
+        /// isn't listed by id below (GameCube, ...) to
         /// Atari, and every unlisted Linux-family one to Nintendo.
         /// </summary>
         public static PlatformFamily MapPlatformFamily(int? igdbFamilyId)
@@ -106,6 +107,7 @@ namespace NzbDrone.Core.Games
                 CommonPlatforms.PSVita => PlatformFamily.SonyPSVita,
                 CommonPlatforms.XboxSeriesX or CommonPlatforms.XboxOne or CommonPlatforms.Xbox360 or CommonPlatforms.Xbox => PlatformFamily.Xbox,
                 CommonPlatforms.Switch => PlatformFamily.NintendoSwitch,
+                CommonPlatforms.Switch2 => PlatformFamily.NintendoSwitch2,
                 CommonPlatforms.WiiU => PlatformFamily.NintendoWiiU,
                 CommonPlatforms.Wii => PlatformFamily.NintendoWii,
                 CommonPlatforms.Nintendo3DS or CommonPlatforms.New3DS => PlatformFamily.Nintendo3DS,
@@ -152,6 +154,7 @@ namespace NzbDrone.Core.Games
         {
             return platform is PlatformFamily.Nintendo or
                 PlatformFamily.NintendoSwitch or
+                PlatformFamily.NintendoSwitch2 or
                 PlatformFamily.NintendoWiiU or
                 PlatformFamily.NintendoWii or
                 PlatformFamily.Nintendo3DS or
@@ -230,11 +233,12 @@ namespace NzbDrone.Core.Games
             public const int VirtualBoy = 87;
             public const int PokemonMini = 166;
 
-            // No dedicated PlatformFamily value; these resolve to the generic
+            public const int Switch2 = 508;
+
+            // No dedicated PlatformFamily value; this resolves to the generic
             // Nintendo family via platform_family id 5, which PlatformMatches
             // already treats as compatible with any Nintendo console.
             public const int GameCube = 21;
-            public const int Switch2 = 508;
         }
     }
 }

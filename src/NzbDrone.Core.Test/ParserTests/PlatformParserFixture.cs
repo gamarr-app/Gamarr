@@ -40,6 +40,14 @@ namespace NzbDrone.Core.Test.ParserTests
             resultString.Should().Be(expectedString);
         }
 
+        [TestCase("Game Title 2025 Switch 2 NSP", PlatformFamily.NintendoSwitch2, "Switch 2")]
+        [TestCase("Game.Title.2025.Switch2.USA.XCI", PlatformFamily.NintendoSwitch2, "Switch 2")]
+        [TestCase("Game Title (2025) [Nintendo Switch 2]", PlatformFamily.NintendoSwitch2, "Switch 2")]
+        [TestCase("Game.Title.2025.NSW2.USA", PlatformFamily.NintendoSwitch2, "Switch 2")]
+        [TestCase("Game Title 2025 [NS2]", PlatformFamily.NintendoSwitch2, "Switch 2")]
+        [TestCase("Game Title 2025 NS2 NSZ", PlatformFamily.NintendoSwitch2, "Switch 2")]
+        [TestCase("Natural Selection 2 NS2 PC GOG", PlatformFamily.Unknown, null)]
+        [TestCase("Game Title 2023 Switch 2023 NSP", PlatformFamily.NintendoSwitch, "Switch")]
         [TestCase("Game Title 2023 Switch NSP", PlatformFamily.NintendoSwitch, "Switch")]
         [TestCase("Game.Title.2023.NSW.USA.XCI", PlatformFamily.NintendoSwitch, "Switch")]
         [TestCase("Game Title (2023) [Nintendo Switch]", PlatformFamily.NintendoSwitch, "Switch")]

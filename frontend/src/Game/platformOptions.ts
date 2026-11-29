@@ -18,6 +18,7 @@ const platformOptions: PlatformOption[] = [
   { key: 'xbox', value: 'Xbox' },
   { key: 'nintendo', value: 'Nintendo' },
   { key: 'nintendoSwitch', value: 'Nintendo Switch' },
+  { key: 'nintendoSwitch2', value: 'Nintendo Switch 2' },
   { key: 'nintendoWiiU', value: 'Nintendo Wii U' },
   { key: 'nintendoWii', value: 'Nintendo Wii' },
   { key: 'nintendo3DS', value: 'Nintendo 3DS' },

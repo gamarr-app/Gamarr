@@ -61,10 +61,21 @@ namespace NzbDrone.Core.Test.GameTests
         }
 
         [Test]
+        public void should_map_switch_2_to_its_own_family()
+        {
+            var family = GamePlatform.MapPlatformFamily(GamePlatform.CommonPlatforms.Switch2, 5);
+
+            family.Should().Be(PlatformFamily.NintendoSwitch2);
+            ((int)family).Should().Be(28);
+            GamePlatform.PlatformMatches(PlatformFamily.Nintendo, family).Should().BeTrue();
+            GamePlatform.PlatformMatches(PlatformFamily.NintendoSwitch2, PlatformFamily.Nintendo).Should().BeTrue();
+            GamePlatform.PlatformMatches(PlatformFamily.NintendoSwitch, family).Should().BeFalse();
+        }
+
+        [Test]
         public void should_not_resolve_an_unlisted_nintendo_console_to_pc_or_atari()
         {
-            // Nintendo Switch 2 (508) has no PlatformFamily value of its own.
-            var family = GamePlatform.MapPlatformFamily(GamePlatform.CommonPlatforms.Switch2, 5);
+            var family = GamePlatform.MapPlatformFamily(GamePlatform.CommonPlatforms.GameCube, 5);
 
             family.Should().Be(PlatformFamily.Nintendo);
             GamePlatform.PlatformMatches(PlatformFamily.NintendoSwitch, family).Should().BeTrue();

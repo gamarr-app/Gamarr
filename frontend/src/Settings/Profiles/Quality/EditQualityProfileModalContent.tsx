@@ -35,6 +35,7 @@ const platformOptions = [
   { key: 3, value: 'Xbox', order: 5 },
   { key: 4, value: 'Nintendo', order: 6 },
   { key: 10, value: 'Nintendo Switch', order: 7 },
+  { key: 28, value: 'Nintendo Switch 2', order: 7.5 },
   { key: 11, value: 'Nintendo Wii U', order: 8 },
   { key: 12, value: 'Nintendo Wii', order: 9 },
   { key: 13, value: 'Nintendo 3DS', order: 10 },
