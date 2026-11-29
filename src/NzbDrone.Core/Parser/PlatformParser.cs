@@ -48,6 +48,18 @@ namespace NzbDrone.Core.Parser
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // Nintendo platforms
+        // Switch 2 is checked before SwitchRegex, whose \bSwitch\b would also
+        // match "Nintendo Switch 2". NS2 alone is not accepted: it is also the
+        // common abbreviation of the PC game Natural Selection 2, so it only
+        // counts bracketed ("[NS2]") or beside a Switch dump container token.
+        private static readonly Regex Switch2Regex = new Regex(
+            @"\b(?:Nintendo\s*)?Switch\s*2\b|\b(?:NSW2|NSwitch2)\b|\[(?:NS2|NSW2|Switch\s*2|Nintendo\s*Switch\s*2)\]",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        private static readonly Regex Switch2AbbreviationRegex = new Regex(
+            @"\bNS2\b",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
         private static readonly Regex SwitchRegex = new Regex(
             @"\b(?:Switch|NSW|NSwitch|Nintendo\s*Switch)\b|\[(?:Switch|NSW|NSwitch|Nintendo\s*Switch)\]",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -215,6 +227,12 @@ namespace NzbDrone.Core.Parser
             }
 
             // Check Nintendo platforms (most specific first)
+            if (IsSwitch2(title))
+            {
+                Logger.Trace("Detected Nintendo Switch 2 platform in title");
+                return PlatformFamily.NintendoSwitch2;
+            }
+
             if (SwitchRegex.IsMatch(title) || SwitchContainerRegex.IsMatch(title) || SwitchReleaseGroupRegex.IsMatch(title))
             {
                 Logger.Trace("Detected Nintendo Switch platform in title");
@@ -351,6 +369,11 @@ namespace NzbDrone.Core.Parser
             }
 
             // Nintendo
+            if (IsSwitch2(title))
+            {
+                return "Switch 2";
+            }
+
             if (SwitchRegex.IsMatch(title) || SwitchContainerRegex.IsMatch(title) || SwitchReleaseGroupRegex.IsMatch(title))
             {
                 return "Switch";
@@ -414,6 +437,12 @@ namespace NzbDrone.Core.Parser
             }
 
             return null;
+        }
+
+        private static bool IsSwitch2(string title)
+        {
+            return Switch2Regex.IsMatch(title) ||
+                   (Switch2AbbreviationRegex.IsMatch(title) && SwitchContainerRegex.IsMatch(title));
         }
 
         /// <summary>

@@ -16,6 +16,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
             PlatformFamily.Xbox,
             PlatformFamily.Nintendo,
             PlatformFamily.NintendoSwitch,
+            PlatformFamily.NintendoSwitch2,
             PlatformFamily.NintendoWiiU,
             PlatformFamily.NintendoWii,
             PlatformFamily.Nintendo3DS,

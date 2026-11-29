@@ -541,6 +541,13 @@ namespace NzbDrone.Core.MetadataSource.RAWG
                 return PlatformFamily.Xbox;
             }
 
+            // Must precede the plain "switch" test: RAWG's slug is
+            // "nintendo-switch-2" and would otherwise land on Switch 1.
+            if (slug.Contains("switch-2") || slug.Contains("switch2"))
+            {
+                return PlatformFamily.NintendoSwitch2;
+            }
+
             if (slug.Contains("switch"))
             {
                 return PlatformFamily.NintendoSwitch;
