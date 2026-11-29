@@ -16,6 +16,7 @@ function EditQualityProfileModal({
   id,
   isOpen,
   onModalClose,
+  onDeleteQualityProfilePress,
 }: EditQualityProfileModalProps) {
   const dispatch = useDispatch();
   const [height, setHeight] = useState<number | 'auto'>('auto');
@@ -45,6 +46,7 @@ function EditQualityProfileModal({
         id={id}
         onContentHeightChange={handleContentHeightChange}
         onModalClose={handleModalClose}
+        onDeleteQualityProfilePress={onDeleteQualityProfilePress}
       />
     </Modal>
   );
