@@ -202,7 +202,7 @@ namespace NzbDrone.Core.Test.OrganizerTests.FileNameBuilderTests
             _gameFile.OriginalFilePath = "Kirby and the Forgotten Land [01004D300C5AE800][v65536][1.1.0][UPD].nsp";
 
             Build(ComponentNameContext.ForUpdate(new GameVersion(1, 1)))
-                .Should().Be("Kirby [01004D300C5AE800][v65536][1.1.0][UPD]");
+                .Should().Be("Kirby and the Forgotten Land [01004D300C5AE800][v65536][1.1.0][UPD]");
         }
 
         [Test]

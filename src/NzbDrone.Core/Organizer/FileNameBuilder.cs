@@ -55,6 +55,7 @@ namespace NzbDrone.Core.Organizer
                                                                             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private static readonly Regex FileNameCleanupRegex = new Regex(@"([- ._])(\1)+", RegexOptions.Compiled);
+        private static readonly Regex DashSeparatorRunRegex = new Regex(@"(\s-)(?:\s-)+(?=\s|$)", RegexOptions.Compiled);
         private static readonly Regex TrimSeparatorsRegex = new Regex(@"[- ._]+$", RegexOptions.Compiled);
 
         private static readonly Regex ScenifyRemoveChars = new Regex(@"(?<=\s)(,|<|>|\/|\\|;|:|'|""|\||`|’|~|!|\?|@|$|%|^|\*|-|_|=){1}(?=\s)|('|`|’|:|\?|,)(?=(?:(?:s|m|t|ve|ll|d|re)\s)|\s|$)|(\(|\)|\[|\]|\{|\})", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -222,6 +223,9 @@ namespace NzbDrone.Core.Organizer
                 if (removeEmptyBrackets)
                 {
                     component = RemoveEmptyBrackets(component);
+
+                    // "A - [] - B" leaves "A - - B": the dashes are no longer adjacent.
+                    component = DashSeparatorRunRegex.Replace(component, "$1");
                 }
 
                 component = FileNameCleanupRegex.Replace(component, match => match.Captures[0].Value[0].ToString());
