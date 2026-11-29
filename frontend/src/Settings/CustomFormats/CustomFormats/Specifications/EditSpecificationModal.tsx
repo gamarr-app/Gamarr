@@ -16,6 +16,7 @@ function EditSpecificationModal({
   id,
   isOpen,
   onModalClose,
+  onDeleteSpecificationPress,
 }: EditSpecificationModalProps) {
   const dispatch = useDispatch();
 
@@ -31,6 +32,7 @@ function EditSpecificationModal({
       <EditSpecificationModalContentConnector
         id={id}
         onModalClose={handleModalClose}
+        onDeleteSpecificationPress={onDeleteSpecificationPress}
       />
     </Modal>
   );

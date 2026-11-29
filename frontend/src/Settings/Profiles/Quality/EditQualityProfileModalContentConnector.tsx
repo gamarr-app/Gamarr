@@ -143,12 +143,14 @@ interface EditQualityProfileModalContentConnectorProps {
   id?: number;
   onContentHeightChange: (height: number) => void;
   onModalClose: () => void;
+  onDeleteQualityProfilePress?: () => void;
 }
 
 function EditQualityProfileModalContentConnector({
   id,
   onContentHeightChange,
   onModalClose,
+  onDeleteQualityProfilePress,
 }: EditQualityProfileModalContentConnectorProps) {
   const dispatch = useDispatch();
 
@@ -559,6 +561,7 @@ function EditQualityProfileModalContentConnector({
       isInUse={isInUse}
       onContentHeightChange={onContentHeightChange}
       onModalClose={onModalClose}
+      onDeleteQualityProfilePress={onDeleteQualityProfilePress}
       onSavePress={handleSavePress}
       onInputChange={handleInputChange}
       onCutoffChange={handleCutoffChange}

@@ -10,6 +10,7 @@ using NzbDrone.Core.Languages;
 using NzbDrone.Core.Lifecycle;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Games.Collections;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Profiles.Qualities;
 using NzbDrone.Core.Test.CustomFormats;
 using NzbDrone.Core.Test.Framework;
@@ -86,6 +87,20 @@ namespace NzbDrone.Core.Test.Profiles
             ex.StatusCode.Should().Be(System.Net.HttpStatusCode.Conflict);
             ex.Message.Should().Contain("games");
             ex.Should().BeAssignableTo<NzbDrone.Core.Exceptions.NzbDroneClientException>();
+        }
+
+        [Test]
+        public void should_not_be_able_to_delete_profile_if_assigned_to_component()
+        {
+            Mocker.GetMock<IGameService>().Setup(c => c.GetAllGames()).Returns(new List<Game>());
+            Mocker.GetMock<IImportListFactory>().Setup(c => c.All()).Returns(new List<ImportListDefinition>());
+            Mocker.GetMock<IGameCollectionService>().Setup(c => c.GetAllCollections()).Returns(new List<GameCollection>());
+            Mocker.GetMock<IGameComponentService>().Setup(c => c.IsQualityProfileInUse(2)).Returns(true);
+
+            var ex = Assert.Throws<QualityProfileInUseException>(() => Subject.Delete(2));
+
+            ex.Message.Should().Contain("components");
+            Mocker.GetMock<IQualityProfileRepository>().Verify(c => c.Delete(It.IsAny<int>()), Times.Never());
         }
 
         [Test]

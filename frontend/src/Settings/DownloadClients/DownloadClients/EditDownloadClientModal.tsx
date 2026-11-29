@@ -20,6 +20,7 @@ function EditDownloadClientModal({
   id,
   isOpen,
   onModalClose,
+  onDeleteDownloadClientPress,
 }: EditDownloadClientModalProps) {
   const dispatch = useDispatch();
 
@@ -32,7 +33,11 @@ function EditDownloadClientModal({
 
   return (
     <Modal size={sizes.MEDIUM} isOpen={isOpen} onModalClose={handleModalClose}>
-      <EditDownloadClientModalContent id={id} onModalClose={handleModalClose} />
+      <EditDownloadClientModalContent
+        id={id}
+        onModalClose={handleModalClose}
+        onDeleteDownloadClientPress={onDeleteDownloadClientPress}
+      />
     </Modal>
   );
 }

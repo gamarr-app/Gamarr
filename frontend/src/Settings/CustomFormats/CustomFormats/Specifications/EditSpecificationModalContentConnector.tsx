@@ -13,11 +13,13 @@ import EditSpecificationModalContent from './EditSpecificationModalContent';
 interface EditSpecificationModalContentConnectorProps {
   id?: number;
   onModalClose: () => void;
+  onDeleteSpecificationPress?: () => void;
 }
 
 function EditSpecificationModalContentConnector({
   id,
   onModalClose,
+  onDeleteSpecificationPress,
 }: EditSpecificationModalContentConnectorProps) {
   const dispatch = useDispatch();
 
@@ -63,6 +65,7 @@ function EditSpecificationModalContentConnector({
       {...specification}
       onCancelPress={handleCancelPress}
       onSavePress={handleSavePress}
+      onDeleteSpecificationPress={onDeleteSpecificationPress}
       onInputChange={handleInputChange}
       onFieldChange={handleFieldChange}
     />

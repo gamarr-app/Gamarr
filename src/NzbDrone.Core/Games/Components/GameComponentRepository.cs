@@ -11,6 +11,7 @@ namespace NzbDrone.Core.Games.Components
         List<GameComponent> GetMonitoredDlc();
         GameComponent Find(int gameId, GameComponentType type, string key);
         void DeleteByGame(int gameId);
+        bool AnyWithQualityProfile(int qualityProfileId);
     }
 
     public class GameComponentRepository : BasicRepository<GameComponent>, IGameComponentRepository
@@ -38,6 +39,11 @@ namespace NzbDrone.Core.Games.Components
         public void DeleteByGame(int gameId)
         {
             Delete(c => c.GameId == gameId);
+        }
+
+        public bool AnyWithQualityProfile(int qualityProfileId)
+        {
+            return Query(c => c.QualityProfileId == qualityProfileId).Any();
         }
     }
 }

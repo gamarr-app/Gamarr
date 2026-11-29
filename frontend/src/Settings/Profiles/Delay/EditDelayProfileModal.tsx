@@ -16,6 +16,7 @@ function EditDelayProfileModal({
   id,
   isOpen,
   onModalClose,
+  onDeleteDelayProfilePress,
 }: EditDelayProfileModalProps) {
   const dispatch = useDispatch();
 
@@ -26,7 +27,11 @@ function EditDelayProfileModal({
 
   return (
     <Modal size={sizes.MEDIUM} isOpen={isOpen} onModalClose={handleModalClose}>
-      <EditDelayProfileModalContent id={id} onModalClose={handleModalClose} />
+      <EditDelayProfileModalContent
+        id={id}
+        onModalClose={handleModalClose}
+        onDeleteDelayProfilePress={onDeleteDelayProfilePress}
+      />
     </Modal>
   );
 }

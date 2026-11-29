@@ -20,6 +20,7 @@ namespace NzbDrone.Core.Games.Components
         GameComponent Get(int id);
         GameComponent SetComponentOptions(int id, bool monitored, int qualityProfileId);
         void EnsureComponents(Game game);
+        bool IsQualityProfileInUse(int qualityProfileId);
     }
 
     public class GameComponentService : IGameComponentService,
@@ -55,6 +56,11 @@ namespace NzbDrone.Core.Games.Components
         public List<GameComponent> GetByGame(int gameId)
         {
             return _componentRepository.GetByGame(gameId);
+        }
+
+        public bool IsQualityProfileInUse(int qualityProfileId)
+        {
+            return _componentRepository.AnyWithQualityProfile(qualityProfileId);
         }
 
         // Monitored DLC slots with no file linked — the component-level

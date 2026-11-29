@@ -9,6 +9,7 @@ using NzbDrone.Core.Lifecycle;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Games.Collections;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Qualities;
 
 namespace NzbDrone.Core.Profiles.Qualities
@@ -35,6 +36,7 @@ namespace NzbDrone.Core.Profiles.Qualities
         private readonly IGameService _gameService;
         private readonly IImportListFactory _importListFactory;
         private readonly IGameCollectionService _collectionService;
+        private readonly IGameComponentService _componentService;
         private readonly Logger _logger;
 
         public QualityProfileService(IQualityProfileRepository profileRepository,
@@ -42,6 +44,7 @@ namespace NzbDrone.Core.Profiles.Qualities
                               IGameService gameService,
                               IImportListFactory importListFactory,
                               IGameCollectionService collectionService,
+                              IGameComponentService componentService,
                               Logger logger)
         {
             _profileRepository = profileRepository;
@@ -49,6 +52,7 @@ namespace NzbDrone.Core.Profiles.Qualities
             _gameService = gameService;
             _importListFactory = importListFactory;
             _collectionService = collectionService;
+            _componentService = componentService;
             _logger = logger;
         }
 
@@ -77,6 +81,13 @@ namespace NzbDrone.Core.Profiles.Qualities
             if (_collectionService.GetAllCollections().Any(c => c.QualityProfileId == id))
             {
                 throw new QualityProfileInUseException(id, "collections");
+            }
+
+            // A DLC/update slot can carry its own profile; deleting it would
+            // leave a dangling id on the component.
+            if (_componentService.IsQualityProfileInUse(id))
+            {
+                throw new QualityProfileInUseException(id, "game components (DLC or updates)");
             }
 
             _profileRepository.Delete(id);

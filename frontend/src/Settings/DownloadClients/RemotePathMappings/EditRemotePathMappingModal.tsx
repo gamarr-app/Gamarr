@@ -16,6 +16,7 @@ function EditRemotePathMappingModal({
   id,
   isOpen,
   onModalClose,
+  onDeleteRemotePathMappingPress,
 }: EditRemotePathMappingModalProps) {
   const dispatch = useDispatch();
 
@@ -29,6 +30,7 @@ function EditRemotePathMappingModal({
       <EditRemotePathMappingModalContent
         id={id}
         onModalClose={handleModalClose}
+        onDeleteRemotePathMappingPress={onDeleteRemotePathMappingPress}
       />
     </Modal>
   );
