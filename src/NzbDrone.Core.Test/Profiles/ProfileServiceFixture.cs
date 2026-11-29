@@ -72,6 +72,23 @@ namespace NzbDrone.Core.Test.Profiles
         }
 
         [Test]
+        public void in_use_delete_should_be_a_409_client_error_naming_the_user()
+        {
+            var gameList = Builder<Game>.CreateListOfSize(3)
+                                            .Random(1)
+                                            .With(c => c.QualityProfileId = 2)
+                                            .Build().ToList();
+
+            Mocker.GetMock<IGameService>().Setup(c => c.GetAllGames()).Returns(gameList);
+
+            var ex = Assert.Throws<QualityProfileInUseException>(() => Subject.Delete(2));
+
+            ex.StatusCode.Should().Be(System.Net.HttpStatusCode.Conflict);
+            ex.Message.Should().Contain("games");
+            ex.Should().BeAssignableTo<NzbDrone.Core.Exceptions.NzbDroneClientException>();
+        }
+
+        [Test]
         public void should_not_be_able_to_delete_profile_if_assigned_to_list()
         {
             var gameList = Builder<Game>.CreateListOfSize(3)

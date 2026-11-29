@@ -64,9 +64,19 @@ namespace NzbDrone.Core.Profiles.Qualities
 
         public void Delete(int id)
         {
-            if (_gameService.GetAllGames().Any(c => c.QualityProfileId == id) || _importListFactory.All().Any(c => c.QualityProfileId == id) || _collectionService.GetAllCollections().Any(c => c.QualityProfileId == id))
+            if (_gameService.GetAllGames().Any(c => c.QualityProfileId == id))
             {
-                throw new QualityProfileInUseException(id);
+                throw new QualityProfileInUseException(id, "games");
+            }
+
+            if (_importListFactory.All().Any(c => c.QualityProfileId == id))
+            {
+                throw new QualityProfileInUseException(id, "import lists");
+            }
+
+            if (_collectionService.GetAllCollections().Any(c => c.QualityProfileId == id))
+            {
+                throw new QualityProfileInUseException(id, "collections");
             }
 
             _profileRepository.Delete(id);

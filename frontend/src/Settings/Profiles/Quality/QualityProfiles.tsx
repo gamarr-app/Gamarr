@@ -35,18 +35,20 @@ interface QualityProfileListItem {
 
 function QualityProfiles() {
   const dispatch = useDispatch();
-  const { isFetching, isPopulated, error, items, isDeleting } = useSelector(
-    createSortedSectionSelector<
-      QualityProfileListItem,
-      AppSectionProviderState<QualityProfileListItem>
-    >('settings.qualityProfiles', (a, b) => a.name.localeCompare(b.name))
-  ) as {
-    isFetching: boolean;
-    isPopulated: boolean;
-    error: Error | undefined;
-    items: QualityProfileListItem[];
-    isDeleting: boolean;
-  };
+  const { isFetching, isPopulated, error, items, isDeleting, deleteError } =
+    useSelector(
+      createSortedSectionSelector<
+        QualityProfileListItem,
+        AppSectionProviderState<QualityProfileListItem>
+      >('settings.qualityProfiles', (a, b) => a.name.localeCompare(b.name))
+    ) as {
+      isFetching: boolean;
+      isPopulated: boolean;
+      error: Error | undefined;
+      items: QualityProfileListItem[];
+      isDeleting: boolean;
+      deleteError: Error | null | undefined;
+    };
 
   const [isQualityProfileModalOpen, setIsQualityProfileModalOpen] =
     useState(false);
@@ -94,6 +96,7 @@ function QualityProfiles() {
                 key={item.id}
                 {...item}
                 isDeleting={isDeleting}
+                deleteError={deleteError}
                 onConfirmDeleteQualityProfile={
                   handleConfirmDeleteQualityProfile
                 }
