@@ -9,6 +9,7 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Download;
+using NzbDrone.Core.Download.Clients;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.IndexerSearch;
@@ -148,6 +149,17 @@ namespace Gamarr.Api.V3.Indexers
                 // no history row, and nothing counting towards the repeated-failure cap. Every
                 // other grab entry point records one, so this one does too.
                 _eventAggregator.PublishEvent(new GameGrabFailedEvent(remoteGame, ex.Message));
+
+                throw new NzbDroneClientException(HttpStatusCode.Conflict, ex.Message);
+            }
+            catch (DownloadClientException ex)
+            {
+                // The download client was unreachable, rejected our credentials or answered with
+                // an error. DownloadService maps the refused-release case to a release-scoped
+                // exception; whatever else is left is a client problem the user has to fix, and
+                // used to escape as an unhandled 500 logged at Fatal. Not recorded as a failed
+                // grab, matching the automatic path, which stores these for retry instead.
+                _logger.Warn(ex, "Download client failed while grabbing release: {0}", ex.Message);
 
                 throw new NzbDroneClientException(HttpStatusCode.Conflict, ex.Message);
             }
