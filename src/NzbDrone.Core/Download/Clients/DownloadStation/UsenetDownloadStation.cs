@@ -192,7 +192,7 @@ namespace NzbDrone.Core.Download.Clients.DownloadStation
 
             _logger.Debug("No such task {0} in Download Station", filename);
 
-            throw new DownloadClientException("Failed to add NZB task to Download Station");
+            throw new DownloadClientRefusedReleaseException("Failed to add NZB task to Download Station");
         }
 
         protected override void Test(List<ValidationFailure> failures)

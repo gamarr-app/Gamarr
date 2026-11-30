@@ -116,6 +116,17 @@ namespace NzbDrone.Core.Download
                 _logger.Trace("Release {0} previously added to blocklist, not sending to download client again.", remoteGame);
                 throw;
             }
+            catch (DownloadClientRefusedReleaseException ex)
+            {
+                // The client is up and answered; it just would not take this release (usually a
+                // duplicate or a bad .torrent). That is a failed grab of this release, not a
+                // client outage, so no download-client failure is recorded, and callers get the
+                // release-scoped exception every grab path already handles.
+                _logger.Warn("Release {0} refused by download client {1}: {2}", remoteGame, downloadClient.Definition.Name, ex.Message);
+
+                throw new DownloadClientRejectedReleaseException(remoteGame.Release, $"{downloadClient.Definition.Name} refused the release ({ex.Message}). It is likely already in the client, or the .torrent/.nzb is invalid.", ex);
+            }
+
             catch (DownloadClientRejectedReleaseException)
             {
                 _logger.Trace("Release {0} rejected by download client, possible duplicate.", remoteGame);

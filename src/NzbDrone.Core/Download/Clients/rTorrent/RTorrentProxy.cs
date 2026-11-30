@@ -88,7 +88,7 @@ namespace NzbDrone.Core.Download.Clients.RTorrent
 
             if (response.GetIntResponse() != 0)
             {
-                throw new DownloadClientException("Could not add torrent: {0}.", torrentUrl);
+                throw new DownloadClientRefusedReleaseException("Could not add torrent: {0}.", torrentUrl);
             }
         }
 
@@ -110,7 +110,7 @@ namespace NzbDrone.Core.Download.Clients.RTorrent
 
             if (response.GetIntResponse() != 0)
             {
-                throw new DownloadClientException("Could not add torrent: {0}.", fileName);
+                throw new DownloadClientRefusedReleaseException("Could not add torrent: {0}.", fileName);
             }
         }
 

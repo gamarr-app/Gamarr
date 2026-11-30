@@ -4,6 +4,7 @@ using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
 using FizzWare.NBuilder;
+using FluentAssertions;
 using Moq;
 using NUnit.Framework;
 using NzbDrone.Common.Http;
@@ -192,6 +193,22 @@ namespace NzbDrone.Core.Test.Download
                 .Throws(new DownloadClientException("Some Error"));
 
             Assert.ThrowsAsync<DownloadClientException>(async () => await Subject.DownloadReport(_parseResult, null));
+
+            Mocker.GetMock<IIndexerStatusService>()
+                .Verify(v => v.RecordFailure(It.IsAny<int>(), It.IsAny<TimeSpan>()), Times.Never());
+        }
+
+        [Test]
+        public void Download_report_should_turn_a_client_refusal_into_a_rejected_release()
+        {
+            var mock = WithUsenetClient();
+            mock.Setup(s => s.Download(It.IsAny<RemoteGame>(), It.IsAny<IIndexer>()))
+                .Throws(new DownloadClientRefusedReleaseException("Download client failed to add torrent"));
+
+            var ex = Assert.ThrowsAsync<DownloadClientRejectedReleaseException>(async () => await Subject.DownloadReport(_parseResult, null));
+
+            ex.Message.Should().Contain("refused the release");
+            ex.Release.Should().BeSameAs(_parseResult.Release);
 
             Mocker.GetMock<IIndexerStatusService>()
                 .Verify(v => v.RecordFailure(It.IsAny<int>(), It.IsAny<TimeSpan>()), Times.Never());

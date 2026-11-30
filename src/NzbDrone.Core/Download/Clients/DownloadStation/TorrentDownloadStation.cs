@@ -179,7 +179,7 @@ namespace NzbDrone.Core.Download.Clients.DownloadStation
 
             _logger.Debug("No such task {0} in Download Station", magnetLink);
 
-            throw new DownloadClientException("Failed to add magnet task to Download Station");
+            throw new DownloadClientRefusedReleaseException("Failed to add magnet task to Download Station");
         }
 
         protected override string AddFromTorrentFile(RemoteGame remoteGame, string hash, string filename, byte[] fileContent)
@@ -200,7 +200,7 @@ namespace NzbDrone.Core.Download.Clients.DownloadStation
 
             _logger.Debug("No such task {0} in Download Station", filename);
 
-            throw new DownloadClientException("Failed to add torrent task to Download Station");
+            throw new DownloadClientRefusedReleaseException("Failed to add torrent task to Download Station");
         }
 
         protected override void Test(List<ValidationFailure> failures)
