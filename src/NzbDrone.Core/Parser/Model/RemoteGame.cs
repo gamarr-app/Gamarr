@@ -22,6 +22,10 @@ namespace NzbDrone.Core.Parser.Model
 
         public Profiles.Qualities.QualityProfile EffectiveQualityProfile => ComponentQualityProfile ?? Game?.QualityProfile;
 
+        // Set when the release came out of a component's own search: the grab
+        // is for that slot, whatever the release title happens to say (#275).
+        public int? ComponentId { get; set; }
+
         public bool GameRequested { get; set; }
         public bool DownloadAllowed { get; set; }
         public TorrentSeedConfiguration SeedConfiguration { get; set; }

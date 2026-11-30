@@ -14,6 +14,12 @@ namespace NzbDrone.Core.Parser.Model
 
         public List<int> GameIds { get; set; }
 
+        // The component slot the release was searched for (history data), and
+        // its kind once the import has looked it up. Authoritative over any
+        // reading of the release or file name.
+        public int? ComponentId { get; set; }
+        public Games.Components.GameComponentType? ComponentType { get; set; }
+
         public GrabbedReleaseInfo(List<GameHistory> grabbedHistories)
         {
             var grabbedHistory = grabbedHistories.MaxBy(h => h.Date);
@@ -29,6 +35,11 @@ namespace NzbDrone.Core.Parser.Model
             Size = size;
             IndexerFlags = indexerFlags;
             GameIds = gameIds;
+
+            if (int.TryParse(grabbedHistory.Data.GetValueOrDefault(GameHistory.COMPONENT_ID), out var componentId) && componentId > 0)
+            {
+                ComponentId = componentId;
+            }
         }
     }
 }

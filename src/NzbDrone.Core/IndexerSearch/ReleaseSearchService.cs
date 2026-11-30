@@ -97,7 +97,16 @@ namespace NzbDrone.Core.IndexerSearch
             // title ("Game.Update.vX"), so the regular queries surface them.
             var decisions = await Dispatch(indexer => indexer.Fetch(searchSpec), searchSpec);
 
-            return DeDupeDecisions(decisions.ToList());
+            var result = DeDupeDecisions(decisions.ToList());
+
+            // Record which slot this search was for, so a grab made from it
+            // imports as that slot instead of being re-guessed from a title.
+            foreach (var decision in result.Where(d => d.RemoteGame != null))
+            {
+                decision.RemoteGame.ComponentId = componentId;
+            }
+
+            return result;
         }
 
         // Imported DLC slots are titled by their release folder
