@@ -1,12 +1,15 @@
 using System.Collections.Generic;
 using System.Linq;
 using FizzWare.NBuilder;
+using FluentAssertions;
 using Moq;
 using NUnit.Framework;
+using NzbDrone.Common.Disk;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.Commands;
 using NzbDrone.Core.MediaFiles.Events;
 using NzbDrone.Core.Messaging.Events;
+using NzbDrone.Core.Organizer;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Test.Framework;
 
@@ -180,6 +183,56 @@ namespace NzbDrone.Core.Test.MediaFiles
             // Should not move the folder-based GameFile
             Mocker.GetMock<IMoveGameFiles>()
                 .Verify(v => v.MoveGameFile(folderGameFile, _game), Times.Never());
+        }
+
+        [Test]
+        public void should_not_preview_extensionless_gamefile_that_is_not_a_folder_on_disk()
+        {
+            var file = Builder<GameFile>.CreateNew()
+                .With(e => e.Id = 3)
+                .With(e => e.GameId = _game.Id)
+                .With(e => e.RelativePath = "Updates/missing-unit") // Sentry 7874915897
+                .Build();
+
+            Mocker.GetMock<IMediaFileService>()
+                .Setup(s => s.GetGames(It.IsAny<IEnumerable<int>>()))
+                .Returns(new List<GameFile> { file });
+
+            Mocker.GetMock<IDiskProvider>()
+                .Setup(s => s.FolderExists(It.IsAny<string>()))
+                .Returns(false);
+
+            List<RenameGameFilePreview> previews = null;
+
+            Assert.DoesNotThrow(() => previews = Subject.GetRenamePreviews(new List<int> { _game.Id }));
+
+            previews.Should().BeEmpty();
+
+            Mocker.GetMock<IBuildFileNames>()
+                .Verify(v => v.BuildFilePath(It.IsAny<Game>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never());
+        }
+
+        [Test]
+        public void should_skip_extensionless_gamefile_in_rename()
+        {
+            var file = Builder<GameFile>.CreateNew()
+                .With(e => e.Id = 3)
+                .With(e => e.GameId = _game.Id)
+                .With(e => e.RelativePath = "Updates/missing-unit")
+                .Build();
+
+            Mocker.GetMock<IMediaFileService>()
+                .Setup(s => s.GetGames(It.IsAny<IEnumerable<int>>()))
+                .Returns(new List<GameFile> { file });
+
+            Mocker.GetMock<IDiskProvider>()
+                .Setup(s => s.FolderExists(It.IsAny<string>()))
+                .Returns(false);
+
+            Subject.Execute(new RenameFilesCommand(_game.Id, new List<int> { 3 }));
+
+            Mocker.GetMock<IMoveGameFiles>()
+                .Verify(v => v.MoveGameFile(It.IsAny<GameFile>(), It.IsAny<Game>()), Times.Never());
         }
     }
 }

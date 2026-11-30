@@ -72,6 +72,11 @@ namespace NzbDrone.Core.MediaFiles
                     continue;
                 }
 
+                if (!file.HasRenameableExtension())
+                {
+                    continue;
+                }
+
                 var gameFilePath = file.GetPath(game);
 
                 // Component subfolder units (Updates/<version>, DLC/<name>)
@@ -107,6 +112,11 @@ namespace NzbDrone.Core.MediaFiles
             {
                 // Skip folder-based GameFiles (they represent the game folder itself)
                 if (gameFile.IsFolder())
+                {
+                    continue;
+                }
+
+                if (!gameFile.HasRenameableExtension())
                 {
                     continue;
                 }
