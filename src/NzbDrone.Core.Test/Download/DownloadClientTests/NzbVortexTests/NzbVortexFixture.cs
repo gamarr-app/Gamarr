@@ -219,7 +219,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.NzbVortexTests
 
             var remoteGame = CreateRemoteGame();
 
-            Assert.ThrowsAsync<DownloadClientException>(async () => await Subject.Download(remoteGame, CreateIndexer()));
+            Assert.ThrowsAsync<DownloadClientRefusedReleaseException>(async () => await Subject.Download(remoteGame, CreateIndexer()));
         }
 
         [Test]
