@@ -84,6 +84,32 @@ namespace NzbDrone.Core.Test.MediaFiles
         }
 
         [Test]
+        public void should_keep_dlc_and_updates_folders_when_replacing_a_folder_base()
+        {
+            GivenFolderBasedGameFile();
+            GivenGameFolderHasContent();
+
+            var dlc = System.IO.Path.Combine(_localGame.Game.Path, "DLC");
+            var updates = System.IO.Path.Combine(_localGame.Game.Path, "Updates");
+            var data = System.IO.Path.Combine(_localGame.Game.Path, "data");
+            var exe = System.IO.Path.Combine(_localGame.Game.Path, "game.exe");
+
+            Mocker.GetMock<IDiskProvider>().Setup(c => c.FolderExists(dlc)).Returns(true);
+            Mocker.GetMock<IDiskProvider>().Setup(c => c.FolderExists(updates)).Returns(true);
+            Mocker.GetMock<IDiskProvider>().Setup(c => c.GetDirectories(_localGame.Game.Path)).Returns(new[] { dlc, updates, data });
+            Mocker.GetMock<IDiskProvider>().Setup(c => c.GetFiles(_localGame.Game.Path, false)).Returns(new[] { exe });
+
+            Subject.UpgradeGameFile(_gameFile, _localGame);
+
+            var bin = Mocker.GetMock<IRecycleBinProvider>();
+            bin.Verify(v => v.DeleteFolder(_localGame.Game.Path), Times.Never());
+            bin.Verify(v => v.DeleteFolder(dlc), Times.Never());
+            bin.Verify(v => v.DeleteFolder(updates), Times.Never());
+            bin.Verify(v => v.DeleteFolder(data), Times.Once());
+            bin.Verify(v => v.DeleteFile(exe, "Game"), Times.Once());
+        }
+
+        [Test]
         public void should_delete_folder_based_gamefile_from_database()
         {
             GivenFolderBasedGameFile();
