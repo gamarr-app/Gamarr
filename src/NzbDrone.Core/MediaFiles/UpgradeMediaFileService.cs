@@ -97,7 +97,7 @@ namespace NzbDrone.Core.MediaFiles
                         _diskProvider.GetFiles(localGame.Game.Path, true).Any())
                     {
                         _logger.Debug("Removing existing game folder contents: {0}", localGame.Game.Path);
-                        _recycleBinProvider.DeleteFolder(localGame.Game.Path);
+                        RecycleBaseContent(localGame.Game.Path);
                     }
                     else
                     {
@@ -147,6 +147,41 @@ namespace NzbDrone.Core.MediaFiles
             }
 
             return moveFileResult;
+        }
+
+        // The game folder holds the base AND, by layout, every imported update
+        // and DLC unit under Updates/ and DLC/, each its own record. Replacing
+        // the base must recycle only the base content, so those two subtrees
+        // are left where they are (#275).
+        private void RecycleBaseContent(string gamePath)
+        {
+            var componentFolders = new[] { GameFileUnit.UpdatesFolder, GameFileUnit.DlcFolder }
+                .Select(f => Path.Combine(gamePath, f))
+                .Where(f => _diskProvider.FolderExists(f))
+                .ToList();
+
+            if (componentFolders.Empty())
+            {
+                _recycleBinProvider.DeleteFolder(gamePath);
+                return;
+            }
+
+            _logger.Debug("Keeping component folders while replacing the base: {0}", string.Join(", ", componentFolders));
+
+            var binSubfolder = Path.GetFileName(gamePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+
+            foreach (var dir in _diskProvider.GetDirectories(gamePath).ToList())
+            {
+                if (!componentFolders.Contains(dir))
+                {
+                    _recycleBinProvider.DeleteFolder(dir);
+                }
+            }
+
+            foreach (var file in _diskProvider.GetFiles(gamePath, false).ToList())
+            {
+                _recycleBinProvider.DeleteFile(file, binSubfolder);
+            }
         }
 
         private static string GetUpdateFolderName(LocalGame localGame)
