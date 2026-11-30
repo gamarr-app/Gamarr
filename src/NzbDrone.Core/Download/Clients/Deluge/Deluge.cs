@@ -61,7 +61,7 @@ namespace NzbDrone.Core.Download.Clients.Deluge
 
             if (actualHash.IsNullOrWhiteSpace())
             {
-                throw new DownloadClientException("Deluge failed to add magnet " + magnetLink);
+                throw new DownloadClientRefusedReleaseException("Deluge failed to add magnet " + magnetLink);
             }
 
             _proxy.SetTorrentSeedingConfiguration(actualHash, remoteGame.SeedConfiguration, Settings);
@@ -88,7 +88,7 @@ namespace NzbDrone.Core.Download.Clients.Deluge
 
             if (actualHash.IsNullOrWhiteSpace())
             {
-                throw new DownloadClientException("Deluge failed to add torrent " + filename);
+                throw new DownloadClientRefusedReleaseException("Deluge failed to add torrent " + filename);
             }
 
             _proxy.SetTorrentSeedingConfiguration(actualHash, remoteGame.SeedConfiguration, Settings);

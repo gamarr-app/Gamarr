@@ -40,7 +40,7 @@ namespace NzbDrone.Core.Download.Clients.NzbVortex
 
             if (response == null)
             {
-                throw new DownloadClientException("Failed to add nzb {0}", filename);
+                throw new DownloadClientRefusedReleaseException("Failed to add nzb {0}", filename);
             }
 
             return response;

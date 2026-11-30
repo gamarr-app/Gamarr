@@ -171,7 +171,7 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
             // Note: Older qbit versions returned nothing, so we can't do != "Ok." here.
             if (result == "Fails.")
             {
-                throw new DownloadClientException("Download client failed to add torrent by url");
+                throw new DownloadClientRefusedReleaseException("Download client failed to add torrent by url");
             }
         }
 
@@ -193,7 +193,7 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
             // Note: Current qbit versions return nothing, so we can't do != "Ok." here.
             if (result == "Fails.")
             {
-                throw new DownloadClientException("Download client failed to add torrent");
+                throw new DownloadClientRefusedReleaseException("Download client failed to add torrent");
             }
         }
 
