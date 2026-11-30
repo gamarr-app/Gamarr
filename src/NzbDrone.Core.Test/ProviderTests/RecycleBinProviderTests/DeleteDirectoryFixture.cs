@@ -103,5 +103,19 @@ namespace NzbDrone.Core.Test.ProviderTests.RecycleBinProviderTests
             Mocker.GetMock<IDiskTransferService>()
                   .Verify(v => v.TransferFolder(_sourcePath, @"C:\Test\Recycle Bin\Elden Ring".AsOsAgnostic(), TransferMode.Move), Times.Once());
         }
+
+        [Test]
+        public void should_not_merge_into_an_earlier_recycle_of_the_same_folder()
+        {
+            WithRecycleBin();
+            Mocker.GetMock<IDiskProvider>().Setup(s => s.FolderExists(@"C:\Test\Recycle Bin\Elden Ring".AsOsAgnostic())).Returns(true);
+
+            Mocker.Resolve<RecycleBinProvider>().DeleteFolder(_sourcePath);
+
+            Mocker.GetMock<IDiskTransferService>()
+                  .Verify(v => v.TransferFolder(_sourcePath, @"C:\Test\Recycle Bin\Elden Ring_2".AsOsAgnostic(), TransferMode.Move), Times.Once());
+            Mocker.GetMock<IDiskTransferService>()
+                  .Verify(v => v.TransferFolder(_sourcePath, @"C:\Test\Recycle Bin\Elden Ring".AsOsAgnostic(), TransferMode.Move), Times.Never());
+        }
     }
 }
