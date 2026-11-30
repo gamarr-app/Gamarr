@@ -62,6 +62,16 @@ namespace NzbDrone.Core.Parser.Model
         {
             get
             {
+                // The slot the grab was made for outranks every reading of a
+                // name: the user asked for that component.
+                switch (Release?.ComponentType)
+                {
+                    case Games.Components.GameComponentType.Dlc:
+                        return ReleaseContentType.DlcOnly;
+                    case Games.Components.GameComponentType.Update:
+                        return ReleaseContentType.UpdateOnly;
+                }
+
                 if (FileGameInfo?.ContentType is { } fileType && fileType != ReleaseContentType.Unknown)
                 {
                     return fileType;

@@ -1,6 +1,7 @@
 using System.Linq;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Download;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.History;
 using NzbDrone.Core.Parser.Model;
 
@@ -12,9 +13,12 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Aggregation.Aggregators
 
         private readonly IHistoryService _historyService;
 
-        public AggregateReleaseInfo(IHistoryService historyService)
+        private readonly IGameComponentService _componentService;
+
+        public AggregateReleaseInfo(IHistoryService historyService, IGameComponentService componentService)
         {
             _historyService = historyService;
+            _componentService = componentService;
         }
 
         public LocalGame Aggregate(LocalGame localGame, DownloadClientItem downloadClientItem)
@@ -34,6 +38,14 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Aggregation.Aggregators
             }
 
             localGame.Release = new GrabbedReleaseInfo(grabbedHistories);
+
+            if (localGame.Release.ComponentId.HasValue)
+            {
+                // The component can have been removed since the grab; then the
+                // title reading is all there is.
+                localGame.Release.ComponentType = _componentService.GetByGame(localGame.Game?.Id ?? 0)
+                    ?.FirstOrDefault(c => c.Id == localGame.Release.ComponentId.Value)?.ComponentType;
+            }
 
             return localGame;
         }

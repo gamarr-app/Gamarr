@@ -106,6 +106,7 @@ namespace Gamarr.Api.V3.Indexers
                         CustomFormats = remoteGame.CustomFormats,
                         CustomFormatScore = remoteGame.CustomFormatScore,
                         GameMatchType = remoteGame.GameMatchType,
+                        ComponentId = remoteGame.ComponentId,
                         ReleaseSource = remoteGame.ReleaseSource
                     };
 

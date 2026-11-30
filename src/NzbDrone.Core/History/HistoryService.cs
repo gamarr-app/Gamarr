@@ -158,6 +158,11 @@ namespace NzbDrone.Core.History
             history.Data.Add("IndexerFlags", message.Game.Release.IndexerFlags.ToString());
             history.Data.Add("IndexerId", message.Game.Release.IndexerId.ToString());
 
+            if (message.Game.ComponentId.HasValue)
+            {
+                history.Data.Add(GameHistory.COMPONENT_ID, message.Game.ComponentId.Value.ToString());
+            }
+
             if (!message.Game.ParsedGameInfo.ReleaseHash.IsNullOrWhiteSpace())
             {
                 history.Data.Add("ReleaseHash", message.Game.ParsedGameInfo.ReleaseHash);
