@@ -83,6 +83,20 @@ namespace NzbDrone.Core.MediaFiles
         }
 
         /// <summary>
+        /// Renaming maps a file to &lt;built name&gt;&lt;its own extension&gt;. A record
+        /// whose path has no extension leaves the naming scheme nothing to
+        /// keep, and BuildFilePath rejects an empty extension, so preview and
+        /// rename both skip it (Sentry 7874915897: component folder unit whose
+        /// directory is missing from disk, or a genuinely extensionless file).
+        /// Existing-folder checks stay separate: Updates/1.0.2 has the
+        /// "extension" .2 yet is a directory.
+        /// </summary>
+        public static bool HasRenameableExtension(this GameFile gameFile)
+        {
+            return Path.GetExtension(gameFile.RelativePath).IsNotNullOrWhiteSpace();
+        }
+
+        /// <summary>
         /// Returns true if this GameFile represents a folder, using the Game
         /// already attached to it.
         /// </summary>
