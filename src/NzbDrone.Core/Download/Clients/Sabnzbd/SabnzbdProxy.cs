@@ -52,7 +52,7 @@ namespace NzbDrone.Core.Download.Clients.Sabnzbd
 
             request.AddFormUpload("name", filename, nzbData, "application/x-nzb");
 
-            if (!Json.TryDeserialize<SabnzbdAddResponse>(ProcessRequest(request, settings), out var response))
+            if (!Json.TryDeserialize<SabnzbdAddResponse>(ProcessRequest(request, settings, true), out var response))
             {
                 response = new SabnzbdAddResponse();
                 response.Status = true;
@@ -180,11 +180,11 @@ namespace NzbDrone.Core.Download.Clients.Sabnzbd
             return requestBuilder;
         }
 
-        private string ProcessRequest(HttpRequestBuilder requestBuilder, SabnzbdSettings settings)
+        private string ProcessRequest(HttpRequestBuilder requestBuilder, SabnzbdSettings settings, bool isAddRequest = false)
         {
             var response = ExecuteRequest(requestBuilder, settings);
 
-            CheckForError(response);
+            CheckForError(response, isAddRequest);
 
             return response.Content;
         }
@@ -247,7 +247,7 @@ namespace NzbDrone.Core.Download.Clients.Sabnzbd
             return response;
         }
 
-        private static DownloadClientException CreateError(string error)
+        private static DownloadClientException CreateError(string error, bool isAddRequest = false)
         {
             var authError = SabnzbdErrorParser.ParseAuthError(error);
 
@@ -256,10 +256,23 @@ namespace NzbDrone.Core.Download.Clients.Sabnzbd
                 return new SabnzbdAuthenticationException(authError, error);
             }
 
-            return new DownloadClientException("Error response received from SABnzbd: {0}", error);
+            var hasReason = error.IsNotNullOrWhiteSpace();
+
+            if (isAddRequest)
+            {
+                // SABnzbd is up and answered, but turned this release down. DownloadService
+                // maps this to a failed grab of the release instead of an unhandled fault.
+                return hasReason
+                    ? new DownloadClientRefusedReleaseException("SABnzbd refused to add the NZB: {0}", error)
+                    : new DownloadClientRefusedReleaseException("SABnzbd refused to add the NZB and gave no reason");
+            }
+
+            return hasReason
+                ? new DownloadClientException("Error response received from SABnzbd: {0}", error)
+                : new DownloadClientException("Error response received from SABnzbd, but it gave no reason");
         }
 
-        private void CheckForError(HttpResponse response)
+        private void CheckForError(HttpResponse response, bool isAddRequest = false)
         {
             if (!Json.TryDeserialize<SabnzbdJsonError>(response.Content, out var result))
             {
@@ -275,13 +288,11 @@ namespace NzbDrone.Core.Download.Clients.Sabnzbd
                 {
                     result.Status = "true";
                 }
-
-                result.Error = response.Content.Replace("error: ", "");
             }
 
             if (result.Failed)
             {
-                throw CreateError(result.Error);
+                throw CreateError(result.Error, isAddRequest);
             }
         }
     }
