@@ -126,7 +126,6 @@ namespace NzbDrone.Core.Download
 
                 throw new DownloadClientRejectedReleaseException(remoteGame.Release, $"{downloadClient.Definition.Name} refused the release ({ex.Message}). It is likely already in the client, or the .torrent/.nzb is invalid.", ex);
             }
-
             catch (DownloadClientRejectedReleaseException)
             {
                 _logger.Trace("Release {0} rejected by download client, possible duplicate.", remoteGame);
