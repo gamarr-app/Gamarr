@@ -100,7 +100,19 @@ namespace NzbDrone.Core.MediaFiles
                     }
                 }
 
-                var destination = Path.Combine(recyclingBin, new DirectoryInfo(path).Name);
+                var folderName = new DirectoryInfo(path).Name;
+                var destination = Path.Combine(recyclingBin, folderName);
+
+                // Never merge into an earlier recycle of the same folder:
+                // TransferFolder overwrites same-named files, so a second
+                // replacement of one game would destroy the copy the first one
+                // kept (#275). Same suffix scheme DeleteFile uses.
+                var index = 1;
+                while (_diskProvider.FolderExists(destination) || _diskProvider.FileExists(destination))
+                {
+                    index++;
+                    destination = Path.Combine(recyclingBin, folderName + "_" + index);
+                }
 
                 _logger.Debug("Moving '{0}' to '{1}'", path, destination);
                 _diskTransferService.TransferFolder(path, destination, TransferMode.Move);
