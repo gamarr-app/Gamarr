@@ -31,5 +31,6 @@ public enum ImportRejectionReason
     VirusDetected,
     VirusScanFailed,
     InstallerOnlyPayload,
-    IgnoredExtension
+    IgnoredExtension,
+    ContentTypeConflict
 }

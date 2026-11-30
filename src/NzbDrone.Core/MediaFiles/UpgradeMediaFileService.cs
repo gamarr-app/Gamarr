@@ -57,7 +57,10 @@ namespace NzbDrone.Core.MediaFiles
             // lands in a typed subfolder with its own record.
             var contentType = localGame.ContentType;
 
-            if (existingFile != null && localGame.IsComponentRelease)
+            // A component never takes the base's place, whether or not a base is
+            // recorded: with none, it still lands in its own subfolder instead of
+            // masquerading as the base game.
+            if (localGame.IsComponentRelease)
             {
                 localGame.ImportSubfolder = contentType.OccupiesDlcSlot()
                     ? Path.Combine("DLC", GetDlcFolderName(localGame))
@@ -72,6 +75,15 @@ namespace NzbDrone.Core.MediaFiles
                 localGame.OldFiles = moveFileResult.OldFiles;
 
                 return moveFileResult;
+            }
+
+            // The primary pointer is not a base test: it can sit on a DLC or update
+            // unit. A base import must never recycle one of those as "the old
+            // base", so only a base-unit record is ever replaced here.
+            if (existingFile != null && !GameFileUnit.IsBase(existingFile))
+            {
+                _logger.Warn("Primary file {0} of {1} is a DLC/update unit, not the base game; leaving it in place", existingFile.RelativePath, localGame.Game);
+                existingFile = null;
             }
 
             if (existingFile != null)

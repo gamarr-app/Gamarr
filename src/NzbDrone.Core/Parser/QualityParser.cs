@@ -67,15 +67,25 @@ namespace NzbDrone.Core.Parser
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // DLC-only releases (requires base game) - standalone "DLC" but NOT "All DLC", "DLC Bundle", "Includes DLC"
+        // A Switch title id in brackets: "[0100B0401174308A]". The id encodes the
+        // kind of title: a base application ends in a 000 with an even 13th hex
+        // digit, its update is the base id + 0x800, and add-on content sits in
+        // the odd-numbered 0x1000 blocks after the base. It is the one marker a
+        // dump carries that the uploader cannot forget to write.
+        private static readonly Regex SwitchTitleIdRegex = new (@"\[(?<id>01[0-9A-F]{14})\]",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
         private static readonly Regex DlcOnlyRegex = new (@"\b(?<dlconly>DLC[\s._-]?ONLY|ADDON[\s._-]?ONLY|EXPANSION[\s._-]?ONLY)\b",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // Standalone DLC (not part of "All DLC", "DLC Bundle", etc.). The
         // separator before DLC is part of the match, so the lookbehinds must
+        // A bracketed tag counts too: GGn names add-ons "... [GameDOX] [DLC]", and
+        // with only separators accepted that tag read as no marker at all (#275).
         // check for the qualifier word directly adjacent to it — with the
         // separator inside the lookbehind ("ALL[\s._-]") nothing ever matched
         // it and "Game.All.DLC" was misread as standalone DLC.
-        private static readonly Regex StandaloneDlcRegex = new (@"(?<!ALL)(?<!INCLUDES?)(?<!WITH)[\s._-]DLC(?:[\s._-]|$)(?!BUNDLE|PACK|UNLOCKER|S[\s._-])",
+        private static readonly Regex StandaloneDlcRegex = new (@"(?<!ALL)(?<!INCLUDES?)(?<!WITH)[\s._\[(-]DLC(?:[\s._\])-]|$)(?!BUNDLE|PACK|UNLOCKER|S[\s._-])",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // Season pass / DLC bundle.
@@ -521,8 +531,52 @@ namespace NzbDrone.Core.Parser
                 return ReleaseContentType.Expansion;
             }
 
+            // Nothing in the words: a Switch dump still names its kind in its title id.
+            var titleIdKind = ParseSwitchTitleIdKind(name);
+
+            if (titleIdKind is ReleaseContentType.DlcOnly or ReleaseContentType.UpdateOnly)
+            {
+                Logger.Trace("Detected {0} from the Switch title id: {1}", titleIdKind, CleanseLogMessage.SanitizeLogParam(name));
+                return titleIdKind;
+            }
+
             // Default to unknown - could be base game only or undetected
             return ReleaseContentType.Unknown;
+        }
+
+        /// <summary>
+        /// What a bracketed Switch title id says the file is: DlcOnly, UpdateOnly,
+        /// BaseGame, or Unknown when the name carries no (usable) id.
+        /// </summary>
+        public static ReleaseContentType ParseSwitchTitleIdKind(string name)
+        {
+            if (name.IsNullOrWhiteSpace())
+            {
+                return ReleaseContentType.Unknown;
+            }
+
+            var match = SwitchTitleIdRegex.Match(name);
+
+            if (!match.Success)
+            {
+                return ReleaseContentType.Unknown;
+            }
+
+            var id = match.Groups["id"].Value;
+            var block = System.Convert.ToInt32(id[12].ToString(), 16);
+            var low = id.Substring(13);
+
+            if (block % 2 == 1)
+            {
+                return ReleaseContentType.DlcOnly;
+            }
+
+            if (low == "800")
+            {
+                return ReleaseContentType.UpdateOnly;
+            }
+
+            return low == "000" ? ReleaseContentType.BaseGame : ReleaseContentType.Unknown;
         }
 
         /// <summary>

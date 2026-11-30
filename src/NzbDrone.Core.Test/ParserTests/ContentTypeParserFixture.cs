@@ -9,6 +9,25 @@ namespace NzbDrone.Core.Test.ParserTests
     [TestFixture]
     public class ContentTypeParserFixture : CoreTest
     {
+        // Reporter's files (#275): the name says nothing, the Switch title id does
+        [TestCase("Monster Hunter Rise Sunbreak Deluxe Kit [0100B0401174308A][0].nsp", ReleaseContentType.DlcOnly)]
+        [TestCase("Xenoblade Chronicles 3 [Wave 4][010074F013263004][v0][US]", ReleaseContentType.DlcOnly)]
+        [TestCase("Xenoblade Chronicles 3 [010074F013262800][v196608]", ReleaseContentType.UpdateOnly)]
+        [TestCase("Monster Hunter Rise [0100B04011742000][v0].nsp", ReleaseContentType.Unknown)]
+        [TestCase("Monster Hunter Rise.nsp", ReleaseContentType.Unknown)]
+        public void should_classify_by_switch_title_id(string title, ReleaseContentType expected)
+        {
+            QualityParser.ParseContentType(title).Should().Be(expected);
+        }
+
+        [Test]
+        public void should_report_a_base_title_id_as_base_game()
+        {
+            QualityParser.ParseSwitchTitleIdKind("Monster Hunter Rise [0100B04011742000][v0].nsp").Should().Be(ReleaseContentType.BaseGame);
+        }
+
+        [TestCase("Monster Hunter Rise: Sunbreak - Deluxe Kit (2021) [Switch / Multi-Language / USA / GameDOX] [DLC]", ReleaseContentType.DlcOnly)]
+        [TestCase("Xenoblade Chronicles 3 - DLC Wave 4 (Future Redeemed) (2022) [Switch / Multi-Language / USA, Europe / GameDOX] [DLC]", ReleaseContentType.DlcOnly)]
         [TestCase("Game.Name.DLC.Only-CODEX", ReleaseContentType.DlcOnly)]
         [TestCase("Game.Name.DLC-PLAZA", ReleaseContentType.DlcOnly)]
         [TestCase("Game.Name.Addon.Only-SKIDROW", ReleaseContentType.DlcOnly)]
