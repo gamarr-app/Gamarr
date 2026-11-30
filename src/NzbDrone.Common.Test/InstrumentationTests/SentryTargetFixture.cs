@@ -239,6 +239,20 @@ namespace NzbDrone.Common.Test.InstrumentationTests
         }
 
         [Test]
+        public void should_filter_event_for_windows_access_denied_io_exception()
+        {
+            var ex = new IOException("Access to the path 'C:\\Gamarr\\de-DE' is denied.", unchecked((int)0x80070005));
+            _subject.IsSentryMessage(GivenLogEvent(LogLevel.Error, ex, "test")).Should().BeFalse();
+        }
+
+        [Test]
+        public void should_not_filter_event_for_other_io_exception()
+        {
+            var ex = new IOException("Disk exploded", unchecked((int)0x80070020));
+            _subject.IsSentryMessage(GivenLogEvent(LogLevel.Error, ex, "test")).Should().BeTrue();
+        }
+
+        [Test]
         public void should_filter_event_for_directory_not_found_thrown_by_the_runtime()
         {
             var ex = Assert.Throws<DirectoryNotFoundException>(() => Directory.GetFiles(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString())));

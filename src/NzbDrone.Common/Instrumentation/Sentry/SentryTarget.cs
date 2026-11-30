@@ -130,6 +130,16 @@ namespace NzbDrone.Common.Instrumentation.Sentry
                 return true;
             }
 
+            // Windows reports ERROR_ACCESS_DENIED from RemoveDirectory/CreateFile as a
+            // plain IOException (HResult 0x80070005), not an UnauthorizedAccessException,
+            // when something else holds the folder open (Explorer, antivirus, the
+            // indexer, a shell cd'd into it). Seen from the updater's EmptyFolder on
+            // the install dir. Same cause as above: the user's machine.
+            if (ex is IOException && !(ex is FileNotFoundException) && ex.HResult == unchecked((int)0x80070005))
+            {
+                return true;
+            }
+
             // A native export missing from the host OS (seen: crypt32's
             // CryptProtectMemory on a Windows Insider build, called from inside
             // ASP.NET Core DataProtection). Nothing we ship can supply it.
