@@ -32,6 +32,12 @@ namespace NzbDrone.Core.Test.MediaFiles
                                                 .Build()
                                                 .ToList();
 
+            // Rename skips records with no extension (Sentry 7874915897)
+            foreach (var gameFile in _gameFiles)
+            {
+                gameFile.RelativePath = $"game{gameFile.Id}.exe";
+            }
+
             Mocker.GetMock<IGameService>()
                   .Setup(s => s.GetGame(_game.Id))
                   .Returns(_game);
@@ -194,8 +200,12 @@ namespace NzbDrone.Core.Test.MediaFiles
                 .With(e => e.RelativePath = "Updates/missing-unit") // Sentry 7874915897
                 .Build();
 
-            Mocker.GetMock<IMediaFileService>()
+            Mocker.GetMock<IGameService>()
                 .Setup(s => s.GetGames(It.IsAny<IEnumerable<int>>()))
+                .Returns(new List<Game> { _game });
+
+            Mocker.GetMock<IMediaFileService>()
+                .Setup(s => s.GetFilesByGames(It.IsAny<IEnumerable<int>>()))
                 .Returns(new List<GameFile> { file });
 
             Mocker.GetMock<IDiskProvider>()
