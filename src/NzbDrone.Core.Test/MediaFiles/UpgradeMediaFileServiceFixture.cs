@@ -107,6 +107,61 @@ namespace NzbDrone.Core.Test.MediaFiles
             Mocker.GetMock<IMoveGameFiles>().Verify(v => v.MoveGameFile(_gameFile, _localGame), Times.Once());
         }
 
+        // #275: a single-file DLC torrent is named after its .nsp, which parses
+        // Unknown; only the grabbed release title says DLC. It must not replace
+        // the base.
+        [Test]
+        public void should_import_grabbed_dlc_alongside_base_when_file_name_says_nothing()
+        {
+            GivenSingleGameWithSingleGameFile();
+
+            _localGame.Path = @"C:\Downloads\Monster Hunter Rise Sunbreak Deluxe Kit [0100B0401174308A][0].nsp".AsOsAgnostic();
+            _localGame.Quality = new NzbDrone.Core.Qualities.QualityModel(NzbDrone.Core.Qualities.Quality.Scene);
+            _localGame.FileGameInfo = new ParsedGameInfo { ContentType = ReleaseContentType.Unknown };
+            _localGame.Release = new GrabbedReleaseInfo(new System.Collections.Generic.List<NzbDrone.Core.History.GameHistory>
+            {
+                new NzbDrone.Core.History.GameHistory
+                {
+                    SourceTitle = "Monster Hunter Rise: Sunbreak - Deluxe Kit (2021) [Switch / Multi-Language / USA / GameDOX] [DLC]",
+                    Date = System.DateTime.UtcNow
+                }
+            });
+
+            Subject.UpgradeGameFile(_gameFile, _localGame);
+
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFile(It.IsAny<string>(), It.IsAny<string>()), Times.Never());
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFolder(It.IsAny<string>()), Times.Never());
+            Mocker.GetMock<IMediaFileService>().Verify(v => v.Delete(It.IsAny<GameFile>(), It.IsAny<DeleteMediaFileReason>()), Times.Never());
+            _localGame.ImportSubfolder.Should().StartWith("DLC");
+        }
+
+        [Test]
+        public void should_import_dlc_into_its_subfolder_even_when_no_file_is_recorded()
+        {
+            _localGame.Path = @"C:\Downloads\Game.Beach.Pack.DLC-GROUP".AsOsAgnostic();
+            _localGame.Quality = new NzbDrone.Core.Qualities.QualityModel(NzbDrone.Core.Qualities.Quality.Scene);
+            _localGame.FileGameInfo = new ParsedGameInfo { ContentType = ReleaseContentType.DlcOnly };
+
+            Subject.UpgradeGameFile(_gameFile, _localGame);
+
+            _localGame.ImportSubfolder.Should().StartWith("DLC");
+        }
+
+        [Test]
+        public void should_not_recycle_a_dlc_unit_the_primary_pointer_sits_on()
+        {
+            _localGame.Game.GameFileId = 1;
+            _localGame.Game.GameFile = new GameFile { Id = 1, RelativePath = "DLC/Some.DLC/file.nsp" };
+            _localGame.Quality = new NzbDrone.Core.Qualities.QualityModel(NzbDrone.Core.Qualities.Quality.Scene);
+            _localGame.FileGameInfo = new ParsedGameInfo();
+
+            Subject.UpgradeGameFile(_gameFile, _localGame);
+
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFile(It.IsAny<string>(), It.IsAny<string>()), Times.Never());
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFolder(It.IsAny<string>()), Times.Never());
+            Mocker.GetMock<IMediaFileService>().Verify(v => v.Delete(It.IsAny<GameFile>(), It.IsAny<DeleteMediaFileReason>()), Times.Never());
+        }
+
         [Test]
         public void should_replace_existing_file_for_full_release_even_when_versioned()
         {
@@ -168,7 +223,7 @@ namespace NzbDrone.Core.Test.MediaFiles
         }
 
         [Test]
-        public void should_recycle_an_existing_folder_unit_being_replaced()
+        public void should_not_recycle_an_update_folder_unit_on_a_base_import()
         {
             // The record being replaced can be an update/DLC folder inside the
             // game folder: not the game folder itself, so the folder branch
@@ -193,10 +248,13 @@ namespace NzbDrone.Core.Test.MediaFiles
 
             Subject.UpgradeGameFile(_gameFile, _localGame);
 
-            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFolder(existingPath), Times.Once());
-            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFolder(_localGame.Game.Path), Times.Never());
+            // Superseded by #275: a base import is not allowed to recycle a
+            // DLC/update unit just because the primary pointer sits on it.
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFolder(It.IsAny<string>()), Times.Never());
             Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFile(It.IsAny<string>(), It.IsAny<string>()), Times.Never());
-            Mocker.GetMock<IMediaFileService>().Verify(v => v.Delete(_localGame.Game.GameFile, DeleteMediaFileReason.Upgrade), Times.Once());
+            Mocker.GetMock<IMediaFileService>().Verify(v => v.Delete(It.IsAny<GameFile>(), It.IsAny<DeleteMediaFileReason>()), Times.Never());
+
+            ExceptionVerification.IgnoreWarns();
         }
 
         [Test]

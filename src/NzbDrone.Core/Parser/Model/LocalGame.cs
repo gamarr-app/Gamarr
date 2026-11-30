@@ -77,8 +77,41 @@ namespace NzbDrone.Core.Parser.Model
                     return folderType;
                 }
 
+                // The release this download was grabbed as. A single-file torrent
+                // is named after its file ("Game Sunbreak Deluxe Kit [id][0].nsp"),
+                // which says nothing about being DLC, while the release title the
+                // user chose ("... [DLC]") does. Without this a grabbed DLC
+                // imported as the base game and replaced it.
+                var grabbedType = GrabbedContentType();
+
+                if (grabbedType != ReleaseContentType.Unknown)
+                {
+                    return grabbedType;
+                }
+
                 return ReleaseContentType.Unknown;
             }
+        }
+
+        private string _grabbedTitle;
+        private ReleaseContentType _grabbedType;
+
+        private ReleaseContentType GrabbedContentType()
+        {
+            var title = Release?.Title;
+
+            if (title == null)
+            {
+                return ReleaseContentType.Unknown;
+            }
+
+            if (title != _grabbedTitle)
+            {
+                _grabbedTitle = title;
+                _grabbedType = QualityParser.ParseContentType(title);
+            }
+
+            return _grabbedType;
         }
 
         // A release that fills a component slot (DLC, season pass, update)
