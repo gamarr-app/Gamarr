@@ -160,6 +160,10 @@ namespace NzbDrone.Core.Test.MediaFiles
             Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFile(It.IsAny<string>(), It.IsAny<string>()), Times.Never());
             Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFolder(It.IsAny<string>()), Times.Never());
             Mocker.GetMock<IMediaFileService>().Verify(v => v.Delete(It.IsAny<GameFile>(), It.IsAny<DeleteMediaFileReason>()), Times.Never());
+
+            // The pointer sitting on a component unit is an anomaly worth a
+            // log line, so the warning is part of the contract.
+            ExceptionVerification.ExpectedWarns(1);
         }
 
         [Test]
