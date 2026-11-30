@@ -210,6 +210,8 @@ namespace NzbDrone.Core.Test.Download
             ex.Message.Should().Contain("refused the release");
             ex.Release.Should().BeSameAs(_parseResult.Release);
 
+            ExceptionVerification.ExpectedWarns(1);
+
             Mocker.GetMock<IIndexerStatusService>()
                 .Verify(v => v.RecordFailure(It.IsAny<int>(), It.IsAny<TimeSpan>()), Times.Never());
         }
