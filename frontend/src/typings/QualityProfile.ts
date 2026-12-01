@@ -18,7 +18,7 @@ interface QualityProfile {
   cutoffFormatScore: number;
   minUpgradeFormatScore: number;
   formatItems: QualityProfileFormatItem[];
-  preferredPlatforms: number[];
+  preferredPlatforms: string[];
   id: number;
 }
 

@@ -2,14 +2,16 @@ import { useCallback, useMemo } from 'react';
 import { InputChanged } from 'typings/inputs';
 import TagInput, { TagBase, TagInputProps } from './TagInput';
 
+type TagSelectKey = number | string;
+
 interface SelectTag extends TagBase {
-  id: number;
+  id: TagSelectKey;
   name: string;
 }
 
 interface TagSelectValue {
   value: string;
-  key: number;
+  key: TagSelectKey;
   order: number;
 }
 
@@ -18,9 +20,9 @@ export interface TagSelectInputProps extends Omit<
   'tags' | 'tagList' | 'onTagAdd' | 'onTagDelete'
 > {
   name: string;
-  value: number[];
+  value: TagSelectKey[];
   values: TagSelectValue[];
-  onChange: (change: InputChanged<number | number[]>) => unknown;
+  onChange: (change: InputChanged<TagSelectKey[]>) => unknown;
 }
 
 function TagSelectInput({
@@ -31,7 +33,7 @@ function TagSelectInput({
   ...otherProps
 }: TagSelectInputProps) {
   const { tags, tagList, allTags } = useMemo(() => {
-    const sortedTags = values.sort((a, b) => a.key - b.key);
+    const sortedTags = [...values].sort((a, b) => a.order - b.order);
 
     return {
       tags: value.reduce((acc: SelectTag[], tag) => {
