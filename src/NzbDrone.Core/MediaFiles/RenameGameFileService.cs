@@ -87,6 +87,13 @@ namespace NzbDrone.Core.MediaFiles
                     continue;
                 }
 
+                // Missing on disk (deleted outside the app): nothing to rename,
+                // so don't offer it. A rescan removes the stale row.
+                if (!_diskProvider.FileExists(gameFilePath))
+                {
+                    continue;
+                }
+
                 var newName = _filenameBuilder.BuildFileName(game, file);
                 var newPath = _filenameBuilder.BuildFilePath(game, newName, System.IO.Path.GetExtension(gameFilePath));
 
@@ -128,6 +135,12 @@ namespace NzbDrone.Core.MediaFiles
                 // as files (see GetPreviews).
                 if (_diskProvider.FolderExists(previousPath))
                 {
+                    continue;
+                }
+
+                if (!_diskProvider.FileExists(previousPath))
+                {
+                    _logger.Warn("Game file is missing on disk, skipping rename (a rescan will remove it): {0}", previousPath);
                     continue;
                 }
 

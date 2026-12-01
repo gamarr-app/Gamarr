@@ -450,6 +450,10 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
 
         private ManualImportItem MapItem(GameFile gameFile, Game game, string folderName)
         {
+            // Deliberately differs from Radarr, which stats the disk here: this
+            // backs an API GET, so it reports the size persisted at scan/import
+            // time. A row whose file or component folder was deleted outside the
+            // app would otherwise 500 (FileNotFoundException) until a rescan.
             var item = new ManualImportItem();
 
             item.Path = gameFile.GetPath(game);
@@ -462,7 +466,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
             item.Languages = gameFile.Languages;
             item.Version = gameFile.GameVersion?.ToString();
             item.IndexerFlags = (int)gameFile.IndexerFlags;
-            item.Size = GetItemSize(item.Path);
+            item.Size = gameFile.Size;
             item.Rejections = Enumerable.Empty<ImportRejection>();
             item.GameFileId = gameFile.Id;
             item.CustomFormats = _formatCalculator.ParseCustomFormat(gameFile, game);

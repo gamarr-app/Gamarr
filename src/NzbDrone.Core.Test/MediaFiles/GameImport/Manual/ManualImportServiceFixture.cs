@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using FizzWare.NBuilder;
 using FluentAssertions;
@@ -9,6 +10,7 @@ using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.TrackedDownloads;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Languages;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.GameImport;
 using NzbDrone.Core.MediaFiles.GameImport.Aggregation;
 using NzbDrone.Core.MediaFiles.GameImport.Manual;
@@ -168,6 +170,37 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Manual
 
             Mocker.GetMock<IDiskProvider>()
                   .Verify(v => v.FolderExists(_outputPath), Times.Once());
+        }
+
+        [Test]
+        public void should_use_stored_size_for_gamefile_missing_on_disk()
+        {
+            var game = new Game { Id = 1, Path = @"C:\Games\Game".AsOsAgnostic() };
+            var gameFile = new GameFile
+            {
+                Id = 7,
+                GameId = 1,
+                RelativePath = @"Updates\v3.0.3".AsOsAgnostic(),
+                Size = 12345,
+                Quality = new QualityModel(Quality.Unknown),
+                Languages = new List<Language> { Language.Unknown }
+            };
+
+            Mocker.GetMock<IGameService>()
+                  .Setup(s => s.GetGame(1))
+                  .Returns(game);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Setup(s => s.GetFilesByGame(1))
+                  .Returns(new List<GameFile> { gameFile });
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.GetFileSize(It.IsAny<string>()))
+                  .Throws<FileNotFoundException>();
+
+            var items = Subject.GetMediaFiles(1);
+
+            items.Should().ContainSingle(i => i.GameFileId == 7 && i.Size == 12345);
         }
     }
 }
