@@ -5,7 +5,7 @@ using NzbDrone.Common.Serializer;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Test.Framework;
 
-namespace NzbDrone.Core.Test.Profiles.Qualities
+namespace NzbDrone.Core.Test.Profiles
 {
     [TestFixture]
     public class QualityProfilePlatformSerializationFixture : CoreTest

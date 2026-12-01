@@ -9,15 +9,24 @@ type CapturedProps = {
   onTagDelete: (tag: { index: number; id: number | string }) => void;
 };
 
-let captured: CapturedProps;
+// jest.mock factories may only reference out-of-scope names prefixed "mock".
+const mockRendered: { props: CapturedProps | null } = { props: null };
 
 jest.mock('./TagInput', () => ({
   __esModule: true,
   default: (props: CapturedProps) => {
-    captured = props;
+    mockRendered.props = props;
     return null;
   },
 }));
+
+function renderedTagInput(): CapturedProps {
+  if (!mockRendered.props) {
+    throw new Error('TagInput was not rendered');
+  }
+
+  return mockRendered.props;
+}
 
 describe('TagSelectInput', () => {
   it('shows the selected platforms the API returns as enum names', () => {
@@ -30,7 +39,10 @@ describe('TagSelectInput', () => {
       />
     );
 
-    expect(captured.tags.map((t) => t.name)).toEqual(['PC', 'Nintendo Switch']);
+    expect(renderedTagInput().tags.map((t) => t.name)).toEqual([
+      'PC',
+      'Nintendo Switch',
+    ]);
   });
 
   it('emits the full array of enum names, which is the saved payload, when a platform is added', () => {
@@ -45,7 +57,10 @@ describe('TagSelectInput', () => {
       />
     );
 
-    captured.onTagAdd({ id: 'nintendoSwitch', name: 'Nintendo Switch' });
+    renderedTagInput().onTagAdd({
+      id: 'nintendoSwitch',
+      name: 'Nintendo Switch',
+    });
 
     expect(onChange).toHaveBeenCalledWith({
       name: 'preferredPlatforms',
@@ -65,7 +80,7 @@ describe('TagSelectInput', () => {
       />
     );
 
-    captured.onTagDelete({ index: 0, id: 'pc' });
+    renderedTagInput().onTagDelete({ index: 0, id: 'pc' });
 
     expect(onChange).toHaveBeenCalledWith({
       name: 'preferredPlatforms',

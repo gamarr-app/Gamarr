@@ -25,7 +25,6 @@ import styles from './EditQualityProfileModalContent.css';
 
 const MODAL_BODY_PADDING = parseInt(dimensions.modalBodyPadding);
 
-
 interface PendingValue<T> {
   value: T;
   errors?: Failure[];

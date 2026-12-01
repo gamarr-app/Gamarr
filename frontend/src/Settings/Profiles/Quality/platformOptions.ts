@@ -22,7 +22,11 @@ export const platformOptions = [
   { key: 'nintendoGBC', value: 'Nintendo Game Boy Color', order: 13 },
   { key: 'nintendoGB', value: 'Nintendo Game Boy', order: 14 },
   { key: 'nintendoNES', value: 'Nintendo Entertainment System', order: 15 },
-  { key: 'nintendoSNES', value: 'Super Nintendo Entertainment System', order: 16 },
+  {
+    key: 'nintendoSNES',
+    value: 'Super Nintendo Entertainment System',
+    order: 16,
+  },
   { key: 'nintendoN64', value: 'Nintendo 64', order: 17 },
   { key: 'nintendoFDS', value: 'Family Computer Disk System', order: 18 },
   { key: 'nintendoVirtualBoy', value: 'Virtual Boy', order: 19 },
