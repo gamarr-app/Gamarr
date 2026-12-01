@@ -54,42 +54,41 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
         }
 
         /// <summary>
-        /// The platform a release declares, from the most to the least specific
-        /// name we have: the item's own name, its folder, the download's title,
-        /// and finally the raw names themselves and the game file inside an
-        /// archive. Reuses the parser's
-        /// platform detection so grabs and imports agree.
+        /// The platform a release declares, from the most to the least direct
+        /// evidence: the item itself, its folder, the download, and finally the
+        /// game file inside an archive. Reuses the parser's platform detection
+        /// so grabs and imports agree.
+        ///
+        /// For each source the raw name is read before the parsed result. Not
+        /// every parser shape records the platform from the full name (the
+        /// console and bare-title retries parse a normalised title with the
+        /// tags already stripped), so a parsed result can be Unknown, or worse,
+        /// less specific than the name: "Game.NSW2-GRP.nsp" parsed as a Switch
+        /// release from its extension alone once the NSW2 tag was gone, which
+        /// is exactly the confusion #278 is about.
         /// </summary>
         public static PlatformFamily DetectPlatform(LocalGame localGame)
         {
-            foreach (var info in new[] { localGame.FileGameInfo, localGame.FolderGameInfo, localGame.DownloadClientGameInfo })
-            {
-                if (info != null && info.Platform != PlatformFamily.Unknown)
-                {
-                    return info.Platform;
-                }
-            }
-
-            // Not every parser shape records the platform (the console and
-            // bare-title retries parse a normalised title with the tags already
-            // stripped), so a name that parsed fine can still carry an Unknown
-            // platform. Read the raw names directly as well.
             var entryName = localGame.ArchiveInspection?.EntryName;
-            var rawNames = new[]
+
+            var sources = new (string RawName, ParsedGameInfo Parsed)[]
             {
-                Path.GetFileName(localGame.Path),
-                localGame.DownloadItem?.Title,
-                entryName == null ? null : Path.GetFileName(entryName)
+                (Path.GetFileName(localGame.Path), localGame.FileGameInfo),
+                (localGame.FolderGameInfo?.ReleaseTitle, localGame.FolderGameInfo),
+                (localGame.DownloadItem?.Title, localGame.DownloadClientGameInfo),
+                (entryName == null ? null : Path.GetFileName(entryName), null)
             };
 
-            foreach (var name in rawNames)
+            foreach (var (rawName, parsed) in sources)
             {
-                if (string.IsNullOrWhiteSpace(name))
-                {
-                    continue;
-                }
+                var platform = string.IsNullOrWhiteSpace(rawName)
+                    ? PlatformFamily.Unknown
+                    : PlatformParser.ParsePlatform(rawName);
 
-                var platform = PlatformParser.ParsePlatform(name);
+                if (platform == PlatformFamily.Unknown && parsed != null)
+                {
+                    platform = parsed.Platform;
+                }
 
                 if (platform != PlatformFamily.Unknown)
                 {

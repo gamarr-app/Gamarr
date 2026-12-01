@@ -13,7 +13,7 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Specifications
     [TestFixture]
     public class PlatformMismatchSpecificationFixture : CoreTest<PlatformMismatchSpecification>
     {
-        private static LocalGame Make(PlatformFamily gamePlatform, PlatformFamily filePlatform, string file = "Game.nsp")
+        private static LocalGame Make(PlatformFamily gamePlatform, PlatformFamily filePlatform, string file = "Game.bin")
         {
             return new LocalGame
             {
@@ -90,6 +90,16 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Specifications
         public void should_detect_platform_from_raw_file_name_when_parse_dropped_it()
         {
             var localGame = Make(PlatformFamily.NintendoSwitch, PlatformFamily.Unknown, "Metroid.Prime.4.Beyond.NSW2-GRP.nsp");
+
+            Subject.IsSatisfiedBy(localGame, null).Accepted.Should().BeFalse();
+        }
+
+        [Test]
+        public void should_prefer_raw_file_name_over_less_specific_parsed_platform()
+        {
+            // The parser can strip the NSW2 tag and still call it a Switch
+            // release from the .nsp extension alone.
+            var localGame = Make(PlatformFamily.NintendoSwitch, PlatformFamily.NintendoSwitch, "Metroid.Prime.4.Beyond.NSW2-GRP.nsp");
 
             Subject.IsSatisfiedBy(localGame, null).Accepted.Should().BeFalse();
         }
