@@ -2,7 +2,6 @@ using System.IO;
 using NLog;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Games;
-using NzbDrone.Core.MediaFiles.Archives;
 using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
 

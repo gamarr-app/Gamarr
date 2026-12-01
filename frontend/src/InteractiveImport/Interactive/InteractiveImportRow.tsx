@@ -296,11 +296,14 @@ function InteractiveImportRow(props: InteractiveImportRowProps) {
 
   // Two entries can share a title (one per platform), so name the platform
   // when the entry has one.
-  const gameTitle = game
-    ? game.platform && game.platform !== 'unknown'
-      ? `${game.title} (${platformLabel(game.platform)})`
-      : game.title
-    : '';
+  let gameTitle = '';
+
+  if (game) {
+    gameTitle =
+      game.platform && game.platform !== 'unknown'
+        ? `${game.title} (${platformLabel(game.platform)})`
+        : game.title;
+  }
 
   const showGamePlaceholder = isSelected && !game;
   const showReleaseGroupPlaceholder = isSelected && !releaseGroup;
