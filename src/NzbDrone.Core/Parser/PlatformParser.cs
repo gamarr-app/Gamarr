@@ -72,6 +72,16 @@ namespace NzbDrone.Core.Parser
             @"\b(?:NSP|NSZ|XCI)\b",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+        // Same idea for Switch 2: a .nup is a Switch 2-only package container
+        // (a base package plus its updates, wrapped with TLV metadata, as read
+        // by Switch 2 tooling such as Eglantine's AppLoader_NUP), so a bare
+        // "[NUP]" token names the platform as surely as "[NSP]" names Switch.
+        // Checked in IsSwitch2, i.e. before the Switch regexes, so a release
+        // carrying both "Switch" and "NUP" is placed on Switch 2.
+        private static readonly Regex Switch2ContainerRegex = new Regex(
+            @"\bNUP\b",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
         // Verified Nintendo Switch release-group names. Group names are a
         // weaker signal than a container token (a group could theoretically
         // reuse a name across scenes), so this list only exists to cover
@@ -145,6 +155,7 @@ namespace NzbDrone.Core.Parser
         // platform, so a bare "Game Title [0100ABC000][v0].nsp" can be placed
         // even though the title carries no platform token at all. Only checked
         // after every title regex above, so an explicit tag always wins.
+        // .nup is the Switch 2 package container and maps to Switch 2, not Switch.
         // .iso is deliberately absent: PS2/PSP/Wii/GameCube and plain PC discs
         // all use it, so it says nothing about the platform.
         //
@@ -155,7 +166,7 @@ namespace NzbDrone.Core.Parser
         // dot-only pattern matched none of them and this fallback never fired
         // on anything but hand-written fixtures.
         private static readonly Regex ConsoleExtensionRegex = new Regex(
-            @"[.\s](?<extension>nsp|nsz|xci|wux|wud|3ds|cia)\s*$",
+            @"[.\s](?<extension>nsp|nsz|xci|nup|wux|wud|3ds|cia)\s*$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         /// <summary>
@@ -428,6 +439,8 @@ namespace NzbDrone.Core.Parser
             // Console dump extension, same fallback as ParsePlatform
             switch (ParsePlatformFromExtension(title))
             {
+                case PlatformFamily.NintendoSwitch2:
+                    return "Switch 2";
                 case PlatformFamily.NintendoSwitch:
                     return "Switch";
                 case PlatformFamily.NintendoWiiU:
@@ -442,6 +455,7 @@ namespace NzbDrone.Core.Parser
         private static bool IsSwitch2(string title)
         {
             return Switch2Regex.IsMatch(title) ||
+                   Switch2ContainerRegex.IsMatch(title) ||
                    (Switch2AbbreviationRegex.IsMatch(title) && SwitchContainerRegex.IsMatch(title));
         }
 
@@ -465,6 +479,8 @@ namespace NzbDrone.Core.Parser
                 case "nsz":
                 case "xci":
                     return PlatformFamily.NintendoSwitch;
+                case "nup":
+                    return PlatformFamily.NintendoSwitch2;
                 case "wux":
                 case "wud":
                     return PlatformFamily.NintendoWiiU;

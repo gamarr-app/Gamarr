@@ -25,6 +25,7 @@ namespace NzbDrone.Core.Test.MediaFiles
         [TestCase(@"Super Mario World.sfc")]
         [TestCase(@"Mario Kart 64.z64")]
         [TestCase(@"The Legend of Zelda Breath of the Wild.xci")]
+        [TestCase(@"Mario Kart World.nup")]
         [TestCase(@"Metroid Prime.rvz")]
         [TestCase(@"No-Intro archive.zip")]
         public void should_recognize_game_file(string fileName)

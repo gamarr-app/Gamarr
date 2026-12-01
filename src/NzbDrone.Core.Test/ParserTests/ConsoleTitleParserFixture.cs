@@ -99,6 +99,22 @@ namespace NzbDrone.Core.Test.ParserTests
             PlatformParser.ParsePlatformString(postTitle).Should().Be("Switch");
         }
 
+        // .nup is the Switch 2-only package container (#278): the same shapes
+        // as the NSP ones above must strip to the bare title and place the
+        // release on Switch 2, never on Switch.
+        [TestCase("Mario Kart World [NUP]")]
+        [TestCase("Mario Kart World NUP VENOM")]
+        [TestCase("[Switch 2 NUP] Mario Kart World")]
+        [TestCase("Mario Kart World [0100ABC000000000][v0] nup")]
+        public void should_parse_nup_release_to_the_bare_title_on_switch_2(string postTitle)
+        {
+            var parsed = Parser.Parser.ParseGameTitle(postTitle);
+
+            parsed.Should().NotBeNull();
+            parsed.GameTitle.Should().Be("Mario Kart World");
+            parsed.Platform.Should().Be(PlatformFamily.NintendoSwitch2);
+        }
+
         // Other console metadata shapes seen on real files.
         [TestCase("Game Title [Base]")]
         [TestCase("Game Title [UPD]")]

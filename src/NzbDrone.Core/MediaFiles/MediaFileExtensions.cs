@@ -56,6 +56,7 @@ namespace NzbDrone.Core.MediaFiles
                 { ".xci", Quality.Unknown },
                 { ".nsp", Quality.Unknown },
                 { ".nsz", Quality.Unknown },
+                { ".nup", Quality.Unknown },
                 { ".rvz", Quality.ISO },
                 { ".wbfs", Quality.ISO },
                 { ".gcz", Quality.ISO },

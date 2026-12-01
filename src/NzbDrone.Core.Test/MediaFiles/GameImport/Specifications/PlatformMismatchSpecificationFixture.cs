@@ -95,6 +95,37 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Specifications
         }
 
         [Test]
+        public void should_reject_nup_file_for_switch_entry()
+        {
+            // #278: a .nup is a Switch 2-only container, so even an otherwise
+            // untagged file must not land on the Switch entry.
+            var localGame = Make(PlatformFamily.NintendoSwitch, PlatformFamily.Unknown, "Mario Kart World [0100ABC000000000][v0].nup");
+
+            var decision = Subject.IsSatisfiedBy(localGame, null);
+
+            decision.Accepted.Should().BeFalse();
+            decision.Reason.Should().Be(ImportRejectionReason.PlatformMismatch);
+        }
+
+        [Test]
+        public void should_accept_nup_file_for_switch_2_entry()
+        {
+            var localGame = Make(PlatformFamily.NintendoSwitch2, PlatformFamily.Unknown, "Mario Kart World [0100ABC000000000][v0].nup");
+
+            Subject.IsSatisfiedBy(localGame, null).Accepted.Should().BeTrue();
+        }
+
+        [Test]
+        public void should_detect_switch_2_from_nup_archive_entry()
+        {
+            var localGame = Make(PlatformFamily.NintendoSwitch, PlatformFamily.Unknown, "Mario Kart World.7z");
+            localGame.ArchiveInspection = new GameArchiveInspection { ArchivePath = localGame.Path, EntryName = "Mario Kart World.nup" };
+
+            PlatformMismatchSpecification.DetectPlatform(localGame).Should().Be(PlatformFamily.NintendoSwitch2);
+            Subject.IsSatisfiedBy(localGame, null).Accepted.Should().BeFalse();
+        }
+
+        [Test]
         public void should_prefer_raw_file_name_over_less_specific_parsed_platform()
         {
             // The parser can strip the NSW2 tag and still call it a Switch
