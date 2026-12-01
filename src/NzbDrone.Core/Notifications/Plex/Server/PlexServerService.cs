@@ -98,7 +98,7 @@ namespace NzbDrone.Core.Notifications.Plex.Server
         private void UpdateSections(Game game, List<PlexSection> sections, PlexServerSettings settings)
         {
             var rootFolderPath = _rootFolderService.GetBestRootFolderPath(game.Path);
-            var gameRelativePath = rootFolderPath.GetRelativePath(game.Path);
+            var gameRelativePath = rootFolderPath.GetRelativePathOrEmpty(game.Path);
 
             // Try to update every matching section location before falling back to updating all section locations.
             var matched = false;

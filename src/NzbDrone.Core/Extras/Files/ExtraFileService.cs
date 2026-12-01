@@ -138,7 +138,7 @@ namespace NzbDrone.Core.Extras.Files
                 if (_diskProvider.FileExists(path))
                 {
                     // Send to the recycling bin so they can be recovered if necessary
-                    var subfolder = _diskProvider.GetParentFolder(game.Path).GetRelativePath(_diskProvider.GetParentFolder(path));
+                    var subfolder = _diskProvider.GetParentFolder(game.Path).GetRelativePathOrEmpty(_diskProvider.GetParentFolder(path));
 
                     try
                     {

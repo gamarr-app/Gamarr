@@ -434,6 +434,16 @@ namespace NzbDrone.Common.Test
             parentPath.GetRelativePath(childPath).Should().Be(relativePath);
         }
 
+        [TestCase(@"/test/mydir", "/test/mydir", "")]
+        [TestCase(@"/test/mydir/", "/test/mydir", "")]
+        [TestCase(@"/test/mydir", "/test/other/file.nup", "")]
+        [TestCase(@"/test/mydir", "/test/mydir/sub/file.nup", "sub/file.nup")]
+        [TestCase(@"/test/mydir", null, "")]
+        public void relative_path_or_empty_should_not_throw(string parentPath, string childPath, string relativePath)
+        {
+            parentPath.GetRelativePathOrEmpty(childPath).Should().Be(relativePath);
+        }
+
         [Test]
         public void should_be_equal_with_different_unicode_representations()
         {

@@ -105,7 +105,7 @@ namespace NzbDrone.Core.MediaFiles
                 {
                     _logger.Info("Deleting game file: {0}", fullPath);
 
-                    var subfolder = _diskProvider.GetParentFolder(game.Path).GetRelativePath(_diskProvider.GetParentFolder(fullPath));
+                    var subfolder = _diskProvider.GetParentFolder(game.Path).GetRelativePathOrEmpty(_diskProvider.GetParentFolder(fullPath));
 
                     try
                     {

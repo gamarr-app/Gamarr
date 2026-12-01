@@ -93,6 +93,24 @@ namespace NzbDrone.Common.Extensions
             return childPath.Substring(parentPath.Length).Trim('\\', '/');
         }
 
+        /// <summary>
+        /// Like <see cref="GetRelativePath"/> but total: returns an empty string
+        /// when the child IS the parent or does not sit under it, instead of
+        /// throwing <see cref="NotParentException"/>. For callers that only use
+        /// the result as a cosmetic subfolder (recycle bin placement) or where
+        /// the child legitimately can be the parent (a flat library whose game
+        /// path is the root itself).
+        /// </summary>
+        public static string GetRelativePathOrEmpty(this string parentPath, string childPath)
+        {
+            if (parentPath.IsNullOrWhiteSpace() || childPath.IsNullOrWhiteSpace() || !parentPath.IsParentPath(childPath))
+            {
+                return string.Empty;
+            }
+
+            return parentPath.GetRelativePath(childPath);
+        }
+
         public static string GetParentPath(this string childPath)
         {
             var path = new OsPath(childPath).Directory;
