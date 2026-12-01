@@ -12,6 +12,7 @@ using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Organizer;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Test.Framework;
+using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.MediaFiles
 {
@@ -37,6 +38,10 @@ namespace NzbDrone.Core.Test.MediaFiles
             {
                 gameFile.RelativePath = $"game{gameFile.Id}.exe";
             }
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.FileExists(It.IsAny<string>()))
+                  .Returns(true);
 
             Mocker.GetMock<IGameService>()
                   .Setup(s => s.GetGame(_game.Id))
@@ -243,6 +248,56 @@ namespace NzbDrone.Core.Test.MediaFiles
 
             Mocker.GetMock<IMoveGameFiles>()
                 .Verify(v => v.MoveGameFile(It.IsAny<GameFile>(), It.IsAny<Game>()), Times.Never());
+        }
+
+        [Test]
+        public void should_warn_and_skip_gamefile_missing_on_disk_in_rename()
+        {
+            GivenGameFiles();
+            GivenMovedFiles();
+
+            Mocker.GetMock<IDiskProvider>()
+                .Setup(s => s.FileExists(It.IsAny<string>()))
+                .Returns(false);
+
+            Mocker.GetMock<IDiskProvider>()
+                .Setup(s => s.FolderExists(It.IsAny<string>()))
+                .Returns(false);
+
+            Subject.Execute(new RenameFilesCommand(_game.Id, new List<int> { 1 }));
+
+            Mocker.GetMock<IMoveGameFiles>()
+                .Verify(v => v.MoveGameFile(It.IsAny<GameFile>(), It.IsAny<Game>()), Times.Never());
+
+            Mocker.GetMock<IEventAggregator>()
+                .Verify(v => v.PublishEvent(It.IsAny<GameRenamedEvent>()), Times.Never());
+
+            ExceptionVerification.ExpectedWarns(_gameFiles.Count);
+        }
+
+        [Test]
+        public void should_not_preview_gamefile_missing_on_disk()
+        {
+            Mocker.GetMock<IGameService>()
+                .Setup(s => s.GetGames(It.IsAny<IEnumerable<int>>()))
+                .Returns(new List<Game> { _game });
+
+            Mocker.GetMock<IMediaFileService>()
+                .Setup(s => s.GetFilesByGames(It.IsAny<IEnumerable<int>>()))
+                .Returns(_gameFiles);
+
+            Mocker.GetMock<IDiskProvider>()
+                .Setup(s => s.FileExists(It.IsAny<string>()))
+                .Returns(false);
+
+            Mocker.GetMock<IDiskProvider>()
+                .Setup(s => s.FolderExists(It.IsAny<string>()))
+                .Returns(false);
+
+            Subject.GetRenamePreviews(new List<int> { _game.Id }).Should().BeEmpty();
+
+            Mocker.GetMock<IBuildFileNames>()
+                .Verify(v => v.BuildFilePath(It.IsAny<Game>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never());
         }
     }
 }
