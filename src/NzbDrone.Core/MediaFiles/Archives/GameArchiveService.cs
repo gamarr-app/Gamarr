@@ -65,6 +65,9 @@ namespace NzbDrone.Core.MediaFiles.Archives
             ".nsz",
             ".xci",
 
+            // Nintendo Switch 2 package container (base + updates in one file)
+            ".nup",
+
             // Handhelds / older Nintendo
             ".3ds",
             ".cia",

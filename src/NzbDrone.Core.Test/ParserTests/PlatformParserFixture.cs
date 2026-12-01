@@ -46,6 +46,10 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Game.Title.2025.NSW2.USA", PlatformFamily.NintendoSwitch2, "Switch 2")]
         [TestCase("Game Title 2025 [NS2]", PlatformFamily.NintendoSwitch2, "Switch 2")]
         [TestCase("Game Title 2025 NS2 NSZ", PlatformFamily.NintendoSwitch2, "Switch 2")]
+        [TestCase("Game Title 2025 [NUP]", PlatformFamily.NintendoSwitch2, "Switch 2")]
+        [TestCase("Game Title 2025 NUP MULTi10", PlatformFamily.NintendoSwitch2, "Switch 2")]
+        [TestCase("Game Title 2025 Switch NUP", PlatformFamily.NintendoSwitch2, "Switch 2")]
+        [TestCase("[Nintendo Switch] Game Title [NUP][ENG]", PlatformFamily.NintendoSwitch2, "Switch 2")]
         [TestCase("Natural Selection 2 NS2 PC GOG", PlatformFamily.Unknown, null)]
         [TestCase("Game Title 2023 Switch 2023 NSP", PlatformFamily.NintendoSwitch, "Switch")]
         [TestCase("Game Title 2023 Switch NSP", PlatformFamily.NintendoSwitch, "Switch")]
@@ -119,6 +123,8 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Kirby and the Forgotten Land [01004D300C5AE000][v0].nsp", PlatformFamily.NintendoSwitch, "Switch")]
         [TestCase("Kirby and the Forgotten Land [01004D300C5AE000][v0].nsz", PlatformFamily.NintendoSwitch, "Switch")]
         [TestCase("Game Title (2022).xci", PlatformFamily.NintendoSwitch, "Switch")]
+        [TestCase("Mario Kart World [0100ABC000000000][v0].nup", PlatformFamily.NintendoSwitch2, "Switch 2")]
+        [TestCase("Game Title (2025).NUP", PlatformFamily.NintendoSwitch2, "Switch 2")]
         [TestCase("Game.Title.2015.wux", PlatformFamily.NintendoWiiU, "Wii U")]
         [TestCase("Game Title (2015) [EUR].wud", PlatformFamily.NintendoWiiU, "Wii U")]
         [TestCase("Game Title (2013) [USA].cia", PlatformFamily.Nintendo3DS, "3DS")]
@@ -138,6 +144,8 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Kirby and the Forgotten Land [01004D300C5AE000][v0] NSP", PlatformFamily.NintendoSwitch, "Switch")]
         [TestCase("Kirby and the Forgotten Land [01004D300C5AE000][v0] nsz", PlatformFamily.NintendoSwitch, "Switch")]
         [TestCase("Game Title (2022) xci", PlatformFamily.NintendoSwitch, "Switch")]
+        [TestCase("Mario Kart World [0100ABC000000000][v0] nup", PlatformFamily.NintendoSwitch2, "Switch 2")]
+        [TestCase("Mario Kart World [0100ABC000000000][v0] NUP", PlatformFamily.NintendoSwitch2, "Switch 2")]
         [TestCase("Game Title (2015) [EUR] wud", PlatformFamily.NintendoWiiU, "Wii U")]
         [TestCase("Game Title (2015) [EUR] WUX", PlatformFamily.NintendoWiiU, "Wii U")]
         [TestCase("Game Title (2013) [USA] cia", PlatformFamily.Nintendo3DS, "3DS")]
@@ -205,6 +213,20 @@ namespace NzbDrone.Core.Test.ParserTests
             result.Should().NotBeNull();
             result.Platform.Should().Be(PlatformFamily.NintendoSwitch);
             result.PlatformString.Should().Be("Switch");
+        }
+
+        // A .nup is the Switch 2 package container (#278), so it must place a
+        // release on Switch 2 the way .nsp places one on Switch.
+        [TestCase("Mario Kart World (2025).nup")]
+        [TestCase("Mario.Kart.World.2025.nup")]
+        [TestCase("Mario Kart World [0100ABC000000000][v0] nup")]
+        public void should_parse_nup_extension_as_switch_2_from_full_parser(string postTitle)
+        {
+            var result = Parser.Parser.ParseGameTitle(postTitle, false);
+
+            result.Should().NotBeNull();
+            result.Platform.Should().Be(PlatformFamily.NintendoSwitch2);
+            result.PlatformString.Should().Be("Switch 2");
         }
 
         [TestCase("Portal 2 (2011) [Ps3][EUR FREE][MULTi5]")]

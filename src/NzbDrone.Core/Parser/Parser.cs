@@ -45,7 +45,7 @@ namespace NzbDrone.Core.Parser
         // Vocabulary mirrors ConsoleTitleParser's region/platform tokens and
         // mixed-case scene tags, plus the component markers that have their own
         // shapes above the fallback.
-        private const string BareTitleMetadataWord = @"(?:NSW|NSP|NSZ|XCI|WUX|WUD|CIA|EUR|USA|JPN|JAP|ASIA|KOR|CHN|TWN|HKG|LATAM|PAL|NTSC|INT|INTERNAL|READNFO|NFOFIX|DIRFIX|SAMPLEFIX|RERIP|PROPER|REPACK|MULTI|DLC|DLCS|UPDATE|PATCH|KIOSK|DEMO|TRIAL|PREVIEW)\b";
+        private const string BareTitleMetadataWord = @"(?:NSW|NSP|NSZ|XCI|NUP|WUX|WUD|CIA|EUR|USA|JPN|JAP|ASIA|KOR|CHN|TWN|HKG|LATAM|PAL|NTSC|INT|INTERNAL|READNFO|NFOFIX|DIRFIX|SAMPLEFIX|RERIP|PROPER|REPACK|MULTI|DLC|DLCS|UPDATE|PATCH|KIOSK|DEMO|TRIAL|PREVIEW)\b";
 
         // The extra word shapes that are only safe on a NORMALISED pass, i.e.
         // one whose title came back from ConsoleTitleParser.Normalize or

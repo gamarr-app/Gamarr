@@ -181,12 +181,22 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
         [TestCase("Game.xci")]
         [TestCase("Game.iso")]
         [TestCase("Game.nsp")]
+        [TestCase("Game.nup")]
         public void should_not_inspect_a_file_that_is_not_a_container(string fileName)
         {
             var path = Path.Combine(TempFolder, fileName);
             File.Copy(_archivePath, path);
 
             Subject.InspectImportUnit(path).Should().BeNull();
+        }
+
+        [TestCase(".nsp")]
+        [TestCase(".nsz")]
+        [TestCase(".xci")]
+        [TestCase(".nup")]
+        public void should_treat_switch_family_containers_as_extractable_entries(string extension)
+        {
+            GameArchiveService.ExtractableEntryExtensions.Should().Contain(extension);
         }
 
         [Test]

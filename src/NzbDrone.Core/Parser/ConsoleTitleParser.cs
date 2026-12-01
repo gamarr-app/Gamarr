@@ -25,7 +25,7 @@ namespace NzbDrone.Core.Parser
     /// </remarks>
     public static class ConsoleTitleParser
     {
-        private const string ConsoleToken = @"\b(?:NSP|NSZ|XCI|NSW|N?Switch|WiiU|Wii|3DS|CIA|WUX|WUD)\b";
+        private const string ConsoleToken = @"\b(?:NSP|NSZ|XCI|NUP|NSW|N?Switch|WiiU|Wii|3DS|CIA|WUX|WUD)\b";
 
         // The region/platform tags a console release carries between the game
         // name and the group: "Game.Name.EUR.NSW-GRP", "Game Name JPN NSW-GRP",
@@ -48,7 +48,7 @@ namespace NzbDrone.Core.Parser
         // discriminator QualityParser's trailing demo tier already uses for the
         // bare words DEMO/TRIAL/PREVIEW.
         private const string RegionPlatformToken =
-            @"(?-i:EUR|USA|JPN|JAP|ASIA|KOR|CHN|TWN|HKG|LATAM|PAL|NTSC(?:[._-]?[UJC])?|NSW|NSP|NSZ|XCI|WUX|WUD|CIA)";
+            @"(?-i:EUR|USA|JPN|JAP|ASIA|KOR|CHN|TWN|HKG|LATAM|PAL|NTSC(?:[._-]?[UJC])?|NSW|NSP|NSZ|XCI|NUP|WUX|WUD|CIA)";
 
         // The scene tags that are conventionally written in MIXED case, so the
         // all-caps rule below cannot see them: "iNTERNAL", "MULTi5", "MULTi",
@@ -75,7 +75,7 @@ namespace NzbDrone.Core.Parser
         // Shared with QualityParser's trailing demo tier, which needs the same
         // "everything after this point is metadata" test (#207).
         internal const string MetadataTailToken =
-            @"(?:(?-i:[A-Z][A-Z0-9]*)|" + MixedCaseSceneTag + @"|nsp|nsz|xci|wux|wud|cia|rar|zip|7z|v?\d[\w.]*)";
+            @"(?:(?-i:[A-Z][A-Z0-9]*)|" + MixedCaseSceneTag + @"|nsp|nsz|xci|nup|wux|wud|cia|rar|zip|7z|v?\d[\w.]*)";
 
         // Leading platform prefix: "[Switch NSP] Game Name", "[NSW] Game Name".
         // A prefix moves the start of the title, which no existing regex allows
@@ -105,15 +105,15 @@ namespace NzbDrone.Core.Parser
         // normalise the extension separator to whitespace, so a real grab reads
         // "... [v0] nsp" rather than "....nsp".
         private static readonly Regex TrailingContainerTokenRegex = new Regex(
-            @"[\s._-]+(?:nsp|nsz|xci|wux|wud|cia|rar|zip|7z|part\d+)\s*$",
+            @"[\s._-]+(?:nsp|nsz|xci|nup|wux|wud|cia|rar|zip|7z|part\d+)\s*$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-        // A bare Switch dump token mid-name means everything from there on is
+        // A bare Switch or Switch 2 dump token mid-name means everything from there on is
         // release metadata: "Kirby and the Forgotten Land NSW VENOM".
         // "Switch" itself is excluded - it is a real word in real game names
         // ("Nintendo Switch Sports"), and titles carrying it already parse.
         private static readonly Regex BareConsoleTokenRegex = new Regex(
-            @"[\s._-]+(?:NSW|NSP|NSZ|XCI)\b.*$",
+            @"[\s._-]+(?:NSW|NSP|NSZ|XCI|NUP)\b.*$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private static readonly Regex HasLetterRegex = new Regex(@"[A-Za-z]", RegexOptions.Compiled);
@@ -134,6 +134,8 @@ namespace NzbDrone.Core.Parser
         // NSW, JPN) are not terminators there, which is why the veto below is
         // restricted to these three: "Nintendo Switch Sports EUR NSW-GRP"
         // anchors on EUR, keeps its strip, and still parses.
+        // NUP is deliberately absent: that title shape does not terminate on
+        // it, so stripping from a NUP anchor cannot break it.
         private static readonly Regex DumpTokenAnchorRegex = new Regex(
             @"^(?:NSP|NSZ|XCI)$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -372,7 +374,7 @@ namespace NzbDrone.Core.Parser
                     return bare;
                 default:
 
-                    // Platform and container tokens (NSW, NSP, NSZ, XCI, WUX,
+                    // Platform and container tokens (NSW, NSP, NSZ, XCI, NUP, WUX,
                     // WUD, CIA) and a bare NTSC land here on purpose.
                     return null;
             }
