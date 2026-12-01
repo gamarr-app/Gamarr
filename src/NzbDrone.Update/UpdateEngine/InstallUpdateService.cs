@@ -128,11 +128,12 @@ namespace NzbDrone.Update.UpdateEngine
                     _logger.Info("Copying new files to target folder");
                     _diskTransferService.MirrorFolder(_appFolderInfo.GetUpdatePackageFolder(), installationFolder);
 
-                    // Set executable flag on app and ffprobe
+                    // Set executable flag on the app. Gamarr ships no ffprobe (game files
+                    // have no media info), so chmodding it threw ENOENT and rolled back
+                    // every Linux and macOS update.
                     if (OsInfo.IsOsx || OsInfo.IsLinux)
                     {
                         _diskProvider.SetFilePermissions(Path.Combine(installationFolder, "Gamarr"), "755", null);
-                        _diskProvider.SetFilePermissions(Path.Combine(installationFolder, "ffprobe"), "755", null);
                     }
                 }
                 catch (Exception e)
