@@ -12,6 +12,7 @@ using NzbDrone.Core.Download.TrackedDownloads;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Languages;
 using NzbDrone.Core.MediaFiles;
+using NzbDrone.Core.MediaFiles.Archives;
 using NzbDrone.Core.MediaFiles.GameImport;
 using NzbDrone.Core.MediaFiles.GameImport.Aggregation;
 using NzbDrone.Core.MediaFiles.GameImport.Manual;
@@ -99,6 +100,56 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Manual
             FluentActions.Invoking(() => Subject.Execute(CommandFor(path)))
                          .Should().Throw<CommandFailedException>()
                          .WithMessage("*boom*");
+        }
+
+        [Test]
+        public void should_refuse_release_for_another_platform_without_importing()
+        {
+            var path = @"C:\DropFolder\Metroid.Prime.4.Beyond.NSW2-GRP.nsp".AsOsAgnostic();
+            var game = new Game { Id = 1, Path = @"C:\Games\Metroid".AsOsAgnostic(), Platform = PlatformFamily.NintendoSwitch };
+
+            GivenImportResult(path, game);
+
+            FluentActions.Invoking(() => Subject.Execute(CommandFor(path)))
+                         .Should().Throw<CommandFailedException>()
+                         .WithMessage("*platform*");
+
+            Mocker.GetMock<IImportApprovedGame>()
+                  .Verify(s => s.Import(It.IsAny<List<ImportDecision>>(), It.IsAny<bool>(), It.IsAny<DownloadClientItem>(), It.IsAny<ImportMode>()), Times.Never());
+        }
+
+        [Test]
+        public void should_inspect_archive_before_importing()
+        {
+            var path = @"C:\DropFolder\Disco.Elysium.The.Final.Cut-GRP.zip".AsOsAgnostic();
+            var game = new Game { Id = 1, Path = @"C:\Games\Disco".AsOsAgnostic(), Platform = PlatformFamily.PC };
+
+            GivenImportResult(path, game);
+
+            Mocker.GetMock<IMakeImportDecision>()
+                  .Setup(s => s.InspectArchive(It.IsAny<LocalGame>()))
+                  .Callback<LocalGame>(l => l.ArchiveInspection = new GameArchiveInspection { ArchivePath = l.Path, ExtractWholeArchive = true });
+
+            Subject.Execute(CommandFor(path));
+
+            Mocker.GetMock<IMakeImportDecision>().Verify(s => s.InspectArchive(It.IsAny<LocalGame>()), Times.Once());
+            Mocker.GetMock<IImportApprovedGame>()
+                  .Verify(s => s.Import(It.Is<List<ImportDecision>>(d => d[0].LocalGame.ArchiveInspection != null), It.IsAny<bool>(), It.IsAny<DownloadClientItem>(), It.IsAny<ImportMode>()), Times.Once());
+        }
+
+        [Test]
+        public void should_refuse_uninspectable_archive_instead_of_copying_it_verbatim()
+        {
+            var path = @"C:\DropFolder\Game.zip".AsOsAgnostic();
+            var game = new Game { Id = 1, Path = @"C:\Games\Game".AsOsAgnostic(), Platform = PlatformFamily.NintendoSwitch };
+
+            GivenImportResult(path, game);
+
+            FluentActions.Invoking(() => Subject.Execute(CommandFor(path)))
+                         .Should().Throw<CommandFailedException>();
+
+            Mocker.GetMock<IImportApprovedGame>()
+                  .Verify(s => s.Import(It.IsAny<List<ImportDecision>>(), It.IsAny<bool>(), It.IsAny<DownloadClientItem>(), It.IsAny<ImportMode>()), Times.Never());
         }
 
         [Test]

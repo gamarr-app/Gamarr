@@ -10,6 +10,12 @@
   flex: 0 0 70px;
 }
 
+.platform {
+  composes: headerCell from '~Components/Table/VirtualTableHeaderCell.css';
+
+  flex: 0 0 150px;
+}
+
 .steamAppId,
 .igdbId {
   composes: headerCell from '~Components/Table/VirtualTableHeaderCell.css';

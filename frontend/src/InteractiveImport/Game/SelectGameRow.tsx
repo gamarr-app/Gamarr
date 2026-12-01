@@ -1,5 +1,6 @@
 import Label from 'Components/Label';
 import VirtualTableRowCell from 'Components/Table/Cells/VirtualTableRowCell';
+import platformLabel from 'Game/platformLabel';
 import styles from './SelectGameRow.css';
 
 interface SelectGameRowProps {
@@ -7,11 +8,13 @@ interface SelectGameRowProps {
   igdbId: number;
   steamAppId: number;
   year: number;
+  platform?: string;
 }
 
 function SelectGameRow({
   title,
   year,
+  platform,
   igdbId,
   steamAppId,
 }: SelectGameRowProps) {
@@ -22,6 +25,10 @@ function SelectGameRow({
       </VirtualTableRowCell>
 
       <VirtualTableRowCell className={styles.year}>{year}</VirtualTableRowCell>
+
+      <VirtualTableRowCell className={styles.platform}>
+        {platformLabel(platform)}
+      </VirtualTableRowCell>
 
       <VirtualTableRowCell className={styles.steamAppId}>
         {steamAppId ? <Label>{steamAppId}</Label> : null}
