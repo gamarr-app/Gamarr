@@ -55,14 +55,14 @@ namespace NzbDrone.Core.Test.MediaFiles
         private void GivenNoGameFiles()
         {
             Mocker.GetMock<IMediaFileService>()
-                  .Setup(s => s.GetGames(It.IsAny<IEnumerable<int>>()))
+                  .Setup(s => s.GetFilesByGame(_game.Id))
                   .Returns(new List<GameFile>());
         }
 
         private void GivenGameFiles()
         {
             Mocker.GetMock<IMediaFileService>()
-                  .Setup(s => s.GetGames(It.IsAny<IEnumerable<int>>()))
+                  .Setup(s => s.GetFilesByGame(_game.Id))
                   .Returns(_gameFiles);
         }
 
@@ -116,24 +116,60 @@ namespace NzbDrone.Core.Test.MediaFiles
             GivenGameFiles();
             GivenMovedFiles();
 
-            Subject.Execute(new RenameFilesCommand(_game.Id, new List<int> { 1 }));
+            Subject.Execute(new RenameFilesCommand(_game.Id, _gameFiles.Select(f => f.Id).ToList()));
 
             Mocker.GetMock<IMediaFileService>()
                   .Verify(v => v.Update(It.IsAny<GameFile>()), Times.Exactly(2));
         }
 
         [Test]
-        public void should_get_gamefiles_by_ids_only()
+        public void should_only_rename_selected_gamefiles()
         {
             GivenGameFiles();
             GivenMovedFiles();
 
-            var files = new List<int> { 1 };
+            Subject.Execute(new RenameFilesCommand(_game.Id, new List<int> { _gameFiles[0].Id }));
 
-            Subject.Execute(new RenameFilesCommand(_game.Id, files));
+            Mocker.GetMock<IMoveGameFiles>()
+                  .Verify(v => v.MoveGameFile(_gameFiles[0], _game), Times.Once());
+
+            Mocker.GetMock<IMoveGameFiles>()
+                  .Verify(v => v.MoveGameFile(_gameFiles[1], _game), Times.Never());
+        }
+
+        [Test]
+        public void should_rename_remaining_files_when_selected_files_no_longer_exist()
+        {
+            // The command is queued; a rescan can delete or replace a selected
+            // file before it runs, and another game's file id must not be renamed
+            // under this game (Sentry DOTNET-ASPNETCORE-53).
+            GivenGameFiles();
+            GivenMovedFiles();
+
+            var otherGameFile = Builder<GameFile>.CreateNew()
+                .With(e => e.Id = 50)
+                .With(e => e.GameId = _game.Id + 1)
+                .With(e => e.RelativePath = "other.exe")
+                .Build();
+
+            var files = new List<int> { _gameFiles[0].Id, 99, otherGameFile.Id };
+
+            Assert.DoesNotThrow(() => Subject.Execute(new RenameFilesCommand(_game.Id, files)));
 
             Mocker.GetMock<IMediaFileService>()
-                  .Verify(v => v.GetGames(files), Times.Once());
+                  .Verify(v => v.GetGames(It.IsAny<IEnumerable<int>>()), Times.Never());
+
+            Mocker.GetMock<IMoveGameFiles>()
+                  .Verify(v => v.MoveGameFile(It.IsAny<GameFile>(), It.IsAny<Game>()), Times.Once());
+
+            Mocker.GetMock<IMoveGameFiles>()
+                  .Verify(v => v.MoveGameFile(_gameFiles[0], _game), Times.Once());
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Update(_gameFiles[0]), Times.Once());
+
+            Mocker.GetMock<IEventAggregator>()
+                  .Verify(v => v.PublishEvent(It.IsAny<RenameCompletedEvent>()), Times.Once());
         }
 
         [Test]
@@ -148,7 +184,7 @@ namespace NzbDrone.Core.Test.MediaFiles
                 .ToList();
 
             Mocker.GetMock<IMediaFileService>()
-                .Setup(s => s.GetGames(It.IsAny<IEnumerable<int>>()))
+                .Setup(s => s.GetFilesByGame(_game.Id))
                 .Returns(folderGameFiles);
 
             Subject.Execute(new RenameFilesCommand(_game.Id, new List<int> { 1, 2 }));
@@ -179,7 +215,7 @@ namespace NzbDrone.Core.Test.MediaFiles
                 .Build();
 
             Mocker.GetMock<IMediaFileService>()
-                .Setup(s => s.GetGames(It.IsAny<IEnumerable<int>>()))
+                .Setup(s => s.GetFilesByGame(_game.Id))
                 .Returns(new List<GameFile> { folderGameFile, fileGameFile });
 
             Mocker.GetMock<IMoveGameFiles>()
@@ -237,7 +273,7 @@ namespace NzbDrone.Core.Test.MediaFiles
                 .Build();
 
             Mocker.GetMock<IMediaFileService>()
-                .Setup(s => s.GetGames(It.IsAny<IEnumerable<int>>()))
+                .Setup(s => s.GetFilesByGame(_game.Id))
                 .Returns(new List<GameFile> { file });
 
             Mocker.GetMock<IDiskProvider>()
@@ -264,7 +300,7 @@ namespace NzbDrone.Core.Test.MediaFiles
                 .Setup(s => s.FolderExists(It.IsAny<string>()))
                 .Returns(false);
 
-            Subject.Execute(new RenameFilesCommand(_game.Id, new List<int> { 1 }));
+            Subject.Execute(new RenameFilesCommand(_game.Id, _gameFiles.Select(f => f.Id).ToList()));
 
             Mocker.GetMock<IMoveGameFiles>()
                 .Verify(v => v.MoveGameFile(It.IsAny<GameFile>(), It.IsAny<Game>()), Times.Never());
