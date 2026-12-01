@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -197,6 +198,14 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Manual
             Mocker.GetMock<IDiskProvider>()
                   .Setup(s => s.GetFileSize(It.IsAny<string>()))
                   .Throws<FileNotFoundException>();
+
+            Mocker.GetMock<IDiskScanService>()
+                  .Setup(s => s.GetVideoFiles(game.Path, It.IsAny<bool>()))
+                  .Returns(Array.Empty<string>());
+
+            Mocker.GetMock<IDiskScanService>()
+                  .Setup(s => s.FilterPaths(game.Path, It.IsAny<IEnumerable<string>>(), It.IsAny<bool>()))
+                  .Returns(new List<string>());
 
             var items = Subject.GetMediaFiles(1);
 
