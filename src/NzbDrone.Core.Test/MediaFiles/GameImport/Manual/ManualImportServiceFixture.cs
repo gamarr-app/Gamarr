@@ -116,6 +116,8 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Manual
 
             Mocker.GetMock<IImportApprovedGame>()
                   .Verify(s => s.Import(It.IsAny<List<ImportDecision>>(), It.IsAny<bool>(), It.IsAny<DownloadClientItem>(), It.IsAny<ImportMode>()), Times.Never());
+
+            ExceptionVerification.ExpectedWarns(1);
         }
 
         [Test]
@@ -150,6 +152,8 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Manual
 
             Mocker.GetMock<IImportApprovedGame>()
                   .Verify(s => s.Import(It.IsAny<List<ImportDecision>>(), It.IsAny<bool>(), It.IsAny<DownloadClientItem>(), It.IsAny<ImportMode>()), Times.Never());
+
+            ExceptionVerification.ExpectedWarns(1);
         }
 
         [Test]
