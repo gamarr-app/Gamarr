@@ -218,9 +218,9 @@ namespace NzbDrone.Core.Parser
             // "v1.0", freezing search threads on indexer-controlled input.
             new Regex(@"^(?<title>(?![(\[]).+?)(?=\s+v\s*\d|\s+(19|20)\d{2}\s+PC)(?:\s+v[\s\d.]+(?:[a-z]+(?:\d+[a-z]+)*\d*)?(?:\s+(?:\d+\s+)?DLCs?)?)?(?:\s+(?<year>(19|20)\d{2}))?\s+PC\s+(?:RePack|Rip)\s+(?:от|by|from)\s+(?:xatab|R\.?G\.?\s*(?:Механики|Механіки|Mechanics|Catalyst|Freedom|SteamGames)?|FitGirl|DODI|Chovka|Decepticon|Wanterlude|Let.?sPlay)", RegexOptions.IgnoreCase | RegexOptions.Compiled),
 
-            // Switch emulator format: "Nintendo Switch Game Name NSP/NSZ RUS Multi10" or "Game Name Switch Emulators"
+            // Switch emulator format: "Nintendo Switch Game Name NSP/NSZ/NUP RUS Multi10" or "Game Name Switch Emulators"
             // Stop title at version number (v1 or similar) or at Switch marker if no version
-            new Regex(@"^(?:Nintendo\s+Switch\s+)?(?<title>(?![(\[]).+?)(?=\s+v\d|\s+(?:NSP|NSZ|XCI|Switch\s+Emulators?|Ryujinx|Suyu)\b).*?(?:NSP|NSZ|XCI|Switch\s+Emulators?|Ryujinx|Suyu)", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+            new Regex(@"^(?:Nintendo\s+Switch\s+)?(?<title>(?![(\[]).+?)(?=\s+v\d|\s+(?:NSP|NSZ|XCI|NUP|Switch\s+Emulators?|Ryujinx|Suyu)\b).*?(?:NSP|NSZ|XCI|NUP|Switch\s+Emulators?|Ryujinx|Suyu)", RegexOptions.IgnoreCase | RegexOptions.Compiled),
 
             // DL prefix format with GOG ending: "DL Hollow Knight L RUS ENG 8 2017 Arcade ... GOG"
             // Title stops at "L" followed by language markers - must come before general GOG pattern

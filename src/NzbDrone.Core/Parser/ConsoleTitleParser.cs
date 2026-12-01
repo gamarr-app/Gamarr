@@ -132,12 +132,12 @@ namespace NzbDrone.Core.Parser
         // array's "Nintendo Switch <Title> NSP RUS Multi10" shape, and so are
         // the only ones whose removal can break it. Region tags proper (EUR,
         // NSW, JPN) are not terminators there, which is why the veto below is
-        // restricted to these three: "Nintendo Switch Sports EUR NSW-GRP"
-        // anchors on EUR, keeps its strip, and still parses.
-        // NUP is deliberately absent: that title shape does not terminate on
-        // it, so stripping from a NUP anchor cannot break it.
+        // restricted to these container tokens: "Nintendo Switch Sports EUR
+        // NSW-GRP" anchors on EUR, keeps its strip, and still parses. NUP is
+        // the Switch 2 container and terminates that shape just as NSP does,
+        // so it is vetoed the same way.
         private static readonly Regex DumpTokenAnchorRegex = new Regex(
-            @"^(?:NSP|NSZ|XCI)$",
+            @"^(?:NSP|NSZ|XCI|NUP)$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private static readonly char[] EdgeTrim = { ' ', '.', '_', '-' };
@@ -204,7 +204,7 @@ namespace NzbDrone.Core.Parser
             // Leave a name that leads with a bare console-platform prefix alone.
             // The title regex array has a dedicated shape for these ("Nintendo
             // Switch <Title> NSP RUS Multi10") and it is TERMINATED by the very
-            // NSP/NSZ/XCI token this method anchors on, so stripping the tail
+            // NSP/NSZ/XCI/NUP token this method anchors on, so stripping the tail
             // first takes the terminator away: the shape stops matching, the
             // bare-title fallback picks the name up instead, and the platform
             // prefix ends up inside the parsed title. Since the untouched name
