@@ -107,7 +107,7 @@ namespace NzbDrone.Core.MediaFiles
                 else
                 {
                     var gameFilePath = existingFile.GetPath(localGame.Game);
-                    var subfolder = rootFolder.GetRelativePath(_diskProvider.GetParentFolder(gameFilePath));
+                    var subfolder = rootFolder.GetRelativePathOrEmpty(_diskProvider.GetParentFolder(gameFilePath));
 
                     if (_diskProvider.FileExists(gameFilePath))
                     {

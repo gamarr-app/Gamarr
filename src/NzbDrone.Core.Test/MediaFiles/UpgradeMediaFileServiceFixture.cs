@@ -66,6 +66,25 @@ namespace NzbDrone.Core.Test.MediaFiles
         }
 
         [Test]
+        public void should_recycle_existing_file_that_sits_directly_in_the_root_folder()
+        {
+            // Primary file whose parent IS the root folder (the game's own
+            // parent): GetRelativePath throws on equal paths (#276).
+            _localGame.Game.GameFileId = 1;
+            _localGame.Game.GameFile = new GameFile { Id = 1, RelativePath = Path.Combine("..", "A.Game.2019.nup") };
+
+            var root = Path.GetDirectoryName(_localGame.Game.Path);
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(c => c.GetParentFolder(_localGame.Game.GameFile.GetPath(_localGame.Game)))
+                  .Returns(root);
+
+            Subject.UpgradeGameFile(_gameFile, _localGame);
+
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFile(It.IsAny<string>(), string.Empty), Times.Once());
+        }
+
+        [Test]
         public void should_import_update_release_alongside_existing_file_without_deleting()
         {
             GivenSingleGameWithSingleGameFile();

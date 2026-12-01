@@ -575,6 +575,22 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
 
             _logger.ProgressTrace("Manually imported {0} files", imported.Count);
 
+            // A run where nothing was imported must not finish as a success:
+            // the UI closes the modal on completion and the user sees nothing
+            // happen (gamarr-app/Gamarr#276). Partial success stays a success.
+            if (imported.Count > 0 && imported.All(i => i.Result != ImportResultType.Imported))
+            {
+                var reasons = imported
+                    .SelectMany(i => i.Errors)
+                    .Distinct()
+                    .ToList();
+
+                throw new CommandFailedException(
+                    "Manual import failed for {0} file(s): {1}",
+                    imported.Count,
+                    reasons.Any() ? string.Join("; ", reasons) : "see the log for details");
+            }
+
             foreach (var groupedTrackedDownload in importedTrackedDownload.GroupBy(i => i.TrackedDownload.DownloadItem.DownloadId).ToList())
             {
                 var trackedDownload = groupedTrackedDownload.First().TrackedDownload;

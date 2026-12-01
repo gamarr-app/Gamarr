@@ -12,6 +12,7 @@ using NzbDrone.Core.Languages;
 using NzbDrone.Core.MediaFiles.GameImport;
 using NzbDrone.Core.MediaFiles.GameImport.Aggregation;
 using NzbDrone.Core.MediaFiles.GameImport.Manual;
+using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Test.Framework;
@@ -54,6 +55,60 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Manual
                   .Returns(false);
         }
 
+        private void GivenImportResult(string path, Game game, params string[] errors)
+        {
+            Mocker.GetMock<IGameService>()
+                  .Setup(s => s.GetGame(It.IsAny<int>()))
+                  .Returns(game);
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.FileExists(path))
+                  .Returns(true);
+
+            Mocker.GetMock<IAggregationService>()
+                  .Setup(s => s.Augment(It.IsAny<LocalGame>(), It.IsAny<DownloadClientItem>()))
+                  .Returns<LocalGame, DownloadClientItem>((l, d) => l);
+
+            Mocker.GetMock<IImportApprovedGame>()
+                  .Setup(s => s.Import(It.IsAny<List<ImportDecision>>(), It.IsAny<bool>(), It.IsAny<DownloadClientItem>(), It.IsAny<ImportMode>()))
+                  .Returns(new List<ImportResult> { new ImportResult(new ImportDecision(new LocalGame { Path = path, Game = game }), errors) });
+        }
+
+        private static ManualImportCommand CommandFor(string path)
+        {
+            return new ManualImportCommand
+            {
+                Files = new List<ManualImportFile>
+                {
+                    new ManualImportFile { Path = path, GameId = 1, Quality = new QualityModel(Quality.Unknown), Languages = new List<Language> { Language.Unknown } }
+                }
+            };
+        }
+
+        [Test]
+        public void should_fail_the_command_when_every_file_fails_to_import()
+        {
+            var path = @"C:\DropFolder\Game.nup".AsOsAgnostic();
+            var game = new Game { Id = 1, Path = @"C:\Games\Game".AsOsAgnostic() };
+
+            GivenImportResult(path, game, "Failed to import game", "boom");
+
+            FluentActions.Invoking(() => Subject.Execute(CommandFor(path)))
+                         .Should().Throw<CommandFailedException>()
+                         .WithMessage("*boom*");
+        }
+
+        [Test]
+        public void should_not_fail_the_command_when_the_file_imports()
+        {
+            var path = @"C:\DropFolder\Game.nup".AsOsAgnostic();
+            var game = new Game { Id = 1, Path = @"C:\Games\Game".AsOsAgnostic() };
+
+            GivenImportResult(path, game);
+
+            FluentActions.Invoking(() => Subject.Execute(CommandFor(path))).Should().NotThrow();
+        }
+
         [Test]
         public void should_skip_vanished_file_and_continue_with_the_rest()
         {
@@ -75,7 +130,7 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Manual
 
             Mocker.GetMock<IImportApprovedGame>()
                   .Setup(s => s.Import(It.IsAny<List<ImportDecision>>(), It.IsAny<bool>(), It.IsAny<DownloadClientItem>(), It.IsAny<ImportMode>()))
-                  .Returns(new List<ImportResult>());
+                  .Returns(new List<ImportResult> { new ImportResult(new ImportDecision(new LocalGame { Path = present, Game = game })) });
 
             var command = new ManualImportCommand
             {
