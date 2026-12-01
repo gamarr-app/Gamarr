@@ -3,6 +3,7 @@
 interface CssExports {
   'cell': string;
   'igdbId': string;
+  'platform': string;
   'steamAppId': string;
   'title': string;
   'year': string;

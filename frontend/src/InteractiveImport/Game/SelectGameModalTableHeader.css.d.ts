@@ -2,6 +2,7 @@
 // Please do not change this file!
 interface CssExports {
   'igdbId': string;
+  'platform': string;
   'steamAppId': string;
   'title': string;
   'year': string;

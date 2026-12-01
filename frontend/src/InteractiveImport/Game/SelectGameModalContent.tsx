@@ -11,6 +11,7 @@ import Scroller from 'Components/Scroller/Scroller';
 import Column from 'Components/Table/Column';
 import VirtualTableRowButton from 'Components/Table/VirtualTableRowButton';
 import Game from 'Game/Game';
+import platformLabel from 'Game/platformLabel';
 import useVirtualScrollerSync from 'Helpers/Hooks/useVirtualScrollerSync';
 import { scrollDirections } from 'Helpers/Props';
 import createAllGamesSelector from 'Store/Selectors/createAllGamesSelector';
@@ -30,6 +31,11 @@ const columns = [
   {
     name: 'year',
     label: () => translate('Year'),
+    isVisible: true,
+  },
+  {
+    name: 'platform',
+    label: () => translate('Platform'),
     isVisible: true,
   },
   {
@@ -89,6 +95,7 @@ function Row({
         igdbId={game.igdbId}
         steamAppId={game.steamAppId}
         year={game.year}
+        platform={game.platform}
       />
     </VirtualTableRowButton>
   );
@@ -132,6 +139,9 @@ function SelectGameModalContent(props: SelectGameModalContentProps) {
       sortedGames.filter(
         (item) =>
           item.title.toLowerCase().includes(filter.toLowerCase()) ||
+          platformLabel(item.platform)
+            .toLowerCase()
+            .includes(filter.toLowerCase()) ||
           item.igdbId.toString().includes(filter) ||
           item.steamAppId.toString().includes(filter)
       ),

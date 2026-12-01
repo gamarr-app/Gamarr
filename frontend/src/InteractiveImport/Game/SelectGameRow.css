@@ -17,6 +17,12 @@
   flex: 0 0 70px;
 }
 
+.platform {
+  composes: cell;
+
+  flex: 0 0 150px;
+}
+
 .steamAppId,
 .igdbId {
   composes: cell;

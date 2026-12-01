@@ -11,6 +11,7 @@ using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.TrackedDownloads;
 using NzbDrone.Core.Languages;
 using NzbDrone.Core.MediaFiles.GameImport.Aggregation;
+using NzbDrone.Core.MediaFiles.GameImport.Specifications;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Games;
@@ -388,6 +389,27 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
             return items;
         }
 
+        private ImportRejection GetGuardRejection(LocalGame localGame)
+        {
+            var guards = new IImportDecisionEngineSpecification[]
+            {
+                new PlatformMismatchSpecification(_logger),
+                new NotArchiveSpecification(_logger)
+            };
+
+            foreach (var guard in guards)
+            {
+                var result = guard.IsSatisfiedBy(localGame, localGame.DownloadItem);
+
+                if (!result.Accepted)
+                {
+                    return new ImportRejection(result.Reason, result.Message);
+                }
+            }
+
+            return null;
+        }
+
         private bool SceneSource(Game game, string folder)
         {
             return !(game.Path.PathEquals(folder) || game.Path.IsParentPath(folder));
@@ -542,6 +564,13 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                     localGame.SceneSource = !existingFile;
                 }
 
+                // Phase one of archive-on-import. This path builds its own decision
+                // and never goes through GetImportDecisions, so without the peek a
+                // PC release in a .zip was imported as the archive file itself and
+                // never unpacked (gamarr-app/Gamarr#278). Must precede Augment,
+                // which reads the size and path.
+                _importDecisionMaker.InspectArchive(localGame);
+
                 // Augment game file so imported files have all additional information an automatic import would
                 localGame = _aggregationService.Augment(localGame, trackedDownload?.DownloadItem);
 
@@ -555,6 +584,26 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
 
                 localGame.CustomFormats = _formatCalculator.ParseCustomFormat(localGame);
                 localGame.CustomFormatScore = localGame.Game.QualityProfile?.CalculateCustomFormatScore(localGame.CustomFormats) ?? 0;
+
+                // The user may override the quality, version and so on, but not
+                // the safety rules: manual import skips the decision engine, so
+                // the checks that protect existing files have to be run here.
+                // A release for another platform would otherwise replace this
+                // entry's base game (and, before #275, its Updates folder), and
+                // an archive that could not be inspected would be copied across
+                // verbatim.
+                var guardRejection = GetGuardRejection(localGame);
+
+                if (guardRejection != null)
+                {
+                    _logger.Warn("Manual import of {0} into {1} refused: {2}", file.Path, game, guardRejection.Message);
+
+                    imported.Add(new ImportResult(
+                        new ImportDecision(localGame, guardRejection),
+                        guardRejection.Message));
+
+                    continue;
+                }
 
                 // TODO: Cleanup non-tracked downloads
                 var importDecision = new ImportDecision(localGame);

@@ -12,6 +12,7 @@ import GameFormats from 'Game/GameFormats';
 import GameLanguages from 'Game/GameLanguages';
 import GameQuality from 'Game/GameQuality';
 import IndexerFlags from 'Game/IndexerFlags';
+import platformLabel from 'Game/platformLabel';
 import { icons, kinds, tooltipPositions } from 'Helpers/Props';
 import SelectGameModal from 'InteractiveImport/Game/SelectGameModal';
 import SelectIndexerFlagsModal from 'InteractiveImport/IndexerFlags/SelectIndexerFlagsModal';
@@ -293,7 +294,13 @@ function InteractiveImportRow(props: InteractiveImportRowProps) {
     [id, dispatch, setSelectModalOpen, selectRowAfterChange]
   );
 
-  const gameTitle = game ? game.title : '';
+  // Two entries can share a title (one per platform), so name the platform
+  // when the entry has one.
+  const gameTitle = game
+    ? game.platform && game.platform !== 'unknown'
+      ? `${game.title} (${platformLabel(game.platform)})`
+      : game.title
+    : '';
 
   const showGamePlaceholder = isSelected && !game;
   const showReleaseGroupPlaceholder = isSelected && !releaseGroup;

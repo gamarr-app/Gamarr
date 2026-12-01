@@ -1,0 +1,89 @@
+using FluentAssertions;
+using NUnit.Framework;
+using NzbDrone.Core.Games;
+using NzbDrone.Core.MediaFiles.Archives;
+using NzbDrone.Core.MediaFiles.GameImport;
+using NzbDrone.Core.MediaFiles.GameImport.Specifications;
+using NzbDrone.Core.Parser.Model;
+using NzbDrone.Core.Test.Framework;
+using NzbDrone.Test.Common;
+
+namespace NzbDrone.Core.Test.MediaFiles.GameImport.Specifications
+{
+    [TestFixture]
+    public class PlatformMismatchSpecificationFixture : CoreTest<PlatformMismatchSpecification>
+    {
+        private static LocalGame Make(PlatformFamily gamePlatform, PlatformFamily filePlatform, string file = "Game.nsp")
+        {
+            return new LocalGame
+            {
+                Path = (@"C:\Test\Downloads\" + file).AsOsAgnostic(),
+                Game = new Game { Platform = gamePlatform },
+                FileGameInfo = new ParsedGameInfo { Platform = filePlatform }
+            };
+        }
+
+        [Test]
+        public void should_reject_switch_2_release_for_switch_entry()
+        {
+            var decision = Subject.IsSatisfiedBy(Make(PlatformFamily.NintendoSwitch, PlatformFamily.NintendoSwitch2), null);
+
+            decision.Accepted.Should().BeFalse();
+            decision.Reason.Should().Be(ImportRejectionReason.PlatformMismatch);
+        }
+
+        [Test]
+        public void should_reject_console_release_for_pc_entry()
+        {
+            Subject.IsSatisfiedBy(Make(PlatformFamily.PC, PlatformFamily.NintendoSwitch), null).Accepted.Should().BeFalse();
+        }
+
+        [Test]
+        public void should_accept_same_platform()
+        {
+            Subject.IsSatisfiedBy(Make(PlatformFamily.NintendoSwitch, PlatformFamily.NintendoSwitch), null).Accepted.Should().BeTrue();
+        }
+
+        [Test]
+        public void should_accept_generic_family_tag_for_a_specific_entry()
+        {
+            Subject.IsSatisfiedBy(Make(PlatformFamily.NintendoSwitch, PlatformFamily.Nintendo), null).Accepted.Should().BeTrue();
+        }
+
+        [Test]
+        public void should_accept_pc_family_variants()
+        {
+            Subject.IsSatisfiedBy(Make(PlatformFamily.PC, PlatformFamily.Linux), null).Accepted.Should().BeTrue();
+        }
+
+        [Test]
+        public void should_accept_untagged_release()
+        {
+            Subject.IsSatisfiedBy(Make(PlatformFamily.NintendoSwitch, PlatformFamily.Unknown), null).Accepted.Should().BeTrue();
+        }
+
+        [Test]
+        public void should_accept_entry_without_platform()
+        {
+            Subject.IsSatisfiedBy(Make(PlatformFamily.Unknown, PlatformFamily.NintendoSwitch2), null).Accepted.Should().BeTrue();
+        }
+
+        [Test]
+        public void should_detect_platform_from_folder_name_when_file_is_untagged()
+        {
+            var localGame = Make(PlatformFamily.NintendoSwitch, PlatformFamily.Unknown);
+            localGame.FolderGameInfo = new ParsedGameInfo { Platform = PlatformFamily.NintendoSwitch2 };
+
+            Subject.IsSatisfiedBy(localGame, null).Accepted.Should().BeFalse();
+        }
+
+        [Test]
+        public void should_detect_platform_from_archive_entry_name()
+        {
+            var localGame = Make(PlatformFamily.PC, PlatformFamily.Unknown, "Game.7z");
+            localGame.ArchiveInspection = new GameArchiveInspection { ArchivePath = localGame.Path, EntryName = "Game [NSW].nsp" };
+
+            Subject.IsSatisfiedBy(localGame, null).Accepted.Should().BeFalse();
+        }
+    }
+}
