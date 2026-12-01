@@ -198,7 +198,18 @@ namespace NzbDrone.Core.MediaFiles
                 return;
             }
 
-            var gameFiles = _mediaFileService.GetGames(message.Files);
+            // The command is queued, so files picked in the UI can be deleted or
+            // replaced by a rescan before it runs. Rename the ones that still
+            // belong to this game rather than failing the whole command.
+            var requestedIds = message.Files.ToHashSet();
+            var gameFiles = _mediaFileService.GetFilesByGame(game.Id)
+                .Where(f => requestedIds.Contains(f.Id))
+                .ToList();
+
+            if (gameFiles.Count < requestedIds.Count)
+            {
+                _logger.Debug("{0} of {1} selected files for {2} no longer exist, skipping them", requestedIds.Count - gameFiles.Count, requestedIds.Count, game.Title);
+            }
 
             _logger.ProgressInfo("Renaming {0} files for {1}", gameFiles.Count, game.Title);
             var renamedFiles = RenameFiles(gameFiles, game);
