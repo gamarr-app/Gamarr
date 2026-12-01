@@ -85,5 +85,13 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Specifications
 
             Subject.IsSatisfiedBy(localGame, null).Accepted.Should().BeFalse();
         }
+
+        [Test]
+        public void should_detect_platform_from_raw_file_name_when_parse_dropped_it()
+        {
+            var localGame = Make(PlatformFamily.NintendoSwitch, PlatformFamily.Unknown, "Metroid.Prime.4.Beyond.NSW2-GRP.nsp");
+
+            Subject.IsSatisfiedBy(localGame, null).Accepted.Should().BeFalse();
+        }
     }
 }

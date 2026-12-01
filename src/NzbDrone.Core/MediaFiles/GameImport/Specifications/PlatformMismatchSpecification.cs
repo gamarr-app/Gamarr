@@ -56,7 +56,8 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
         /// <summary>
         /// The platform a release declares, from the most to the least specific
         /// name we have: the item's own name, its folder, the download's title,
-        /// and finally the game file inside an archive. Reuses the parser's
+        /// and finally the raw names themselves and the game file inside an
+        /// archive. Reuses the parser's
         /// platform detection so grabs and imports agree.
         /// </summary>
         public static PlatformFamily DetectPlatform(LocalGame localGame)
@@ -69,11 +70,34 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
                 }
             }
 
+            // Not every parser shape records the platform (the console and
+            // bare-title retries parse a normalised title with the tags already
+            // stripped), so a name that parsed fine can still carry an Unknown
+            // platform. Read the raw names directly as well.
             var entryName = localGame.ArchiveInspection?.EntryName;
+            var rawNames = new[]
+            {
+                Path.GetFileName(localGame.Path),
+                localGame.DownloadItem?.Title,
+                entryName == null ? null : Path.GetFileName(entryName)
+            };
 
-            return entryName == null
-                ? PlatformFamily.Unknown
-                : PlatformParser.ParsePlatform(Path.GetFileName(entryName));
+            foreach (var name in rawNames)
+            {
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    continue;
+                }
+
+                var platform = PlatformParser.ParsePlatform(name);
+
+                if (platform != PlatformFamily.Unknown)
+                {
+                    return platform;
+                }
+            }
+
+            return PlatformFamily.Unknown;
         }
 
         private static bool IsCompatible(PlatformFamily gamePlatform, PlatformFamily releasePlatform)
