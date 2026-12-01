@@ -18,39 +18,13 @@ import dimensions from 'Styles/Variables/dimensions';
 import { InputChanged } from 'typings/inputs';
 import { Failure } from 'typings/pending';
 import translate from 'Utilities/String/translate';
+import { platformOptions } from './platformOptions';
 import QualityProfileFormatItems from './QualityProfileFormatItems';
 import QualityProfileItems from './QualityProfileItems';
 import styles from './EditQualityProfileModalContent.css';
 
 const MODAL_BODY_PADDING = parseInt(dimensions.modalBodyPadding);
 
-const platformOptions = [
-  { key: 1, value: 'PC', order: 1 },
-  { key: 8, value: 'Linux', order: 2 },
-  { key: 9, value: 'Mac', order: 3 },
-  { key: 2, value: 'PlayStation', order: 4 },
-  { key: 25, value: 'Sony PlayStation 3', order: 4.1 },
-  { key: 26, value: 'Sony PSP', order: 4.2 },
-  { key: 27, value: 'Sony PlayStation Vita', order: 4.3 },
-  { key: 3, value: 'Xbox', order: 5 },
-  { key: 4, value: 'Nintendo', order: 6 },
-  { key: 10, value: 'Nintendo Switch', order: 7 },
-  { key: 28, value: 'Nintendo Switch 2', order: 7.5 },
-  { key: 11, value: 'Nintendo Wii U', order: 8 },
-  { key: 12, value: 'Nintendo Wii', order: 9 },
-  { key: 13, value: 'Nintendo 3DS', order: 10 },
-  { key: 24, value: 'Nintendo DSi', order: 10.5 },
-  { key: 14, value: 'Nintendo DS', order: 11 },
-  { key: 15, value: 'Nintendo Game Boy Advance', order: 12 },
-  { key: 17, value: 'Nintendo Game Boy Color', order: 13 },
-  { key: 16, value: 'Nintendo Game Boy', order: 14 },
-  { key: 18, value: 'Nintendo Entertainment System', order: 15 },
-  { key: 19, value: 'Super Nintendo Entertainment System', order: 16 },
-  { key: 20, value: 'Nintendo 64', order: 17 },
-  { key: 21, value: 'Family Computer Disk System', order: 18 },
-  { key: 22, value: 'Virtual Boy', order: 19 },
-  { key: 23, value: 'Pokemon Mini', order: 20 },
-];
 
 interface PendingValue<T> {
   value: T;
@@ -84,7 +58,7 @@ export interface QualityProfilePendingItem {
   minUpgradeFormatScore: PendingValue<number>;
   cutoffFormatScore: PendingValue<number>;
   language: PendingValue<{ id: number; Name?: string }>;
-  preferredPlatforms: PendingValue<number[]>;
+  preferredPlatforms: PendingValue<string[]>;
   items: PendingValue<QualityProfileItemValue[]>;
   formatItems: PendingValue<FormatItem[]>;
   [key: string]: PendingValue<unknown>;
