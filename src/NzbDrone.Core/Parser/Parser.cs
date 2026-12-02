@@ -17,6 +17,14 @@ namespace NzbDrone.Core.Parser
         // Shared by every "-GROUP$" regex below so new groups land in one place.
         private const string HyphenSceneGroups = "PLAZA|CODEX|SKIDROW|CPY|EMPRESS|FLT|HOODLUM|RAZOR1911|RAZOR|RazorDOX|RELOADED|PROPHET|DARKSiDERS|TiNYiSO|CHRONOS|SiMPLEX|RUNE|HI2U|TENOKE|DELiGHT|DINOByTES|bADkARMA|PLAYMAGiC|voices38|I_KnoW|InsaneRamZes|BiGMAC|rG|Unleashed|TRSi|kDD|oNePiEcE|GOG";
 
+        // Trailing decoration a tracker appends AFTER the scene group:
+        // "Game.Name-RUNE (2015) [Enhanced 2025]". A leading "(year)" is read as
+        // the release year; any further (..) or [..] groups are discarded. Without
+        // this the two hyphen-group shapes below (anchored at the group) never see
+        // such a name, and the year regex further down claims it with the group
+        // still glued to the title ("Game Name-RUNE"), which matches no game.
+        private const string TrailingYearAndTagsSuffix = @"(?:\s*\((?<year>(?:19|20)\d{2})\))?(?:\s*(?:\[[^\]]*\]|\([^)]*\)))*";
+
         // The body of a bare game title - no anchors, no capture group - as used
         // by the terminal fallback regex and by the DLC-component shape just
         // above it. One definition, so a title that is good enough for one is
@@ -286,7 +294,7 @@ namespace NzbDrone.Core.Parser
 
             // Scene release with hyphenated group: "ELDEN RING-PLAZA" or "Game.Name-CODEX"
             // Match title up to hyphen followed by known scene group
-            new Regex($@"^(?<title>(?![(\[]).+?)-(?<releasegroup>{HyphenSceneGroups})$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+            new Regex($@"^(?<title>(?![(\[]).+?)-(?<releasegroup>{HyphenSceneGroups}){TrailingYearAndTagsSuffix}$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
 
             // Game releases without year - match title up to known release group at END of string (must be before year patterns to keep years in game titles)
             // Scene groups: CODEX, PLAZA, SKIDROW, CPY, EMPRESS, RELOADED, etc.
@@ -352,7 +360,7 @@ namespace NzbDrone.Core.Parser
             // The CamelCase / lowercase+digit shapes specifically avoid false
             // positives on real titles like "Half-Life" / "Whack-a-Mole" /
             // "Spider-Man" which all end in [A-Z][a-z]+ with no second cap-then-letters segment.
-            new Regex(@"^(?<title>[A-Za-z0-9][A-Za-z0-9._-]*?[A-Za-z0-9])-(?<releasegroup>[A-Z]{4,}|[A-Z][a-z]+(?:[A-Z][a-z0-9]+)+|[a-z]{2,}\d+)$", RegexOptions.Compiled),
+            new Regex(@"^(?<title>[A-Za-z0-9][A-Za-z0-9._-]*?[A-Za-z0-9])-(?<releasegroup>[A-Z]{4,}|[A-Z][a-z]+(?:[A-Z][a-z0-9]+)+|[a-z]{2,}\d+)" + TrailingYearAndTagsSuffix + "$", RegexOptions.Compiled),
 
             // DLC / add-on component releases, with a wave or part number that may
             // be a RANGE, and with or without the "Unlocker" wording:

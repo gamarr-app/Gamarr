@@ -144,6 +144,23 @@ namespace NzbDrone.Core.Test.ParserTests
             Parser.Parser.ParseGameTitle(postTitle).PrimaryGameTitle.Should().Be(title);
         }
 
+        // A scene group followed by the tracker's own "(year) [tags]" decoration (#283):
+        // the group must still be read as the group, not left glued to the title.
+        [TestCase("Grand.Theft.Auto.V.Enhanced-RUNE (2015) [Enhanced 2025]", "Grand Theft Auto V. Enhanced", "RUNE")]
+        [TestCase("Elden.Ring-CODEX (2022)", "Elden Ring", "CODEX")]
+        [TestCase("Elden.Ring-CODEX [Deluxe Edition 2023]", "Elden Ring", "CODEX")]
+        [TestCase("Elden.Ring-CODEX (2022) [Deluxe 2023] (MULTi5)", "Elden Ring", "CODEX")]
+        [TestCase("Some.Game.Name-GROUP (2019) [Deluxe 2021]", "Some Game Name", "GROUP")]
+        public void should_not_leave_scene_group_in_title_before_year_and_tags(string postTitle, string title, string group)
+        {
+            var result = Parser.Parser.ParseGameTitle(postTitle);
+            using (new AssertionScope())
+            {
+                result.PrimaryGameTitle.Should().Be(title);
+                result.ReleaseGroup.Should().Be(group);
+            }
+        }
+
         // A demo-ish word that belongs to the game name stays in the title
         [TestCase("Demolition.Company.Gold.Edition-TENOKE", "Demolition")]
         [TestCase("Trials.of.Mana-CODEX", "Trials")]
@@ -322,6 +339,9 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Game Name FRENCH BluRay 720p 2016 kjhlj", 2016)]
         [TestCase("Der.Game.German.Bluray.FuckYou.Pso.Why.cant.you.follow.scene.rules.1998", 1998)]
         [TestCase("Game Name (1897) [DVD].mp4", 1897)]
+        [TestCase("Grand.Theft.Auto.V.Enhanced-RUNE (2015) [Enhanced 2025]", 2015)]
+        [TestCase("Elden.Ring-CODEX (2022)", 2022)]
+        [TestCase("Some.Game.Name-GROUP (2019) [Deluxe 2021]", 2019)]
         [TestCase("World Game Z Game [2023]", 2023)]
         public void should_parse_game_year(string postTitle, int year)
         {
