@@ -296,6 +296,14 @@ namespace NzbDrone.Core.Parser
             // Match title up to hyphen followed by known scene group
             new Regex($@"^(?<title>(?![(\[]).+?)-(?<releasegroup>{HyphenSceneGroups}){TrailingYearAndTagsSuffix}$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
 
+            // The same for a group outside the known list: "Some.Game.Name-GROUP (2019) [Deluxe 2021]".
+            // The generic GameName-GROUP fallback is near the END of the array, after the
+            // year regexes, and those claim any name with a "(year)" first, leaving the
+            // group in the title. So this has to sit up here; the decoration is REQUIRED
+            // so a bare "Game-GROUP" still goes to the fallback unchanged, and the group
+            // shapes are the fallback's own.
+            new Regex(@"^(?<title>[A-Za-z0-9][A-Za-z0-9._-]*?[A-Za-z0-9])-(?<releasegroup>[A-Z]{4,}|[A-Z][a-z]+(?:[A-Z][a-z0-9]+)+|[a-z]{2,}\d+)(?=\s*[(\[])" + TrailingYearAndTagsSuffix + "$", RegexOptions.Compiled),
+
             // Game releases without year - match title up to known release group at END of string (must be before year patterns to keep years in game titles)
             // Scene groups: CODEX, PLAZA, SKIDROW, CPY, EMPRESS, RELOADED, etc.
             // Repackers: FitGirl, DODI, XATAB, Elamigos, etc.
@@ -360,7 +368,7 @@ namespace NzbDrone.Core.Parser
             // The CamelCase / lowercase+digit shapes specifically avoid false
             // positives on real titles like "Half-Life" / "Whack-a-Mole" /
             // "Spider-Man" which all end in [A-Z][a-z]+ with no second cap-then-letters segment.
-            new Regex(@"^(?<title>[A-Za-z0-9][A-Za-z0-9._-]*?[A-Za-z0-9])-(?<releasegroup>[A-Z]{4,}|[A-Z][a-z]+(?:[A-Z][a-z0-9]+)+|[a-z]{2,}\d+)" + TrailingYearAndTagsSuffix + "$", RegexOptions.Compiled),
+            new Regex(@"^(?<title>[A-Za-z0-9][A-Za-z0-9._-]*?[A-Za-z0-9])-(?<releasegroup>[A-Z]{4,}|[A-Z][a-z]+(?:[A-Z][a-z0-9]+)+|[a-z]{2,}\d+)$", RegexOptions.Compiled),
 
             // DLC / add-on component releases, with a wave or part number that may
             // be a RANGE, and with or without the "Unlocker" wording:
