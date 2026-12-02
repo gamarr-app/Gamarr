@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import AppState from 'App/State/AppState';
 import * as commandNames from 'Commands/commandNames';
@@ -20,7 +20,6 @@ import { fetchNamingSettings } from 'Store/Actions/settingsActions';
 import { CheckInputChanged } from 'typings/inputs';
 import { SelectStateInputProps } from 'typings/props';
 import translate from 'Utilities/String/translate';
-import getSelectedIds from 'Utilities/Table/getSelectedIds';
 import OrganizePreviewRow from './OrganizePreviewRow';
 import styles from './OrganizePreviewModalContent.css';
 
@@ -89,8 +88,23 @@ function OrganizePreviewModalContent({
     [items, setSelectState]
   );
 
+  // Only send files that are in the current preview. selectedState can hold
+  // ids from a previous preview (rows are replaced after a move/rescan), and
+  // is empty until the rows have mounted and selected themselves.
+  const files = useMemo(
+    () =>
+      items
+        .map((item) => item.gameFileId)
+        .filter((id) => selectedState[id] === true),
+    [items, selectedState]
+  );
+
+  const canOrganize = !isFetching && isPopulated && !error && files.length > 0;
+
   const handleOrganizePress = useCallback(() => {
-    const files = getSelectedIds(selectedState);
+    if (!files.length) {
+      return;
+    }
 
     dispatch(
       executeCommand({
@@ -101,7 +115,7 @@ function OrganizePreviewModalContent({
     );
 
     onModalClose();
-  }, [gameId, selectedState, dispatch, onModalClose]);
+  }, [gameId, files, dispatch, onModalClose]);
 
   useEffect(() => {
     dispatch(fetchOrganizePreview({ gameId }));
@@ -182,7 +196,16 @@ function OrganizePreviewModalContent({
 
         <Button onPress={onModalClose}>{translate('Cancel')}</Button>
 
-        <Button kind={kinds.PRIMARY} onPress={handleOrganizePress}>
+        <Button
+          kind={kinds.PRIMARY}
+          isDisabled={!canOrganize}
+          title={
+            !isFetching && isPopulated && !items.length
+              ? translate('OrganizeNothingToRename')
+              : undefined
+          }
+          onPress={handleOrganizePress}
+        >
           {translate('Organize')}
         </Button>
       </ModalFooter>
