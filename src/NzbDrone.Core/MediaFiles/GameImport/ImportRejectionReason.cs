@@ -33,5 +33,6 @@ public enum ImportRejectionReason
     InstallerOnlyPayload,
     IgnoredExtension,
     ContentTypeConflict,
-    PlatformMismatch
+    PlatformMismatch,
+    FileMissing
 }

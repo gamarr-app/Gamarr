@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using FizzWare.NBuilder;
 using FluentAssertions;
@@ -397,6 +398,24 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport
             Subject.GetImportDecisions(_videoFiles, _game).Should().HaveCount(1);
 
             ExceptionVerification.ExpectedErrors(1);
+        }
+
+        [Test]
+        public void should_reject_a_file_removed_before_it_could_be_read_without_logging_an_error()
+        {
+            GivenSpecifications(_pass1);
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.GetFileSize(It.IsAny<string>()))
+                  .Throws(new FileNotFoundException("File doesn't exist"));
+
+            var result = Subject.GetImportDecisions(_videoFiles, _game);
+
+            result.Should().ContainSingle();
+            result.Single().Rejections.Should().ContainSingle()
+                  .Which.Reason.Should().Be(ImportRejectionReason.FileMissing);
+
+            ExceptionVerification.ExpectedWarns(1);
         }
     }
 }

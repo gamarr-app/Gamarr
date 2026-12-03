@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using NLog;
 using NzbDrone.Common.Disk;
@@ -235,6 +236,17 @@ namespace NzbDrone.Core.MediaFiles.GameImport
             catch (AugmentingFailedException)
             {
                 decision = new ImportDecision(localGame, new ImportRejection(ImportRejectionReason.UnableToParse, "Unable to parse file"));
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+            {
+                // The path was listed by the scan but is gone by the time it is read: something
+                // outside Gamarr (an unpacker cleaning up its archive, the download client removing
+                // the job, the user) moved or deleted it in between. That is a race with the
+                // filesystem, not a fault in the import, so reject it for what it is; the next scan
+                // sees the folder as it now stands.
+                _logger.Warn("Couldn't import {0}: it was removed or moved before it could be read", localGame.Path);
+
+                decision = new ImportDecision(localGame, new ImportRejection(ImportRejectionReason.FileMissing, "File was removed or moved before it could be imported"));
             }
             catch (Exception ex)
             {
