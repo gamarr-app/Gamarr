@@ -35,6 +35,7 @@ interface GameItem {
 
 interface ImportGameItem {
   id: string;
+  term?: string;
   selectedGame?: SelectedGame;
   items?: GameItem[];
   isFetching?: boolean;
@@ -100,6 +101,7 @@ function ImportGameSelectGameConnector(
 
   const {
     isLookingUpGame,
+    term,
     items,
     selectedGame,
     isExistingGame,
@@ -110,6 +112,7 @@ function ImportGameSelectGameConnector(
     isQueued,
   } = useSelector(selector) as {
     isLookingUpGame: boolean;
+    term?: string;
     items?: GameItem[];
     selectedGame?: SelectedGame;
     isExistingGame: boolean;
@@ -121,11 +124,11 @@ function ImportGameSelectGameConnector(
   };
 
   const onSearchInputChange = useCallback(
-    (term: string) => {
+    (newTerm: string) => {
       dispatch(
         queueLookupGame({
-          name: id,
-          term,
+          id,
+          term: newTerm,
           topOfQueue: true,
         })
       );
@@ -151,6 +154,7 @@ function ImportGameSelectGameConnector(
   return (
     <ImportGameSelectGame
       id={id}
+      initialTerm={term ?? ''}
       isLookingUpGame={isLookingUpGame || false}
       items={items || []}
       selectedGame={selectedGame}

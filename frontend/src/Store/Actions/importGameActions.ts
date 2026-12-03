@@ -6,10 +6,16 @@ import ImportGameAppState, {
   ImportGameItem,
 } from 'App/State/ImportGameAppState';
 import Game from 'Game/Game';
+import createPlatformRootFoldersSelector from 'Store/Selectors/createPlatformRootFoldersSelector';
 import { AppDispatch, createThunk, handleThunks } from 'Store/thunks';
 import createAjaxRequest from 'Utilities/createAjaxRequest';
 import getNewGame, { NewGamePayload } from 'Utilities/Game/getNewGame';
-import { isSameGame } from 'Utilities/Game/isExistingGame';
+import {
+  getImportPlatform,
+  isSameImport,
+  PlatformFamilyHolder,
+  PlatformIdentity,
+} from 'Utilities/Game/isExistingGame';
 import getSectionState from 'Utilities/State/getSectionState';
 import updateSectionState from 'Utilities/State/updateSectionState';
 import { removeItem, set, updateItem } from './baseActions';
@@ -21,7 +27,7 @@ type SelectedGame = Partial<Game> & {
 };
 
 interface QueuePayload {
-  name: string;
+  id: string;
   path: string;
   relativePath: string;
   term: string;
@@ -100,11 +106,11 @@ export const actionHandlers = handleThunks({
     payload: QueuePayload,
     dispatch: AppDispatch
   ) {
-    const { name, path, relativePath, term, topOfQueue = false } = payload;
+    const { id, path, relativePath, term, topOfQueue = false } = payload;
 
     const state = getState().importGame as ImportGameAppState;
-    const item: ImportGameItem = _.find(state.items, { id: name }) || {
-      id: name,
+    const item: ImportGameItem = _.find(state.items, { id }) || {
+      id,
       term,
       path,
       relativePath,
@@ -267,6 +273,8 @@ export const actionHandlers = handleThunks({
     const ids = payload.ids;
     const items = (getState().importGame as ImportGameAppState).items;
     const addedIds: string[] = [];
+    const accepted: PlatformIdentity[] = [];
+    const platformRootFolders = createPlatformRootFoldersSelector()(getState());
 
     const allNewGames = ids.reduce((acc: SelectedGame[], id) => {
       const item = items.find((i) => i.id === id);
@@ -277,11 +285,23 @@ export const actionHandlers = handleThunks({
 
       const selectedGame = item.selectedGame;
 
-      // Make sure we have a selected game and
-      // the same game hasn't been added yet. Compare on identity rather than
-      // on igdbId alone: Steam-sourced lookup results all have `igdbId: 0`,
-      // which would collapse every selected row into a single import.
-      if (selectedGame && !acc.some((a) => isSameGame(a, selectedGame))) {
+      if (!selectedGame) {
+        return acc;
+      }
+
+      const candidate: PlatformIdentity = {
+        steamAppId: selectedGame.steamAppId,
+        igdbId: selectedGame.igdbId,
+        platform: getImportPlatform(
+          platformRootFolders,
+          item.path,
+          selectedGame as { platforms?: PlatformFamilyHolder[] }
+        ),
+      };
+
+      // The same title can be imported once per platform, so only skip a row
+      // the backend would reject as a duplicate within this request.
+      if (!accepted.some((a) => isSameImport(a, candidate))) {
         // selectedGame comes from the lookup API and contains game data
         // item contains the import options (monitor, qualityProfileId, rootFolderPath, etc.)
         const newGame = getNewGame(
@@ -290,6 +310,7 @@ export const actionHandlers = handleThunks({
         );
         newGame.path = item.path;
 
+        accepted.push(candidate);
         addedIds.push(id);
         acc.push(newGame);
       }
@@ -370,7 +391,7 @@ export const reducers = createHandleActions(
       });
     },
 
-    [CLEAR_IMPORT_GAME]: function (state: ImportGameAppState) {
+    [CLEAR_IMPORT_GAME]: function () {
       if (abortCurrentLookup) {
         abortCurrentLookup();
 
@@ -379,7 +400,9 @@ export const reducers = createHandleActions(
 
       queue.splice(0, queue.length);
 
-      return Object.assign({}, state, defaultState);
+      // Start over rather than merging into the old state: that kept the old
+      // `itemMap`, whose indexes pointed at the wrong rows on the next visit.
+      return { ...defaultState };
     },
 
     [SET_IMPORT_GAME_VALUE]: function (

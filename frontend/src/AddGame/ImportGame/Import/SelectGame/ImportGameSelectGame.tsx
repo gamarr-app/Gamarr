@@ -39,6 +39,7 @@ interface ImportError {
 
 interface ImportGameSelectGameProps {
   id: string;
+  initialTerm: string;
   selectedGame?: SelectedGame;
   isExistingGame: boolean;
   platform?: string;
@@ -55,6 +56,7 @@ interface ImportGameSelectGameProps {
 function ImportGameSelectGame(props: ImportGameSelectGameProps) {
   const {
     id,
+    initialTerm,
     selectedGame,
     isExistingGame,
     platform,
@@ -68,7 +70,7 @@ function ImportGameSelectGame(props: ImportGameSelectGameProps) {
     onGameSelect,
   } = props;
 
-  const [term, setTerm] = useState(id);
+  const [term, setTerm] = useState(initialTerm);
   const [isOpen, setIsOpen] = useState(false);
 
   const gameLookupTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
