@@ -6,7 +6,7 @@ import VirtualTableRow from 'Components/Table/VirtualTableRow';
 import Game from 'Game/Game';
 import { SelectStateInputProps } from 'typings/props';
 import {
-  getPlatformForPath,
+  getImportPlatform,
   isExistingGameOnPlatform,
 } from 'Utilities/Game/isExistingGame';
 import ImportGameHeader from './ImportGameHeader';
@@ -158,7 +158,11 @@ function ImportGameTable(props: ImportGameTableProps) {
       const isExistingGame = isExistingGameOnPlatform(
         prevAllGamesRef.current,
         selectedGame,
-        getPlatformForPath(platformRootFolders, item.path)
+        getImportPlatform(
+          platformRootFolders,
+          item.path,
+          selectedGame as { platforms?: { family?: string }[] } | undefined
+        )
       );
 
       // Props doesn't have a selected game or

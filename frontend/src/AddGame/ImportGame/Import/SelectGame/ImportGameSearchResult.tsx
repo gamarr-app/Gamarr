@@ -21,6 +21,7 @@ interface ImportGameSearchResultProps {
   game: ImportGameSearchResultGame;
   // Read as an ownProp by the connector's existing-game selector.
   platform?: string;
+  platforms?: { family?: string }[];
   title: string;
   year: number;
   studio?: string;

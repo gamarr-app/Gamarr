@@ -10,7 +10,7 @@ import createPlatformRootFoldersSelector from 'Store/Selectors/createPlatformRoo
 import { InputChanged } from 'typings/inputs';
 import { SelectStateInputProps } from 'typings/props';
 import {
-  getPlatformForPath,
+  getImportPlatform,
   isExistingGameOnPlatform,
 } from 'Utilities/Game/isExistingGame';
 import ImportGameRow from './ImportGameRow';
@@ -42,7 +42,11 @@ function createImportGameRowSelector(id: string) {
     createPlatformRootFoldersSelector(),
     (item, games, platformRootFolders) => {
       const selectedGame = item && item.selectedGame;
-      const platform = getPlatformForPath(platformRootFolders, item?.path);
+      const platform = getImportPlatform(
+        platformRootFolders,
+        item?.path,
+        selectedGame as { platforms?: { family?: string }[] } | undefined
+      );
 
       return {
         ...item,

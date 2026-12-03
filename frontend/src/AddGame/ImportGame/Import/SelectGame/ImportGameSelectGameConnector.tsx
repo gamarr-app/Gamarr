@@ -11,7 +11,7 @@ import {
 import createAllGamesSelector from 'Store/Selectors/createAllGamesSelector';
 import createPlatformRootFoldersSelector from 'Store/Selectors/createPlatformRootFoldersSelector';
 import {
-  getPlatformForPath,
+  getImportPlatform,
   isExistingGameOnPlatform,
 } from 'Utilities/Game/isExistingGame';
 import ImportGameSelectGame from './ImportGameSelectGame';
@@ -74,9 +74,10 @@ function ImportGameSelectGameConnector(
             (_.find(importGame.items, { id }) as unknown as ImportGameItem) ||
             {};
           const selectedGame = item.selectedGame;
-          const platform = getPlatformForPath(
+          const platform = getImportPlatform(
             platformRootFolders,
-            (item as { path?: string }).path
+            (item as { path?: string }).path,
+            selectedGame as { platforms?: { family?: string }[] } | undefined
           );
           const isExistingGame = isExistingGameOnPlatform(
             games,
