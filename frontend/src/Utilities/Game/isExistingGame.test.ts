@@ -1,4 +1,9 @@
-import isExistingGame, { hasGameIdentity, isSameGame } from './isExistingGame';
+import isExistingGame, {
+  getPlatformForPath,
+  hasGameIdentity,
+  isExistingGameOnPlatform,
+  isSameGame,
+} from './isExistingGame';
 
 describe('hasGameIdentity', () => {
   it('should be false for a missing game', () => {
@@ -85,5 +90,113 @@ describe('isExistingGame', () => {
   it('should match on igdb id when neither side has a steam app id', () => {
     expect(isExistingGame([{ igdbId: 1234 }], { igdbId: 1234 })).toBe(true);
     expect(isExistingGame([{ igdbId: 1234 }], { igdbId: 5678 })).toBe(false);
+  });
+});
+
+describe('isExistingGameOnPlatform', () => {
+  const celeste = { steamAppId: 504230, igdbId: 0 };
+
+  it('should not treat the PC row as the Switch copy', () => {
+    const games = [{ ...celeste, platform: 'pc' }];
+
+    expect(isExistingGameOnPlatform(games, celeste, 'nintendoSwitch')).toBe(
+      false
+    );
+    expect(isExistingGameOnPlatform(games, celeste, 'pc')).toBe(true);
+  });
+
+  it('should treat a platform-agnostic row as covering every platform', () => {
+    const games = [{ ...celeste, platform: 'unknown' }];
+
+    expect(isExistingGameOnPlatform(games, celeste, 'nintendoSwitch')).toBe(
+      true
+    );
+  });
+
+  it('should keep a multi-platform result addable until every platform is covered', () => {
+    const platforms = [{ family: 'pc' }, { family: 'nintendoSwitch' }];
+
+    expect(
+      isExistingGameOnPlatform(
+        [{ ...celeste, platform: 'pc' }],
+        celeste,
+        undefined,
+        platforms
+      )
+    ).toBe(false);
+    expect(
+      isExistingGameOnPlatform(
+        [
+          { ...celeste, platform: 'pc' },
+          { ...celeste, platform: 'nintendoSwitch' },
+        ],
+        celeste,
+        undefined,
+        platforms
+      )
+    ).toBe(true);
+  });
+
+  it('should fall back to any matching row without platform information', () => {
+    expect(
+      isExistingGameOnPlatform([{ ...celeste, platform: 'pc' }], celeste)
+    ).toBe(true);
+  });
+
+  it('should not match an unrelated or unidentified game', () => {
+    expect(
+      isExistingGameOnPlatform(
+        [{ steamAppId: 1, platform: 'pc' }],
+        celeste,
+        'pc'
+      )
+    ).toBe(false);
+    expect(
+      isExistingGameOnPlatform([{ platform: 'pc' }], { igdbId: 0 }, 'pc')
+    ).toBe(false);
+  });
+});
+
+describe('getPlatformForPath', () => {
+  const mappings = [
+    { platform: 'pc', path: '/roms/win/roms' },
+    { platform: 'nintendoSwitch', path: '/roms/switch/roms/' },
+    { platform: 'unknown', path: '/media/games' },
+  ];
+
+  it('should resolve the platform of a folder under its mapping', () => {
+    expect(getPlatformForPath(mappings, '/roms/win/roms/Celeste (2018)')).toBe(
+      'pc'
+    );
+    expect(
+      getPlatformForPath(mappings, '/roms/switch/roms/Celeste (2018)')
+    ).toBe('nintendoSwitch');
+  });
+
+  it('should resolve the mapped folder itself', () => {
+    expect(getPlatformForPath(mappings, '/roms/switch/roms')).toBe(
+      'nintendoSwitch'
+    );
+  });
+
+  it('should not match a sibling that shares a prefix', () => {
+    expect(getPlatformForPath(mappings, '/roms/win/romsfoo/x')).toBeUndefined();
+  });
+
+  it('should ignore the catch-all mapping and a missing path', () => {
+    expect(getPlatformForPath(mappings, '/media/games/x')).toBeUndefined();
+    expect(getPlatformForPath(mappings, undefined)).toBeUndefined();
+  });
+
+  it('should prefer the deepest mapping', () => {
+    expect(
+      getPlatformForPath(
+        [
+          { platform: 'pc', path: '/roms' },
+          { platform: 'nintendoSwitch', path: '/roms/switch' },
+        ],
+        '/roms/switch/x'
+      )
+    ).toBe('nintendoSwitch');
   });
 });

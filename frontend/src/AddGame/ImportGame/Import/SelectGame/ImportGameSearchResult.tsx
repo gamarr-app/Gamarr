@@ -19,6 +19,8 @@ interface ImportGameSearchResultProps {
   igdbId: number;
   steamAppId?: number;
   game: ImportGameSearchResultGame;
+  // Read as an ownProp by the connector's existing-game selector.
+  platform?: string;
   title: string;
   year: number;
   studio?: string;

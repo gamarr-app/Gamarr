@@ -319,5 +319,51 @@ namespace NzbDrone.Core.Test.RootFolderTests
             Mocker.GetMock<IPlatformRootFolderRepository>()
                   .Verify(s => s.Update(It.Is<PlatformRootFolder>(p => p.Path == updated.Path)), Times.Once());
         }
+
+        [Test]
+        public void should_resolve_the_platform_of_a_path_under_its_mapping()
+        {
+            GivenPlatformDefaults(Default(PlatformFamily.PC, "/roms/win/roms"),
+                                  Default(PlatformFamily.NintendoSwitch, "/roms/switch/roms"));
+
+            Subject.GetPlatformForPath("/roms/win/roms/Celeste (2018)").Should().Be(PlatformFamily.PC);
+            Subject.GetPlatformForPath("/roms/switch/roms/Celeste (2018)").Should().Be(PlatformFamily.NintendoSwitch);
+        }
+
+        [Test]
+        public void should_resolve_the_platform_of_the_mapped_folder_itself()
+        {
+            GivenPlatformDefaults(Default(PlatformFamily.NintendoSwitch, "/roms/switch/roms"));
+
+            Subject.GetPlatformForPath("/roms/switch/roms/").Should().Be(PlatformFamily.NintendoSwitch);
+        }
+
+        [Test]
+        public void should_not_resolve_a_platform_for_a_path_outside_every_mapping()
+        {
+            GivenPlatformDefaults(Default(PlatformFamily.NintendoSwitch, "/roms/switch/roms"));
+
+            Subject.GetPlatformForPath("/roms/switch/romsfoo/Celeste").Should().Be(PlatformFamily.Unknown);
+            Subject.GetPlatformForPath("/media/Celeste").Should().Be(PlatformFamily.Unknown);
+            Subject.GetPlatformForPath(null).Should().Be(PlatformFamily.Unknown);
+        }
+
+        [Test]
+        public void should_not_let_the_catch_all_mapping_assign_a_platform()
+        {
+            GivenPlatformDefaults(Default(PlatformFamily.Unknown, "/media/Games"));
+
+            Subject.GetPlatformForPath("/media/Games/Celeste").Should().Be(PlatformFamily.Unknown);
+        }
+
+        [Test]
+        public void should_prefer_the_deepest_mapping()
+        {
+            GivenPlatformDefaults(Default(PlatformFamily.PC, "/roms"),
+                                  Default(PlatformFamily.NintendoSwitch, "/roms/switch"));
+
+            Subject.GetPlatformForPath("/roms/switch/Celeste").Should().Be(PlatformFamily.NintendoSwitch);
+            Subject.GetPlatformForPath("/roms/Celeste").Should().Be(PlatformFamily.PC);
+        }
     }
 }

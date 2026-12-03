@@ -40,6 +40,7 @@ interface ImportGameSelectGameProps {
   id: string;
   selectedGame?: SelectedGame;
   isExistingGame: boolean;
+  platform?: string;
   isFetching: boolean;
   isPopulated: boolean;
   error?: ImportError;
@@ -55,6 +56,7 @@ function ImportGameSelectGame(props: ImportGameSelectGameProps) {
     id,
     selectedGame,
     isExistingGame,
+    platform,
     isFetching,
     isPopulated,
     error,
@@ -275,6 +277,7 @@ function ImportGameSelectGame(props: ImportGameSelectGameProps) {
                       igdbId={item.igdbId}
                       steamAppId={item.steamAppId}
                       game={item}
+                      platform={platform}
                       title={item.title}
                       year={item.year}
                       studio={item.studio}

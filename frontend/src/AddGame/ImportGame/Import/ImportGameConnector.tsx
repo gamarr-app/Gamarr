@@ -12,6 +12,7 @@ import {
   setImportGameValue,
 } from 'Store/Actions/importGameActions';
 import { fetchRootFolders } from 'Store/Actions/rootFolderActions';
+import { fetchPlatformRootFolders } from 'Store/Actions/settingsActions';
 import ImportGame from './ImportGame';
 
 interface UnmappedFolder {
@@ -91,6 +92,7 @@ function ImportGameConnector() {
   // Mount effect
   useEffect(() => {
     dispatch(fetchRootFolders({ id: rootFolderId, timeout: false }));
+    dispatch(fetchPlatformRootFolders());
 
     let setDefaults = false;
     const setDefaultPayload: Record<string, unknown> = {};
