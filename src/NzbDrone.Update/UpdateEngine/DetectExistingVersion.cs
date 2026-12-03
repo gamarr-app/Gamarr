@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using NLog;
+using NzbDrone.Common.Extensions;
 
 namespace NzbDrone.Update.UpdateEngine
 {
@@ -22,11 +23,11 @@ namespace NzbDrone.Update.UpdateEngine
         {
             try
             {
-                var targetExecutable = Path.Combine(targetFolder, "Gamarr.dll");
+                var targetAssembly = targetFolder.GetProgramFolderMarkerPath();
 
-                if (File.Exists(targetExecutable))
+                if (File.Exists(targetAssembly))
                 {
-                    var versionInfo = System.Diagnostics.FileVersionInfo.GetVersionInfo(targetExecutable);
+                    var versionInfo = System.Diagnostics.FileVersionInfo.GetVersionInfo(targetAssembly);
 
                     return versionInfo.ProductVersion;
                 }
