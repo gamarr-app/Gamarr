@@ -404,6 +404,13 @@ namespace NzbDrone.Common.Extensions
             return Path.Combine(GetUpdatePackageFolder(appFolderInfo), UPDATE_CLIENT_FOLDER_NAME);
         }
 
+        // Every package has this next to the executable, whatever the platform or
+        // host, so a folder without it is not Gamarr's program folder.
+        public static string GetProgramFolderMarkerPath(this string programFolder)
+        {
+            return Path.Combine(programFolder, "Gamarr.Common.dll");
+        }
+
         public static string GetUpdateClientExePath(this IAppFolderInfo appFolderInfo)
         {
             return Path.Combine(GetUpdateSandboxFolder(appFolderInfo), UPDATE_CLIENT_EXE_NAME).ProcessNameToExe();

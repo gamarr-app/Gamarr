@@ -72,7 +72,16 @@ namespace NzbDrone.Core.Test.UpdateTests
                   .Setup(v => v.FileExists(It.Is<string>(s => s.EndsWith("Gamarr.Update".ProcessNameToExe()))))
                   .Returns(true);
 
+            GivenProgramFolderMarker(true);
+
             _sandboxFolder = Mocker.GetMock<IAppFolderInfo>().Object.GetUpdateSandboxFolder();
+        }
+
+        private void GivenProgramFolderMarker(bool exists)
+        {
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(v => v.FileExists(It.Is<string>(s => s.EndsWith("Gamarr.Common.dll"))))
+                  .Returns(exists);
         }
 
         private void GivenInstallScript(string path)
@@ -284,6 +293,17 @@ namespace NzbDrone.Core.Test.UpdateTests
             Mocker.GetMock<IAppFolderInfo>().SetupGet(c => c.AppDataFolder).Returns(@"C:\NzbDrone".AsOsAgnostic);
 
             Assert.Throws<CommandFailedException>(() => Subject.Execute(new ApplicationUpdateCommand()));
+            ExceptionVerification.ExpectedErrors(1);
+        }
+
+        [Test]
+        public void should_not_update_when_started_by_an_executable_outside_the_program_folder()
+        {
+            GivenProgramFolderMarker(false);
+
+            Assert.Throws<CommandFailedException>(() => Subject.Execute(new ApplicationUpdateCommand()));
+
+            Mocker.GetMock<IHttpClient>().Verify(c => c.DownloadFile(It.IsAny<string>(), It.IsAny<string>()), Times.Never());
             ExceptionVerification.ExpectedErrors(1);
         }
 

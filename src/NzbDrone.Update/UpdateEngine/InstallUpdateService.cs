@@ -66,6 +66,13 @@ namespace NzbDrone.Update.UpdateEngine
                 throw new DirectoryNotFoundException("Target folder doesn't exist " + targetFolder);
             }
 
+            // Everything in the target folder gets deleted. When Gamarr was started as
+            // "dotnet Gamarr.dll" the target is the .NET runtime's folder.
+            if (!_diskProvider.FileExists(targetFolder.GetProgramFolderMarkerPath()))
+            {
+                throw new NotProgramFolderException("Not updating because '{0}' is not Gamarr's program folder. Start Gamarr with its own executable, or install the update manually.", targetFolder);
+            }
+
             if (processId < 1)
             {
                 throw new ArgumentException("Invalid process ID: " + processId);
@@ -89,12 +96,6 @@ namespace NzbDrone.Update.UpdateEngine
             _logger.Info("Updating Gamarr from version {0} to version {1}", _detectExistingVersion.GetExistingVersion(installationFolder), BuildInfo.Version);
 
             Verify(installationFolder, processId);
-
-            if (installationFolder.EndsWith(@"\bin\Gamarr") || installationFolder.EndsWith(@"/bin/Gamarr"))
-            {
-                installationFolder = installationFolder.GetParentPath();
-                _logger.Info("Fixed Installation Folder: {0}", installationFolder);
-            }
 
             var appType = _detectApplicationType.GetAppType();
 

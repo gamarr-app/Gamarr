@@ -85,6 +85,8 @@ namespace NzbDrone.Core.Update
 
             if (_configFileProvider.UpdateMechanism != UpdateMechanism.Script)
             {
+                EnsureRunningFromProgramFolder();
+
                 var startupFolder = _appFolderInfo.StartUpFolder;
                 var uiFolder = Path.Combine(startupFolder, "UI");
 
@@ -228,6 +230,23 @@ namespace NzbDrone.Core.Update
                 _appFolderInfo.StartUpFolder.PathEquals(_appFolderInfo.AppDataFolder))
             {
                 throw new UpdateFailedException("Gamarr can't update itself because its data folder '{0}' is inside its program folder '{1}'. An update replaces the program folder, which would delete your settings and database. Move the program files to a folder of their own, or reinstall with the Windows installer, then update again.", _appFolderInfo.AppDataFolder, _appFolderInfo.StartUpFolder);
+            }
+        }
+
+        // The updater replaces the folder of the running executable. Started as
+        // "dotnet Gamarr.dll" that is the .NET runtime's folder, not Gamarr's.
+        private void EnsureRunningFromProgramFolder()
+        {
+            var executingApplication = _runtimeInfo.ExecutingApplication;
+
+            if (executingApplication.IsNullOrWhiteSpace())
+            {
+                return;
+            }
+
+            if (!_diskProvider.FileExists(Path.GetDirectoryName(executingApplication).GetProgramFolderMarkerPath()))
+            {
+                throw new UpdateUnsupportedHostException("Gamarr can't update itself because it was started by '{0}' instead of its own executable. Start Gamarr with the executable in '{1}', or install the update manually.", executingApplication, _appFolderInfo.StartUpFolder);
             }
         }
 
