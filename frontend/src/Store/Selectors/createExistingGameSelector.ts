@@ -1,25 +1,34 @@
 import { createSelector } from 'reselect';
 import AppState from 'App/State/AppState';
+import { isExistingGameOnPlatform } from 'Utilities/Game/isExistingGame';
 import createAllGamesSelector from './createAllGamesSelector';
 
+interface ExistingGameProps {
+  igdbId: number;
+  steamAppId?: number;
+  // The platform being added, when the caller knows it (Library Import infers
+  // it from the platform root folder).
+  platform?: string;
+  // The platforms the lookup result ships on.
+  platforms?: { family?: string }[];
+}
+
+// The same title may be in the library once per platform, so a result only
+// counts as existing when the library covers the platform being added.
 function createExistingGameSelector() {
   return createSelector(
-    (_: AppState, { igdbId }: { igdbId: number }) => igdbId,
-    (_: AppState, { steamAppId }: { steamAppId?: number }) => steamAppId,
+    (_: AppState, { igdbId }: ExistingGameProps) => igdbId,
+    (_: AppState, { steamAppId }: ExistingGameProps) => steamAppId,
+    (_: AppState, { platform }: ExistingGameProps) => platform,
+    (_: AppState, { platforms }: ExistingGameProps) => platforms,
     createAllGamesSelector(),
-    (igdbId, steamAppId, games) => {
-      // Check by Steam App ID first (primary identifier)
-      if (steamAppId && steamAppId > 0) {
-        return games.some((game) => game.steamAppId === steamAppId);
-      }
-
-      // Fall back to IGDB ID (only if it's a valid non-zero ID)
-      if (igdbId && igdbId > 0) {
-        return games.some((game) => game.igdbId === igdbId);
-      }
-
-      return false;
-    }
+    (igdbId, steamAppId, platform, platforms, games) =>
+      isExistingGameOnPlatform(
+        games,
+        { igdbId, steamAppId },
+        platform,
+        platforms
+      )
   );
 }
 

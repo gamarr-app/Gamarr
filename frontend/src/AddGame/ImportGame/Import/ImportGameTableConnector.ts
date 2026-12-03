@@ -7,6 +7,7 @@ import {
   setImportGameValue,
 } from 'Store/Actions/importGameActions';
 import createAllGamesSelector from 'Store/Selectors/createAllGamesSelector';
+import createPlatformRootFoldersSelector from 'Store/Selectors/createPlatformRootFoldersSelector';
 import { AppDispatch } from 'Store/thunks';
 import ImportGameTable from './ImportGameTable';
 
@@ -20,12 +21,14 @@ function createMapStateToProps() {
     (state: AppState) => state.importGame,
     (state: AppState) => state.app.dimensions,
     createAllGamesSelector(),
-    (addGame, importGame, dimensions, allGames) => {
+    createPlatformRootFoldersSelector(),
+    (addGame, importGame, dimensions, allGames, platformRootFolders) => {
       return {
         defaultMonitor: addGame.defaults.monitor,
         defaultQualityProfileId: addGame.defaults.qualityProfileId,
         defaultMinimumAvailability: addGame.defaults.minimumAvailability,
         items: importGame.items,
+        platformRootFolders,
         isSmallScreen: dimensions.isSmallScreen,
         allGames,
       };

@@ -14,6 +14,17 @@ export interface GameIdentity {
   igdbId?: number;
 }
 
+export interface PlatformIdentity extends GameIdentity {
+  platform?: string;
+}
+
+export interface PlatformFamilyHolder {
+  family?: string;
+}
+
+const isPlatformed = (platform?: string): platform is string =>
+  !!platform && platform !== 'unknown';
+
 /**
  * True when the game carries an id we can actually compare on. A game with
  * neither id is "unidentified" and must never be treated as equal to anything.
@@ -63,4 +74,81 @@ export default function isExistingGame(
   }
 
   return games.some((libraryGame) => isSameGame(libraryGame, game));
+}
+
+/**
+ * Like `isExistingGame`, but aware that the same title may be in the library
+ * once per platform (it can be added once per platform, see GameExistsValidator
+ * on the backend). A library row only counts as the game when it covers the
+ * platform being added:
+ *
+ * - `platform` given: a row for that platform, or a platform-agnostic
+ *   (`unknown`) row, which already stands for every platform.
+ * - otherwise, when the result lists the platforms it ships on: an agnostic
+ *   row, or rows covering every one of those platforms. A multi-platform
+ *   title stays addable while one of its platforms is still missing.
+ * - otherwise any row for the title, as before.
+ */
+export function isExistingGameOnPlatform(
+  games: PlatformIdentity[],
+  game?: GameIdentity | null,
+  platform?: string,
+  platforms?: PlatformFamilyHolder[]
+): boolean {
+  if (!hasGameIdentity(game)) {
+    return false;
+  }
+
+  const matches = games.filter((libraryGame) => isSameGame(libraryGame, game));
+
+  if (!matches.length) {
+    return false;
+  }
+
+  if (matches.some((m) => !isPlatformed(m.platform))) {
+    return true;
+  }
+
+  if (isPlatformed(platform)) {
+    return matches.some((m) => m.platform === platform);
+  }
+
+  const wanted = new Set(
+    (platforms ?? []).map((p) => p.family).filter(isPlatformed)
+  );
+
+  if (!wanted.size) {
+    return true;
+  }
+
+  return [...wanted].every((family) =>
+    matches.some((m) => m.platform === family)
+  );
+}
+
+/**
+ * The platform a path belongs to according to the platform root folder
+ * mappings: the deepest mapping whose folder contains it. Mirrors
+ * PlatformRootFolderService.GetPlatformForPath; the catch-all `unknown`
+ * mapping never assigns a platform.
+ */
+export function getPlatformForPath(
+  platformRootFolders: { platform: string; path: string }[],
+  path?: string
+): string | undefined {
+  if (!path) {
+    return undefined;
+  }
+
+  const normalize = (p: string) =>
+    p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  const target = normalize(path);
+
+  const match = platformRootFolders
+    .filter((m) => isPlatformed(m.platform) && !!m.path)
+    .map((m) => ({ platform: m.platform, folder: normalize(m.path) }))
+    .filter((m) => target === m.folder || target.startsWith(`${m.folder}/`))
+    .sort((a, b) => b.folder.length - a.folder.length)[0];
+
+  return match?.platform;
 }

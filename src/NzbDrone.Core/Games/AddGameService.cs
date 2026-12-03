@@ -316,6 +316,22 @@ namespace NzbDrone.Core.Games
                 return game;
             }
 
+            // A path that already sits under a platform root folder says which
+            // platform the files are for, and outranks the metadata: a
+            // multi-platform title imported from the Switch folder is the
+            // Switch copy even though IGDB lists it everywhere. Without this
+            // two imports of one title (a PC and a Switch folder) were both
+            // platform-agnostic adds and the second collided with the first.
+            var pathFamily = _platformRootFolderService.GetPlatformForPath(game.Path);
+
+            if (pathFamily != PlatformFamily.Unknown)
+            {
+                _logger.Debug("Platform for '{0}' resolved to {1} from path {2}", game.GameMetadata?.Value?.Title, pathFamily, game.Path);
+                game.Platform = pathFamily;
+
+                return game;
+            }
+
             var family = GamePlatform.UnambiguousFamily(game.GameMetadata?.Value?.Platforms);
 
             if (family != PlatformFamily.Unknown)

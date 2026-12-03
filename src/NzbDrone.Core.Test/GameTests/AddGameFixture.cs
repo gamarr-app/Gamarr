@@ -536,5 +536,47 @@ namespace NzbDrone.Core.Test.GameTests
             result.Should().HaveCount(1);
             result[0].IgdbId.Should().Be(2);
         }
+
+        private void GivenPathPlatform(string path, PlatformFamily platform)
+        {
+            Mocker.GetMock<IPlatformRootFolderService>()
+                  .Setup(s => s.GetPlatformForPath(path))
+                  .Returns(platform);
+        }
+
+        [Test]
+        public void should_take_the_platform_from_the_platform_root_folder_the_path_is_under()
+        {
+            var newGame = new Game
+            {
+                IgdbId = 1,
+                Path = @"C:\Test\Switch\Title1"
+            };
+
+            GivenValidGame(newGame.IgdbId);
+            GivenValidPath();
+            GivenMetadataPlatforms(PlatformFamily.PC, PlatformFamily.NintendoSwitch);
+            GivenPathPlatform(newGame.Path, PlatformFamily.NintendoSwitch);
+
+            Subject.AddGame(newGame).Platform.Should().Be(PlatformFamily.NintendoSwitch);
+        }
+
+        [Test]
+        public void should_prefer_an_explicit_platform_over_the_path_platform()
+        {
+            var newGame = new Game
+            {
+                IgdbId = 1,
+                Path = @"C:\Test\Switch\Title1",
+                Platform = PlatformFamily.PC
+            };
+
+            GivenValidGame(newGame.IgdbId);
+            GivenValidPath();
+            GivenMetadataPlatforms();
+            GivenPathPlatform(newGame.Path, PlatformFamily.NintendoSwitch);
+
+            Subject.AddGame(newGame).Platform.Should().Be(PlatformFamily.PC);
+        }
     }
 }

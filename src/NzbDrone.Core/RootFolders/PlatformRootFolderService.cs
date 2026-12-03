@@ -20,6 +20,7 @@ namespace NzbDrone.Core.RootFolders
         void Remove(int id);
 
         string GetDefaultRootFolderPath(PlatformFamily platform);
+        PlatformFamily GetPlatformForPath(string path);
     }
 
     public class PlatformRootFolderService : IPlatformRootFolderService
@@ -157,6 +158,35 @@ namespace NzbDrone.Core.RootFolders
             }
 
             return GetLastResortRootFolderPath(platform);
+        }
+
+        /// <summary>
+        /// The platform a path belongs to, going the other way from
+        /// <see cref="GetDefaultRootFolderPath"/>: the mapping whose folder
+        /// contains the path (or is the path). Library Import hands the add a
+        /// path that already exists on disk, so a folder under the Switch
+        /// mapping is a Switch game, and the same title under the PC mapping a
+        /// PC one, without either import being a platform-agnostic add that
+        /// collides with the other.
+        ///
+        /// The Unknown entry is the catch-all default for new adds, not a
+        /// statement about what lives under it, so it never assigns a
+        /// platform. With nested mappings the deepest one wins.
+        /// </summary>
+        public PlatformFamily GetPlatformForPath(string path)
+        {
+            if (path.IsNullOrWhiteSpace())
+            {
+                return PlatformFamily.Unknown;
+            }
+
+            var match = All()
+                .Where(p => p.Platform != PlatformFamily.Unknown && p.Path.IsNotNullOrWhiteSpace())
+                .Where(p => p.Path.PathEquals(path) || p.Path.IsParentPath(path))
+                .OrderByDescending(p => p.Path.Length)
+                .FirstOrDefault();
+
+            return match?.Platform ?? PlatformFamily.Unknown;
         }
 
         /// <summary>

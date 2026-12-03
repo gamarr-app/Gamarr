@@ -5,7 +5,10 @@ import VirtualTable from 'Components/Table/VirtualTable';
 import VirtualTableRow from 'Components/Table/VirtualTableRow';
 import Game from 'Game/Game';
 import { SelectStateInputProps } from 'typings/props';
-import checkIsExistingGame from 'Utilities/Game/isExistingGame';
+import {
+  getPlatformForPath,
+  isExistingGameOnPlatform,
+} from 'Utilities/Game/isExistingGame';
 import ImportGameHeader from './ImportGameHeader';
 import ImportGameRowConnector from './ImportGameRowConnector';
 
@@ -22,6 +25,7 @@ interface SelectedGame {
 
 interface ImportGameItem {
   id: string;
+  path?: string;
   selectedGame?: SelectedGame;
 }
 
@@ -41,6 +45,7 @@ interface ImportGameTableProps {
   selectedState: SelectedState;
   isSmallScreen: boolean;
   allGames: Game[];
+  platformRootFolders: { platform: string; path: string }[];
   scrollerRef: RefObject<HTMLElement | null>;
   onSelectAllChange: (payload: { value: boolean }) => void;
   onSelectedChange: (payload: SelectStateInputProps) => void;
@@ -99,6 +104,7 @@ function ImportGameTable(props: ImportGameTableProps) {
     selectedState,
     isSmallScreen,
     allGames,
+    platformRootFolders,
     scrollerRef,
     onSelectAllChange,
     onSelectedChange,
@@ -149,9 +155,10 @@ function ImportGameTable(props: ImportGameTableProps) {
       const selectedGame = item.selectedGame;
       const isSelected = selectedState[id];
 
-      const isExistingGame = checkIsExistingGame(
+      const isExistingGame = isExistingGameOnPlatform(
         prevAllGamesRef.current,
-        selectedGame
+        selectedGame,
+        getPlatformForPath(platformRootFolders, item.path)
       );
 
       // Props doesn't have a selected game or
@@ -186,6 +193,7 @@ function ImportGameTable(props: ImportGameTableProps) {
   }, [
     items,
     allGames,
+    platformRootFolders,
     selectedState,
     onSelectedChange,
     onRemoveSelectedStateItem,

@@ -9,7 +9,11 @@ import {
   setImportGameValue,
 } from 'Store/Actions/importGameActions';
 import createAllGamesSelector from 'Store/Selectors/createAllGamesSelector';
-import checkIsExistingGame from 'Utilities/Game/isExistingGame';
+import createPlatformRootFoldersSelector from 'Store/Selectors/createPlatformRootFoldersSelector';
+import {
+  getPlatformForPath,
+  isExistingGameOnPlatform,
+} from 'Utilities/Game/isExistingGame';
 import ImportGameSelectGame from './ImportGameSelectGame';
 
 interface SelectedGame {
@@ -58,12 +62,27 @@ function ImportGameSelectGameConnector(
         (state: AppState) => state.addGame,
         (state: AppState) => state.importGame,
         createAllGamesSelector(),
-        (isLookingUpGame, addGame, importGame, games: Game[]) => {
+        createPlatformRootFoldersSelector(),
+        (
+          isLookingUpGame,
+          addGame,
+          importGame,
+          games: Game[],
+          platformRootFolders
+        ) => {
           const item =
             (_.find(importGame.items, { id }) as unknown as ImportGameItem) ||
             {};
           const selectedGame = item.selectedGame;
-          const isExistingGame = checkIsExistingGame(games, selectedGame);
+          const platform = getPlatformForPath(
+            platformRootFolders,
+            (item as { path?: string }).path
+          );
+          const isExistingGame = isExistingGameOnPlatform(
+            games,
+            selectedGame,
+            platform
+          );
 
           return {
             isLookingUpGame,
@@ -71,6 +90,7 @@ function ImportGameSelectGameConnector(
             defaultQualityProfileId: addGame.defaults.qualityProfileId,
             ...item,
             isExistingGame,
+            platform,
           };
         }
       ),
@@ -82,6 +102,7 @@ function ImportGameSelectGameConnector(
     items,
     selectedGame,
     isExistingGame,
+    platform,
     isFetching,
     isPopulated,
     error,
@@ -91,6 +112,7 @@ function ImportGameSelectGameConnector(
     items?: GameItem[];
     selectedGame?: SelectedGame;
     isExistingGame: boolean;
+    platform?: string;
     isFetching?: boolean;
     isPopulated?: boolean;
     error?: { responseJSON?: { message?: string } };
@@ -132,6 +154,7 @@ function ImportGameSelectGameConnector(
       items={items || []}
       selectedGame={selectedGame}
       isExistingGame={isExistingGame || false}
+      platform={platform}
       isFetching={isFetching ?? true}
       isPopulated={isPopulated ?? false}
       error={error}

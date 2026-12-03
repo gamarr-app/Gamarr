@@ -6,9 +6,13 @@ import AppState from 'App/State/AppState';
 import { ImportGameItem } from 'App/State/ImportGameAppState';
 import { setImportGameValue } from 'Store/Actions/importGameActions';
 import createAllGamesSelector from 'Store/Selectors/createAllGamesSelector';
+import createPlatformRootFoldersSelector from 'Store/Selectors/createPlatformRootFoldersSelector';
 import { InputChanged } from 'typings/inputs';
 import { SelectStateInputProps } from 'typings/props';
-import checkIsExistingGame from 'Utilities/Game/isExistingGame';
+import {
+  getPlatformForPath,
+  isExistingGameOnPlatform,
+} from 'Utilities/Game/isExistingGame';
 import ImportGameRow from './ImportGameRow';
 
 interface ImportGameRowConnectorProps {
@@ -35,12 +39,14 @@ function createImportGameRowSelector(id: string) {
   return createSelector(
     createImportGameItemSelector(id),
     createAllGamesSelector(),
-    (item, games) => {
+    createPlatformRootFoldersSelector(),
+    (item, games, platformRootFolders) => {
       const selectedGame = item && item.selectedGame;
+      const platform = getPlatformForPath(platformRootFolders, item?.path);
 
       return {
         ...item,
-        isExistingGame: checkIsExistingGame(games, selectedGame),
+        isExistingGame: isExistingGameOnPlatform(games, selectedGame, platform),
       };
     }
   );
