@@ -41,6 +41,7 @@ interface ImportGameSelectGameProps {
   id: string;
   initialTerm: string;
   selectedGame?: SelectedGame;
+  isSuggestion: boolean;
   isExistingGame: boolean;
   platform?: string;
   isFetching: boolean;
@@ -58,6 +59,7 @@ function ImportGameSelectGame(props: ImportGameSelectGameProps) {
     id,
     initialTerm,
     selectedGame,
+    isSuggestion,
     isExistingGame,
     platform,
     isFetching,
@@ -192,6 +194,15 @@ function ImportGameSelectGame(props: ImportGameSelectGameProps) {
               className={styles.warningIcon}
               name={icons.WARNING}
               kind={kinds.WARNING}
+            />
+          ) : null}
+
+          {isPopulated && selectedGame && isSuggestion && !isExistingGame ? (
+            <Icon
+              className={styles.warningIcon}
+              name={icons.WARNING}
+              kind={kinds.WARNING}
+              title={translate('ImportGameUncertainMatch')}
             />
           ) : null}
 

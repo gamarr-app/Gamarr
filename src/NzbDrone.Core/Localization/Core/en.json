@@ -922,6 +922,7 @@
   "ImportExtraFilesGameHelpText": "Import matching extra files (subtitles, nfo, etc) after importing a game file",
   "ImportFailed": "Import failed: {sourceTitle}",
   "ImportGames": "Import Games",
+  "ImportGameUncertainMatch": "This may not be the right game. Check it before you select this folder.",
   "ImportHeader": "Import an existing organized library to add games to {appName}",
   "ImportIncludeQuality": "Make sure that your files include the quality in their filenames. e.g. {0}",
   "ImportLibrary": "Library Import",

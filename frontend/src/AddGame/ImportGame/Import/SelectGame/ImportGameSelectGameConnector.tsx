@@ -37,6 +37,7 @@ interface ImportGameItem {
   id: string;
   term?: string;
   selectedGame?: SelectedGame;
+  isSuggestion?: boolean;
   items?: GameItem[];
   isFetching?: boolean;
   isPopulated?: boolean;
@@ -104,6 +105,7 @@ function ImportGameSelectGameConnector(
     term,
     items,
     selectedGame,
+    isSuggestion,
     isExistingGame,
     platform,
     isFetching,
@@ -115,6 +117,7 @@ function ImportGameSelectGameConnector(
     term?: string;
     items?: GameItem[];
     selectedGame?: SelectedGame;
+    isSuggestion?: boolean;
     isExistingGame: boolean;
     platform?: string;
     isFetching?: boolean;
@@ -145,6 +148,7 @@ function ImportGameSelectGameConnector(
         setImportGameValue({
           id,
           selectedGame: game,
+          isSuggestion: false,
         })
       );
     },
@@ -158,6 +162,7 @@ function ImportGameSelectGameConnector(
       isLookingUpGame={isLookingUpGame || false}
       items={items || []}
       selectedGame={selectedGame}
+      isSuggestion={isSuggestion ?? false}
       isExistingGame={isExistingGame || false}
       platform={platform}
       isFetching={isFetching ?? true}
