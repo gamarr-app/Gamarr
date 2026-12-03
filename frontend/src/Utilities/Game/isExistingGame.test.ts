@@ -1,4 +1,5 @@
 import isExistingGame, {
+  getImportPlatform,
   getPlatformForPath,
   getUncoveredPlatforms,
   hasGameIdentity,
@@ -106,12 +107,13 @@ describe('isExistingGameOnPlatform', () => {
     expect(isExistingGameOnPlatform(games, celeste, 'pc')).toBe(true);
   });
 
-  it('should treat a platform-agnostic row as covering every platform', () => {
+  it('should not let a legacy platform-agnostic row cover a specific platform', () => {
     const games = [{ ...celeste, platform: 'unknown' }];
 
     expect(isExistingGameOnPlatform(games, celeste, 'nintendoSwitch')).toBe(
-      true
+      false
     );
+    expect(isExistingGameOnPlatform(games, celeste)).toBe(true);
   });
 
   it('should keep a multi-platform result addable until every platform is covered', () => {
@@ -224,16 +226,48 @@ describe('getUncoveredPlatforms', () => {
     expect(getUncoveredPlatforms([], celeste, platforms)).toBeNull();
   });
 
-  it('should be unrestricted when an agnostic row exists or platforms are unknown', () => {
+  it('should offer every platform when only an agnostic row exists', () => {
     expect(
       getUncoveredPlatforms(
         [{ ...celeste, platform: 'unknown' }],
         celeste,
         platforms
       )
-    ).toBeNull();
+    ).toEqual(['pc', 'nintendoSwitch', 'xbox']);
+  });
+
+  it('should be unrestricted when the result names no platforms', () => {
     expect(
       getUncoveredPlatforms([{ ...celeste, platform: 'pc' }], celeste, [])
     ).toBeNull();
+  });
+});
+
+describe('getImportPlatform', () => {
+  const mappings = [{ platform: 'nintendoSwitch', path: '/roms/switch' }];
+
+  it('should prefer the platform root folder over the metadata', () => {
+    expect(
+      getImportPlatform(mappings, '/roms/switch/x', {
+        platforms: [{ family: 'pc' }],
+      })
+    ).toBe('nintendoSwitch');
+  });
+
+  it('should fall back to the one platform the metadata names', () => {
+    expect(
+      getImportPlatform(mappings, '/other/x', {
+        platforms: [{ family: 'pc' }, { family: 'pc' }],
+      })
+    ).toBe('pc');
+  });
+
+  it('should be platform-agnostic for an unmapped path and an ambiguous game', () => {
+    expect(
+      getImportPlatform(mappings, '/other/x', {
+        platforms: [{ family: 'pc' }, { family: 'xbox' }],
+      })
+    ).toBeUndefined();
+    expect(getImportPlatform(mappings, '/other/x', null)).toBeUndefined();
   });
 });

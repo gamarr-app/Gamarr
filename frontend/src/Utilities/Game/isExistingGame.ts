@@ -82,12 +82,16 @@ export default function isExistingGame(
  * on the backend). A library row only counts as the game when it covers the
  * platform being added:
  *
- * - `platform` given: a row for that platform, or a platform-agnostic
- *   (`unknown`) row, which already stands for every platform.
- * - otherwise, when the result lists the platforms it ships on: an agnostic
- *   row, or rows covering every one of those platforms. A multi-platform
- *   title stays addable while one of its platforms is still missing.
+ * - `platform` given: a row for that platform.
+ * - otherwise, when the result lists the platforms it ships on: rows covering
+ *   every one of those platforms. A multi-platform title stays addable while
+ *   one of its platforms is still missing.
  * - otherwise any row for the title, as before.
+ *
+ * A legacy platform-agnostic (`unknown`) row covers none of the specific
+ * platforms, matching GameExistsValidator on the backend: a platformed add is
+ * not blocked by it (the upgrade path for legacy libraries), only a
+ * platform-agnostic add is.
  */
 export function isExistingGameOnPlatform(
   games: PlatformIdentity[],
@@ -103,10 +107,6 @@ export function isExistingGameOnPlatform(
 
   if (!matches.length) {
     return false;
-  }
-
-  if (matches.some((m) => !isPlatformed(m.platform))) {
-    return true;
   }
 
   if (isPlatformed(platform)) {
@@ -156,8 +156,7 @@ export function getPlatformForPath(
 /**
  * The platforms of a lookup result that the library does not cover yet, or
  * `null` when the choice is unrestricted: the title isn't in the library at
- * all, an agnostic row already stands for every platform, or the result
- * doesn't say which platforms it ships on. Used to offer only the platforms
+ * all, or the result doesn't say which platforms it ships on. Used to offer only the platforms
  * an add can still succeed for, since adding a platform that is already
  * present is rejected as a duplicate.
  */
@@ -172,7 +171,7 @@ export function getUncoveredPlatforms(
 
   const matches = games.filter((libraryGame) => isSameGame(libraryGame, game));
 
-  if (!matches.length || matches.some((m) => !isPlatformed(m.platform))) {
+  if (!matches.length) {
     return null;
   }
 
@@ -185,4 +184,30 @@ export function getUncoveredPlatforms(
   }
 
   return wanted.filter((family) => !matches.some((m) => m.platform === family));
+}
+
+/**
+ * The platform an imported folder will be added as, mirroring
+ * AddGameService: the platform root folder the path sits under, else the one
+ * platform the metadata unambiguously names. `undefined` means a
+ * platform-agnostic add, which collides with any copy of the title.
+ */
+export function getImportPlatform(
+  platformRootFolders: { platform: string; path: string }[],
+  path?: string,
+  game?: { platforms?: PlatformFamilyHolder[] } | null
+): string | undefined {
+  const fromPath = getPlatformForPath(platformRootFolders, path);
+
+  if (fromPath) {
+    return fromPath;
+  }
+
+  const families = [
+    ...new Set(
+      (game?.platforms ?? []).map((p) => p.family).filter(isPlatformed)
+    ),
+  ];
+
+  return families.length === 1 ? families[0] : undefined;
 }

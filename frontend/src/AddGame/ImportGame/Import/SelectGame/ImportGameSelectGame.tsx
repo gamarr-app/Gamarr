@@ -28,6 +28,7 @@ interface GameItem {
   title: string;
   year: number;
   studio?: string;
+  platforms?: { family?: string }[];
 }
 
 interface ImportError {
@@ -278,6 +279,7 @@ function ImportGameSelectGame(props: ImportGameSelectGameProps) {
                       steamAppId={item.steamAppId}
                       game={item}
                       platform={platform}
+                      platforms={item.platforms}
                       title={item.title}
                       year={item.year}
                       studio={item.studio}
