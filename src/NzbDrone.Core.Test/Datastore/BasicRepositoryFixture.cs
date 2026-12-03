@@ -162,6 +162,21 @@ namespace NzbDrone.Core.Test.Datastore
         }
 
         [Test]
+        public void find_many_should_return_only_the_rows_that_exist()
+        {
+            Subject.InsertMany(_basicList);
+            var ids = _basicList.Take(2).Select(x => x.Id).Append(999).ToList();
+
+            Subject.Find(ids).Select(x => x.Id).Should().BeEquivalentTo(_basicList.Take(2).Select(x => x.Id));
+        }
+
+        [Test]
+        public void find_many_should_return_empty_list_if_no_ids()
+        {
+            Subject.Find(new List<int>()).Should().BeEmpty();
+        }
+
+        [Test]
         public void should_be_able_to_find_by_multiple_id()
         {
             Subject.InsertMany(_basicList);
