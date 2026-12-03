@@ -18,6 +18,7 @@ namespace NzbDrone.Core.Games.Components
         List<GameComponent> GetByGame(int gameId);
         List<GameComponent> GetMonitoredMissingDlc();
         GameComponent Get(int id);
+        GameComponent Find(int id);
         GameComponent SetComponentOptions(int id, bool monitored, int qualityProfileId);
         void EnsureComponents(Game game);
         bool IsQualityProfileInUse(int qualityProfileId);
@@ -85,6 +86,11 @@ namespace NzbDrone.Core.Games.Components
         public GameComponent Get(int id)
         {
             return _componentRepository.Get(id);
+        }
+
+        public GameComponent Find(int id)
+        {
+            return _componentRepository.Find(id);
         }
 
         public GameComponent SetComponentOptions(int id, bool monitored, int qualityProfileId)

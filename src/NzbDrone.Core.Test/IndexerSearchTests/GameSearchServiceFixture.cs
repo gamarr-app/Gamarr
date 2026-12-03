@@ -8,6 +8,7 @@ using NzbDrone.Core.Datastore;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.IndexerSearch;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Test.Framework;
@@ -34,7 +35,7 @@ namespace NzbDrone.Core.Test.IndexerSearchTests
             _survivor = games[1];
 
             Mocker.GetMock<IGameService>()
-                .Setup(s => s.GetGames(It.IsAny<IEnumerable<int>>()))
+                .Setup(s => s.FindGames(It.IsAny<IEnumerable<int>>()))
                 .Returns(games);
 
             // Both still present unless a test deletes one.
@@ -78,6 +79,61 @@ namespace NzbDrone.Core.Test.IndexerSearchTests
 
             Mocker.GetMock<ISearchForReleases>()
                 .Verify(s => s.GameSearch(_survivor.Id, It.IsAny<bool>(), It.IsAny<bool>()), Times.Once());
+        }
+
+        // Sentry DOTNET-ASPNETCORE-53: the game was deleted while the command
+        // sat in the queue, so the up-front lookup never sees it. A strict
+        // Get threw and abandoned the whole batch.
+        [Test]
+        public void should_search_the_rest_when_a_queued_id_was_deleted_before_the_command_ran()
+        {
+            Mocker.GetMock<IGameService>()
+                .Setup(s => s.FindGames(It.IsAny<IEnumerable<int>>()))
+                .Returns(new List<Game> { _survivor });
+
+            ExecuteSearch();
+
+            Mocker.GetMock<IGameService>()
+                .Verify(s => s.GetGames(It.IsAny<IEnumerable<int>>()), Times.Never());
+
+            Mocker.GetMock<ISearchForReleases>()
+                .Verify(s => s.GameSearch(_deleted.Id, It.IsAny<bool>(), It.IsAny<bool>()), Times.Never());
+
+            Mocker.GetMock<ISearchForReleases>()
+                .Verify(s => s.GameSearch(_survivor.Id, It.IsAny<bool>(), It.IsAny<bool>()), Times.Once());
+        }
+
+        [Test]
+        public void should_search_the_rest_when_a_radarr_alias_id_was_deleted()
+        {
+            Mocker.GetMock<IGameService>()
+                .Setup(s => s.FindGames(It.IsAny<IEnumerable<int>>()))
+                .Returns(new List<Game> { _survivor });
+
+            Subject.Execute(new MoviesSearchCommand
+            {
+                MovieIds = new List<int> { _deleted.Id, _survivor.Id },
+                Trigger = CommandTrigger.Manual
+            });
+
+            Mocker.GetMock<ISearchForReleases>()
+                .Verify(s => s.GameSearch(_deleted.Id, It.IsAny<bool>(), It.IsAny<bool>()), Times.Never());
+
+            Mocker.GetMock<ISearchForReleases>()
+                .Verify(s => s.GameSearch(_survivor.Id, It.IsAny<bool>(), It.IsAny<bool>()), Times.Once());
+        }
+
+        [Test]
+        public void should_skip_a_component_search_whose_component_was_deleted()
+        {
+            Mocker.GetMock<IGameComponentService>()
+                .Setup(s => s.Find(42))
+                .Returns((GameComponent)null);
+
+            Assert.DoesNotThrow(() => Subject.Execute(new GameComponentSearchCommand { ComponentId = 42 }));
+
+            Mocker.GetMock<ISearchForReleases>()
+                .Verify(s => s.GameComponentSearch(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<bool>()), Times.Never());
         }
 
         // The existence check cannot close the window completely — deletion can

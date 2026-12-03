@@ -261,7 +261,7 @@ namespace NzbDrone.Core.Download.Pending
                 }
             }
 
-            foreach (var game in _gameService.GetGames(releases.Select(v => v.GameId).Distinct().Where(v => !gameMap.ContainsKey(v))))
+            foreach (var game in _gameService.FindGames(releases.Select(v => v.GameId).Distinct().Where(v => !gameMap.ContainsKey(v))))
             {
                 gameMap[game.Id] = game;
             }

@@ -30,6 +30,7 @@ namespace NzbDrone.Core.Datastore
         void Delete(TModel model);
         void Delete(int id);
         IEnumerable<TModel> Get(IEnumerable<int> ids);
+        List<TModel> Find(IEnumerable<int> ids);
         void InsertMany(IList<TModel> model);
         void UpdateMany(IList<TModel> model);
         void SetFields(IList<TModel> models, params Expression<Func<TModel, object>>[] properties);
@@ -129,6 +130,21 @@ namespace NzbDrone.Core.Datastore
             var model = Query(c => c.Id == id).SingleOrDefault();
 
             return model;
+        }
+
+        // The rows that still exist, in no particular order — for ids that
+        // arrive asynchronously (queued commands, pending releases) and can
+        // name rows deleted since. Get(ids) throws on any miss.
+        public List<TModel> Find(IEnumerable<int> ids)
+        {
+            var idList = ids.Distinct().ToList();
+
+            if (idList.Count == 0)
+            {
+                return new List<TModel>();
+            }
+
+            return Query(x => idList.Contains(x.Id));
         }
 
         public IEnumerable<TModel> Get(IEnumerable<int> ids)

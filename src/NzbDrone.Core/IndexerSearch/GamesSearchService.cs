@@ -60,13 +60,7 @@ namespace NzbDrone.Core.IndexerSearch
 
         public void Execute(GamesSearchCommand message)
         {
-            var userInvokedSearch = message.Trigger == CommandTrigger.Manual;
-
-            var games = _gameService.GetGames(message.GameIds)
-                .Where(m => (m.Monitored && m.IsAvailable()) || userInvokedSearch)
-                .ToList();
-
-            SearchForBulkGames(games, userInvokedSearch).GetAwaiter().GetResult();
+            SearchForGameIds(message.GameIds, message.Trigger == CommandTrigger.Manual);
         }
 
         /// <summary>
@@ -75,9 +69,25 @@ namespace NzbDrone.Core.IndexerSearch
         /// </summary>
         public void Execute(MoviesSearchCommand message)
         {
-            var userInvokedSearch = message.Trigger == CommandTrigger.Manual;
+            SearchForGameIds(message.MovieIds, message.Trigger == CommandTrigger.Manual);
+        }
 
-            var games = _gameService.GetGames(message.MovieIds)
+        // Lenient lookup: a game can be deleted between the command being
+        // queued and executed. A strict Get would throw and abandon every
+        // other id in the batch.
+        private void SearchForGameIds(List<int> gameIds, bool userInvokedSearch)
+        {
+            var found = _gameService.FindGames(gameIds);
+
+            if (found.Count != gameIds.Distinct().Count())
+            {
+                var foundIds = found.Select(g => g.Id).ToHashSet();
+                var missing = gameIds.Where(id => !foundIds.Contains(id)).Distinct();
+
+                _logger.Debug("Games with IDs [{0}] no longer exist, skipping search for them", string.Join(", ", missing));
+            }
+
+            var games = found
                 .Where(m => (m.Monitored && m.IsAvailable()) || userInvokedSearch)
                 .ToList();
 
@@ -188,7 +198,15 @@ namespace NzbDrone.Core.IndexerSearch
 
         public void Execute(GameComponentSearchCommand message)
         {
-            var component = _componentService.Get(message.ComponentId);
+            // Find, not Get: the component goes with its game, and either can
+            // be deleted while this command sits in the queue.
+            var component = _componentService.Find(message.ComponentId);
+
+            if (component == null)
+            {
+                _logger.Debug("Component with ID {0} no longer exists, skipping search", message.ComponentId);
+                return;
+            }
 
             SearchForComponent(component, message.Trigger == CommandTrigger.Manual);
         }

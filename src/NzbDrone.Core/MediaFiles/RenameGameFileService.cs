@@ -50,7 +50,9 @@ namespace NzbDrone.Core.MediaFiles
 
         public List<RenameGameFilePreview> GetRenamePreviews(List<int> gameIds)
         {
-            var games = _gameService.GetGames(gameIds);
+            // A preview can be requested for a game deleted in another tab;
+            // preview what still exists rather than 500.
+            var games = _gameService.FindGames(gameIds);
             var gameFiles = _mediaFileService.GetFilesByGames(gameIds).ToLookup(f => f.GameId);
 
             return games.SelectMany(game =>
@@ -221,7 +223,14 @@ namespace NzbDrone.Core.MediaFiles
         public void Execute(RenameGameCommand message)
         {
             _logger.Debug("Renaming game files for selected game");
-            var gamesToRename = _gameService.GetGames(message.GameIds);
+
+            // Queued command: any of these games can be deleted before it runs.
+            var gamesToRename = _gameService.FindGames(message.GameIds);
+
+            if (gamesToRename.Count != message.GameIds.Distinct().Count())
+            {
+                _logger.Debug("Some selected games no longer exist, renaming the remaining {0}", gamesToRename.Count);
+            }
 
             foreach (var game in gamesToRename)
             {

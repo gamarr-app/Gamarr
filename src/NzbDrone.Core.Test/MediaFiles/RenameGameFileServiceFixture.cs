@@ -242,7 +242,7 @@ namespace NzbDrone.Core.Test.MediaFiles
                 .Build();
 
             Mocker.GetMock<IGameService>()
-                .Setup(s => s.GetGames(It.IsAny<IEnumerable<int>>()))
+                .Setup(s => s.FindGames(It.IsAny<IEnumerable<int>>()))
                 .Returns(new List<Game> { _game });
 
             Mocker.GetMock<IMediaFileService>()
@@ -315,7 +315,7 @@ namespace NzbDrone.Core.Test.MediaFiles
         public void should_not_preview_gamefile_missing_on_disk()
         {
             Mocker.GetMock<IGameService>()
-                .Setup(s => s.GetGames(It.IsAny<IEnumerable<int>>()))
+                .Setup(s => s.FindGames(It.IsAny<IEnumerable<int>>()))
                 .Returns(new List<Game> { _game });
 
             Mocker.GetMock<IMediaFileService>()

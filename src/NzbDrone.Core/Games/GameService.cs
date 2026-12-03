@@ -21,6 +21,7 @@ namespace NzbDrone.Core.Games
         Game GetGame(int gameId);
         Game FindGame(int gameId);
         List<Game> GetGames(IEnumerable<int> gameIds);
+        List<Game> FindGames(IEnumerable<int> gameIds);
         PagingSpec<Game> Paged(PagingSpec<Game> pagingSpec);
         Game AddGame(Game newGame);
         List<Game> AddGames(List<Game> newGames);
@@ -108,6 +109,13 @@ namespace NzbDrone.Core.Games
         public List<Game> GetGames(IEnumerable<int> gameIds)
         {
             return _gameRepository.Get(gameIds).ToList();
+        }
+
+        // The subset that still exists, no throw — FindGame's batch twin for
+        // ids from queued commands that can race a delete.
+        public List<Game> FindGames(IEnumerable<int> gameIds)
+        {
+            return _gameRepository.Find(gameIds);
         }
 
         public PagingSpec<Game> Paged(PagingSpec<Game> pagingSpec)
