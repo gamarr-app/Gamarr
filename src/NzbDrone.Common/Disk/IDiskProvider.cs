@@ -56,5 +56,15 @@ namespace NzbDrone.Common.Disk
         void RemoveEmptySubfolders(string path);
         void SaveStream(Stream stream, string path);
         bool IsValidFolderPermissionMask(string mask);
+
+        /// <summary>
+        /// True when both paths resolve to the same file or folder on disk, by
+        /// filesystem identity rather than by string: a UNC share and the mapped
+        /// drive behind it, a bind mount, a symlinked root or a hard link all
+        /// count. False when either path is missing or identity can't be read,
+        /// so callers must treat false as "not proven the same", never as proof
+        /// of two distinct entries.
+        /// </summary>
+        bool IsSameFile(string first, string second);
     }
 }

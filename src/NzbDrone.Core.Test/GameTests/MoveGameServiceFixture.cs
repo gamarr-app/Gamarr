@@ -7,6 +7,8 @@ using NUnit.Framework;
 using NzbDrone.Common.Disk;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Games.Commands;
+using NzbDrone.Core.Games.Events;
+using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Organizer;
 using NzbDrone.Core.Test.Framework;
 using NzbDrone.Test.Common;
@@ -132,6 +134,33 @@ namespace NzbDrone.Core.Test.GameTests
 
             Mocker.GetMock<IBuildFileNames>()
                   .Verify(v => v.GetGameFolder(It.IsAny<Game>(), null), Times.Never());
+        }
+
+        [Test]
+        public void should_only_update_path_when_destination_is_the_source_folder_through_another_path()
+        {
+            // The reported data loss: \\server\H\games\X moved to H:\games\X,
+            // one folder under two names.
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.IsSameFile(_command.SourcePath, _command.DestinationPath))
+                  .Returns(true);
+
+            Subject.Execute(_command);
+
+            Mocker.GetMock<IDiskTransferService>()
+                  .Verify(v => v.TransferFolder(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<TransferMode>()), Times.Never());
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Verify(v => v.DeleteFolder(It.IsAny<string>(), It.IsAny<bool>()), Times.Never());
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Verify(v => v.DeleteFile(It.IsAny<string>()), Times.Never());
+
+            Mocker.GetMock<IGameService>()
+                  .Verify(v => v.UpdateGame(It.Is<Game>(g => g.Path == _command.DestinationPath)), Times.Once());
+
+            Mocker.GetMock<IEventAggregator>()
+                  .Verify(v => v.PublishEvent(It.IsAny<GameMovedEvent>()), Times.Once());
         }
     }
 }

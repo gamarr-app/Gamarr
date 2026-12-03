@@ -57,6 +57,17 @@ namespace NzbDrone.Common.Disk
         /// </summary>
         public TransferMode TransferFolder(string sourcePath, string targetPath, TransferMode mode, Func<string, bool> skipFile)
         {
+            var sourceKept = false;
+
+            return TransferFolder(sourcePath, targetPath, mode, skipFile, ref sourceKept);
+        }
+
+        // sourceKept is raised when any part of the source tree turned out to be
+        // the destination itself (same file or folder on disk under another
+        // path). The source folder is then never deleted after a move: deleting
+        // it would delete the destination, i.e. the only copy.
+        private TransferMode TransferFolder(string sourcePath, string targetPath, TransferMode mode, Func<string, bool> skipFile, ref bool sourceKept)
+        {
             Ensure.That(sourcePath, () => sourcePath).IsValidPath(PathValidationType.CurrentOs);
             Ensure.That(targetPath, () => targetPath).IsValidPath(PathValidationType.CurrentOs);
 
@@ -88,6 +99,18 @@ namespace NzbDrone.Common.Disk
                 // There were two separate folders, revert the intermediate rename and let the recursion deal with it
                 _logger.Trace("Rename Intermediate Directory [{0}] > [{1}]", tempPath, sourcePath);
                 _diskProvider.MoveFolder(tempPath, sourcePath);
+            }
+
+            // The strings differ but the folders may not: a UNC share and the drive
+            // mapped to it, a bind mount or a symlinked root all reach one folder by
+            // two paths. Transferring it onto itself would overwrite (delete) every
+            // file and then delete the source folder, which is the destination.
+            if (_diskProvider.IsSameFile(sourcePath, targetPath))
+            {
+                _logger.Info("[{0}] and [{1}] are the same folder on disk, nothing to {2}", sourcePath, targetPath, mode.ToString().ToLowerInvariant());
+                sourceKept = true;
+
+                return mode;
             }
 
             var hasSkippedFiles = skipFile != null && ContainsSkippedFile(sourcePath, skipFile);
@@ -133,7 +156,7 @@ namespace NzbDrone.Common.Disk
                     continue;
                 }
 
-                result &= TransferFolder(subDir.FullName, Path.Combine(targetPath, subDir.Name), mode, skipFile);
+                result &= TransferFolder(subDir.FullName, Path.Combine(targetPath, subDir.Name), mode, skipFile, ref sourceKept);
             }
 
             foreach (var sourceFile in _diskProvider.GetFileInfos(sourcePath))
@@ -151,11 +174,24 @@ namespace NzbDrone.Common.Disk
 
                 var destFile = Path.Combine(targetPath, sourceFile.Name);
 
+                if (_diskProvider.IsSameFile(sourceFile.FullName, destFile))
+                {
+                    // TransferFile leaves it alone too; noted here so the source
+                    // folder isn't deleted out from under it below.
+                    sourceKept = true;
+                }
+
                 result &= TransferFile(sourceFile.FullName, destFile, mode, true);
             }
 
             if (mode.HasFlag(TransferMode.Move))
             {
+                if (sourceKept)
+                {
+                    _logger.Warn("Part of [{0}] is the same on disk as [{1}] (reached through another path), not deleting the source folder", sourcePath, targetPath);
+                    return result;
+                }
+
                 var totalSize = _diskProvider.GetFileInfos(sourcePath).Sum(v => v.Length);
 
                 if (totalSize > (100 * 1024L * 1024L))
@@ -186,6 +222,12 @@ namespace NzbDrone.Common.Disk
             targetPath = ResolveRealParentPath(targetPath);
 
             _logger.Debug("Mirror Folder [{0}] > [{1}]", sourcePath, targetPath);
+
+            if (_diskProvider.IsSameFile(sourcePath, targetPath))
+            {
+                _logger.Debug("[{0}] and [{1}] are the same folder on disk, nothing to mirror", sourcePath, targetPath);
+                return 0;
+            }
 
             if (!_diskProvider.FolderExists(targetPath))
             {
@@ -339,6 +381,18 @@ namespace NzbDrone.Common.Disk
                 return TransferMode.None;
             }
 
+            // Past the string checks the two paths can still be one file: a UNC
+            // share and its mapped drive, a bind mount, a symlinked root or a hard
+            // link. Every branch below either deletes the target first (overwrite)
+            // or rolls back by deleting it, which here deletes the source. The
+            // destination already holds the data, so leave it exactly as it is.
+            if (_diskProvider.IsSameFile(sourcePath, targetPath))
+            {
+                _logger.Info("[{0}] and [{1}] are the same file on disk, leaving it in place", sourcePath, targetPath);
+
+                return InPlaceResult(mode);
+            }
+
             if (sourcePath.GetParentPath() == targetPath.GetParentPath())
             {
                 if (mode.HasFlag(TransferMode.Move))
@@ -432,6 +486,23 @@ namespace NzbDrone.Common.Disk
             }
 
             return TransferMode.None;
+        }
+
+        private static TransferMode InPlaceResult(TransferMode mode)
+        {
+            if (mode.HasFlag(TransferMode.Move))
+            {
+                return TransferMode.Move;
+            }
+
+            // The target already is the source's data, which is what a hard link
+            // would have produced.
+            if (mode.HasFlag(TransferMode.HardLink))
+            {
+                return TransferMode.HardLink;
+            }
+
+            return mode.HasFlag(TransferMode.Copy) ? TransferMode.Copy : TransferMode.None;
         }
 
         private void ClearTargetPath(string sourcePath, string targetPath, bool overwrite)

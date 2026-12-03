@@ -88,6 +88,17 @@ namespace NzbDrone.Core.MediaFiles
 
             if (existingFile != null)
             {
+                // Recycling the existing file or folder must not take the incoming
+                // one with it. Reached through another path (a share vs its mapped
+                // drive, a bind mount) the import can BE the existing file, or sit
+                // inside the game folder, without any string saying so.
+                var replaced = existingFile.IsFolder() ? localGame.Game.Path : existingFile.GetPath(localGame.Game);
+
+                if (IsSameOrInside(localGame.Path, replaced))
+                {
+                    throw new SameFileOnDiskException($"Import source '{localGame.Path}' is the existing game file '{replaced}' (or inside it) reached through a different path, for example a network share and the drive mapped to it. Not replacing it, as that would delete the file being imported. Import it from its library path instead, or rescan the game.");
+                }
+
                 string recycleBinPath = null;
 
                 // Handle folder-based GameFiles (RelativePath is empty)
@@ -182,6 +193,24 @@ namespace NzbDrone.Core.MediaFiles
             {
                 _recycleBinProvider.DeleteFile(file, binSubfolder);
             }
+        }
+
+        private bool IsSameOrInside(string path, string folder)
+        {
+            if (path.IsNullOrWhiteSpace() || folder.IsNullOrWhiteSpace())
+            {
+                return false;
+            }
+
+            for (var current = path; current.IsNotNullOrWhiteSpace(); current = Path.GetDirectoryName(current))
+            {
+                if (_diskProvider.IsSameFile(current, folder))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static string GetUpdateFolderName(LocalGame localGame)
