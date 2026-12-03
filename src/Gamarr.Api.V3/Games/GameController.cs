@@ -149,18 +149,28 @@ namespace Gamarr.Api.V3.Games
 
             PostValidator.RuleFor(s => s.Title).NotEmpty().When(s => s.IgdbId <= 0 && s.SteamAppId <= 0);
 
+            // The platform the add will end up with for the duplicate check:
+            // the one supplied, else the platform root folder the supplied
+            // path sits under. AddGameService applies the same rule, so a
+            // POST /game with only a path collides per platform exactly like
+            // /game/import does, instead of as a platform-agnostic add.
+            PlatformFamily EffectivePlatform(GameResource s) =>
+                s.Platform != PlatformFamily.Unknown
+                    ? s.Platform
+                    : platformRootFolderService.GetPlatformForPath(s.Path);
+
             // Allow either IgdbId or SteamAppId (for Steam-only games). The
             // exists check is platform-aware: the same title may be added once
             // per platform (#150).
             PostValidator.RuleFor(s => s.IgdbId)
                 .NotNull()
                 .NotEmpty()
-                .Must((resource, igdbId) => gamesExistsValidator.Validate(igdbId, resource.Platform))
+                .Must((resource, igdbId) => gamesExistsValidator.Validate(igdbId, EffectivePlatform(resource)))
                 .WithMessage("Game already exists")
                 .When(s => s.SteamAppId <= 0);
             PostValidator.RuleFor(s => s.SteamAppId)
                 .GreaterThan(0)
-                .Must((resource, steamAppId) => gamesExistsValidator.ValidateSteamAppId(steamAppId, resource.Platform))
+                .Must((resource, steamAppId) => gamesExistsValidator.ValidateSteamAppId(steamAppId, EffectivePlatform(resource)))
                 .When(s => s.IgdbId <= 0)
                 .WithMessage("Either IgdbId or SteamAppId must be provided");
         }

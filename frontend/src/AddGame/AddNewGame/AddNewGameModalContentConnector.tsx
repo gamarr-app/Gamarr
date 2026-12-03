@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { createSelector } from 'reselect';
 import { Error } from 'App/State/AppSectionState';
 import { GamePlatform, Image } from 'Game/Game';
-import { getUnambiguousPlatform } from 'Game/platformOptions';
+import platformOptions, { getUnambiguousPlatform } from 'Game/platformOptions';
 import {
   addGame,
   AddGameState,
@@ -13,11 +13,13 @@ import {
   fetchPlatformRootFolders,
   PlatformRootFolderItem,
 } from 'Store/Actions/settingsActions';
+import createAllGamesSelector from 'Store/Selectors/createAllGamesSelector';
 import createDimensionsSelector from 'Store/Selectors/createDimensionsSelector';
 import createSystemStatusSelector from 'Store/Selectors/createSystemStatusSelector';
 import selectSettings from 'Store/Selectors/selectSettings';
 import { InputChanged } from 'typings/inputs';
 import { Failure } from 'typings/pending';
+import { getUncoveredPlatforms } from 'Utilities/Game/isExistingGame';
 import AddNewGameModalContent from './AddNewGameModalContent';
 
 interface FormValue<T> {
@@ -125,6 +127,35 @@ function AddNewGameModalContentConnector(
     dispatch(fetchPlatformRootFolders());
   }, [dispatch]);
 
+  // A title already in the library for some of its platforms can only be added
+  // for the others (the same title is allowed once per platform), so offer just
+  // those and move the selection onto the first one. Otherwise the dialog
+  // would open on "Any", which collides with every existing row.
+  const allGames = useSelector(createAllGamesSelector());
+  const uncoveredPlatforms = useMemo(
+    () => getUncoveredPlatforms(allGames, { igdbId, steamAppId }, platforms),
+    [allGames, igdbId, steamAppId, platforms]
+  );
+  const availablePlatformOptions = useMemo(
+    () =>
+      uncoveredPlatforms?.length
+        ? platformOptions.filter((o) => uncoveredPlatforms.includes(o.key))
+        : platformOptions,
+    [uncoveredPlatforms]
+  );
+
+  const selectedPlatform = platform?.value;
+  const firstUncovered = uncoveredPlatforms?.[0];
+
+  useEffect(() => {
+    if (
+      firstUncovered &&
+      (!selectedPlatform || !uncoveredPlatforms?.includes(selectedPlatform))
+    ) {
+      dispatch(setAddGameDefault({ platform: firstUncovered }));
+    }
+  }, [dispatch, firstUncovered, selectedPlatform, uncoveredPlatforms]);
+
   // The root folder stays a per-add choice, this only pre-fills it: a Switch
   // exclusive lands on the Switch default instead of whatever was used last.
   // The platform the user picked wins over the one derived from metadata,
@@ -210,6 +241,7 @@ function AddNewGameModalContentConnector(
       minimumAvailability={minimumAvailability}
       searchForGame={searchForGame}
       platform={platform}
+      platformOptions={availablePlatformOptions}
       folder={folder}
       tags={tags}
       isSmallScreen={isSmallScreen}
