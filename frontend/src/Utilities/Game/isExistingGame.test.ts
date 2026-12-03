@@ -1,5 +1,6 @@
 import isExistingGame, {
   getPlatformForPath,
+  getUncoveredPlatforms,
   hasGameIdentity,
   isExistingGameOnPlatform,
   isSameGame,
@@ -198,5 +199,41 @@ describe('getPlatformForPath', () => {
         '/roms/switch/x'
       )
     ).toBe('nintendoSwitch');
+  });
+});
+
+describe('getUncoveredPlatforms', () => {
+  const celeste = { steamAppId: 504230, igdbId: 0 };
+  const platforms = [
+    { family: 'pc' },
+    { family: 'nintendoSwitch' },
+    { family: 'xbox' },
+  ];
+
+  it('should list the platforms the library does not cover yet', () => {
+    expect(
+      getUncoveredPlatforms(
+        [{ ...celeste, platform: 'pc' }],
+        celeste,
+        platforms
+      )
+    ).toEqual(['nintendoSwitch', 'xbox']);
+  });
+
+  it('should be unrestricted when the title is not in the library', () => {
+    expect(getUncoveredPlatforms([], celeste, platforms)).toBeNull();
+  });
+
+  it('should be unrestricted when an agnostic row exists or platforms are unknown', () => {
+    expect(
+      getUncoveredPlatforms(
+        [{ ...celeste, platform: 'unknown' }],
+        celeste,
+        platforms
+      )
+    ).toBeNull();
+    expect(
+      getUncoveredPlatforms([{ ...celeste, platform: 'pc' }], celeste, [])
+    ).toBeNull();
   });
 });

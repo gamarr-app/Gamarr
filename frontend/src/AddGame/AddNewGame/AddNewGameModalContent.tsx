@@ -14,7 +14,7 @@ import ModalHeader from 'Components/Modal/ModalHeader';
 import Popover from 'Components/Tooltip/Popover';
 import { Image } from 'Game/Game';
 import GamePoster from 'Game/GamePoster';
-import platformOptions from 'Game/platformOptions';
+import defaultPlatformOptions, { PlatformOption } from 'Game/platformOptions';
 import { icons, inputTypes, kinds, tooltipPositions } from 'Helpers/Props';
 import { InputChanged } from 'typings/inputs';
 import { Failure } from 'typings/pending';
@@ -41,6 +41,8 @@ interface AddNewGameModalContentProps {
   minimumAvailability: FormValue<string>;
   searchForGame: FormValue<boolean>;
   platform?: FormValue<string>;
+  // Narrowed to the platforms not yet in the library for a partly added title.
+  platformOptions?: PlatformOption[];
   folder: string;
   tags: FormValue<number[]>;
   isSmallScreen: boolean;
@@ -64,6 +66,7 @@ function AddNewGameModalContent(props: AddNewGameModalContentProps) {
     minimumAvailability,
     searchForGame,
     platform,
+    platformOptions = defaultPlatformOptions,
     folder,
     tags,
     isSmallScreen,

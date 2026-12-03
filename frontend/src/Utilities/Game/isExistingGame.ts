@@ -152,3 +152,37 @@ export function getPlatformForPath(
 
   return match?.platform;
 }
+
+/**
+ * The platforms of a lookup result that the library does not cover yet, or
+ * `null` when the choice is unrestricted: the title isn't in the library at
+ * all, an agnostic row already stands for every platform, or the result
+ * doesn't say which platforms it ships on. Used to offer only the platforms
+ * an add can still succeed for, since adding a platform that is already
+ * present is rejected as a duplicate.
+ */
+export function getUncoveredPlatforms(
+  games: PlatformIdentity[],
+  game?: GameIdentity | null,
+  platforms?: PlatformFamilyHolder[]
+): string[] | null {
+  if (!hasGameIdentity(game)) {
+    return null;
+  }
+
+  const matches = games.filter((libraryGame) => isSameGame(libraryGame, game));
+
+  if (!matches.length || matches.some((m) => !isPlatformed(m.platform))) {
+    return null;
+  }
+
+  const wanted = [
+    ...new Set((platforms ?? []).map((p) => p.family).filter(isPlatformed)),
+  ];
+
+  if (!wanted.length) {
+    return null;
+  }
+
+  return wanted.filter((family) => !matches.some((m) => m.platform === family));
+}
