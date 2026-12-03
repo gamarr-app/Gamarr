@@ -17,6 +17,8 @@ export interface ImportGameItem {
   error: unknown;
   items: ImportGameSelectedGame[];
   selectedGame?: ImportGameSelectedGame;
+  // selectedGame is a guess the user hasn't confirmed
+  isSuggestion?: boolean;
   monitor?: string;
   qualityProfileId?: number;
   minimumAvailability?: string;

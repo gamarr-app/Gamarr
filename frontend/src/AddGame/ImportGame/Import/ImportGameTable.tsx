@@ -27,6 +27,7 @@ interface ImportGameItem {
   id: string;
   path?: string;
   selectedGame?: SelectedGame;
+  isSuggestion?: boolean;
 }
 
 interface SelectedState {
@@ -196,9 +197,18 @@ function ImportGameTable(props: ImportGameTableProps) {
         return;
       }
 
-      // A game is being selected that wasn't previously selected.
-      if (selectedGame && selectedGame !== prevItem.selectedGame) {
-        onSelectedChange({ id, value: true, shiftKey: false });
+      // A game is being selected that wasn't previously selected, or the user
+      // confirmed a suggestion. A suggestion is never imported by default.
+      if (
+        selectedGame &&
+        (selectedGame !== prevItem.selectedGame ||
+          item.isSuggestion !== prevItem.isSuggestion)
+      ) {
+        onSelectedChange({
+          id,
+          value: !item.isSuggestion,
+          shiftKey: false,
+        });
 
         return;
       }

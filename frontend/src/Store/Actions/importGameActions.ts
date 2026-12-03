@@ -9,6 +9,7 @@ import Game from 'Game/Game';
 import createPlatformRootFoldersSelector from 'Store/Selectors/createPlatformRootFoldersSelector';
 import { AppDispatch, createThunk, handleThunks } from 'Store/thunks';
 import createAjaxRequest from 'Utilities/createAjaxRequest';
+import findFolderMatch from 'Utilities/Game/findFolderMatch';
 import getNewGame, { NewGamePayload } from 'Utilities/Game/getNewGame';
 import {
   getImportPlatform,
@@ -201,7 +202,9 @@ export const actionHandlers = handleThunks({
     abortCurrentLookup = abortRequest;
 
     request.done((data: SelectedGame[]) => {
-      const selectedGame = queued.selectedGame || data[0];
+      const { game: selectedGame, isSuggestion } = queued.selectedGame
+        ? { game: queued.selectedGame, isSuggestion: queued.isSuggestion }
+        : findFolderMatch(data, queued.term);
 
       dispatch(
         updateItem({
@@ -213,6 +216,7 @@ export const actionHandlers = handleThunks({
           items: data,
           isQueued: false,
           selectedGame,
+          isSuggestion,
           updateOnly: true,
         })
       );
