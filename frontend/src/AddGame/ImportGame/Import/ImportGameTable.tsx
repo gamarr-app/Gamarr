@@ -50,7 +50,12 @@ interface ImportGameTableProps {
   onSelectAllChange: (payload: { value: boolean }) => void;
   onSelectedChange: (payload: SelectStateInputProps) => void;
   onRemoveSelectedStateItem: (id: string) => void;
-  onGameLookup: (id: string, path: string, relativePath: string) => void;
+  onGameLookup: (
+    id: string,
+    path: string,
+    relativePath: string,
+    term: string
+  ) => void;
   onSetImportGameValue: (values: {
     id: string;
     [key: string]: unknown;
@@ -125,9 +130,16 @@ function ImportGameTable(props: ImportGameTableProps) {
     };
 
     unmappedFolders.forEach((unmappedFolder) => {
-      const id = unmappedFolder.name;
+      // Folder names repeat when the game folder format nests by platform
+      // (PC/Hades and Switch/Hades), so only the path identifies a row.
+      const id = unmappedFolder.path;
 
-      onGameLookup(id, unmappedFolder.path, unmappedFolder.relativePath);
+      onGameLookup(
+        id,
+        unmappedFolder.path,
+        unmappedFolder.relativePath,
+        unmappedFolder.name
+      );
 
       onSetImportGameValue({
         id,

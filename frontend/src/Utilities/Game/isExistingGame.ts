@@ -154,6 +154,20 @@ export function getPlatformForPath(
 }
 
 /**
+ * True when two folders in one import request are the same library entry,
+ * mirroring AddGameService.EnsureNotBatchDuplicate: the same title on the same
+ * platform, or either copy not tied to a platform.
+ */
+export function isSameImport(a: PlatformIdentity, b: PlatformIdentity) {
+  return (
+    isSameGame(a, b) &&
+    (!isPlatformed(a.platform) ||
+      !isPlatformed(b.platform) ||
+      a.platform === b.platform)
+  );
+}
+
+/**
  * The platforms of a lookup result that the library does not cover yet, or
  * `null` when the choice is unrestricted: the title isn't in the library at
  * all, or the result doesn't say which platforms it ships on. Used to offer only the platforms

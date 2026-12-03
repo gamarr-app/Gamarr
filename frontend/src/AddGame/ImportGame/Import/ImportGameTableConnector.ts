@@ -38,13 +38,13 @@ function createMapStateToProps() {
 
 function createMapDispatchToProps(dispatch: AppDispatch) {
   return {
-    onGameLookup(name: string, path: string, relativePath: string) {
+    onGameLookup(id: string, path: string, relativePath: string, term: string) {
       dispatch(
         queueLookupGame({
-          name,
+          id,
           path,
           relativePath,
-          term: name,
+          term,
         })
       );
     },
