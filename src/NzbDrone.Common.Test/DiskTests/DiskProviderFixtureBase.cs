@@ -101,6 +101,97 @@ namespace NzbDrone.Common.Test.DiskTests
         }
 
         [Test]
+        public void IsSameFile_should_be_true_for_the_same_file()
+        {
+            var file = GetTempFilePath();
+            File.WriteAllText(file, "Content");
+
+            Subject.IsSameFile(file, file).Should().BeTrue();
+        }
+
+        [Test]
+        public void IsSameFile_should_be_false_for_distinct_files_with_equal_content()
+        {
+            var first = GetTempFilePath();
+            var second = GetTempFilePath();
+            File.WriteAllText(first, "Content");
+            File.WriteAllText(second, "Content");
+
+            Subject.IsSameFile(first, second).Should().BeFalse();
+        }
+
+        [Test]
+        public void IsSameFile_should_be_false_when_either_path_is_missing()
+        {
+            var file = GetTempFilePath();
+            File.WriteAllText(file, "Content");
+
+            Subject.IsSameFile(file, GetTempFilePath()).Should().BeFalse();
+            Subject.IsSameFile(GetTempFilePath(), file).Should().BeFalse();
+        }
+
+        [Test]
+        public void IsSameFile_should_be_true_for_a_hard_link()
+        {
+            var file = GetTempFilePath();
+            var link = GetTempFilePath();
+            File.WriteAllText(file, "Content");
+
+            Subject.TryCreateHardLink(file, link).Should().BeTrue();
+
+            Subject.IsSameFile(file, link).Should().BeTrue();
+        }
+
+        [Test]
+        public void IsSameFile_should_identify_folders_reached_through_a_symlinked_parent()
+        {
+            PosixOnly();
+
+            var root = GetTempFilePath();
+            var realGames = Path.Combine(root, "real");
+            var game = Path.Combine(realGames, "Game (2022)");
+            var aliasGames = Path.Combine(root, "alias");
+            Directory.CreateDirectory(game);
+            File.WriteAllText(Path.Combine(game, "game.iso"), "Content");
+            Directory.CreateSymbolicLink(aliasGames, realGames);
+
+            var aliasGame = Path.Combine(aliasGames, "Game (2022)");
+
+            Subject.IsSameFile(game, aliasGame).Should().BeTrue();
+            Subject.IsSameFile(Path.Combine(game, "game.iso"), Path.Combine(aliasGame, "game.iso")).Should().BeTrue();
+            Subject.IsSameFile(game, realGames).Should().BeFalse();
+        }
+
+        [Test]
+        public void IsSameFile_should_identify_a_file_through_its_unc_share_path()
+        {
+            WindowsOnly();
+
+            // The reported data loss: \\host\share\... and the drive behind it.
+            var file = GetTempFilePath();
+            File.WriteAllText(file, "Content");
+
+            var root = Path.GetPathRoot(file);
+            var unc = $@"\\localhost\{root[0]}$\{file.Substring(root.Length)}";
+
+            Subject.IsSameFile(file, unc).Should().BeTrue();
+            Subject.IsSameFile(Path.GetDirectoryName(file), Path.GetDirectoryName(unc)).Should().BeTrue();
+        }
+
+        [Test]
+        public void MoveFile_should_not_delete_source_when_overwriting_an_alias_of_it()
+        {
+            var file = GetTempFilePath();
+            var link = GetTempFilePath();
+            File.WriteAllText(file, "Content");
+            Subject.TryCreateHardLink(file, link).Should().BeTrue();
+
+            Assert.Throws<SameFileOnDiskException>(() => Subject.MoveFile(link, file, true));
+
+            File.ReadAllText(file).Should().Be("Content");
+        }
+
+        [Test]
         public void should_be_able_to_move_read_only_file()
         {
             var source = GetTempFilePath();

@@ -64,6 +64,21 @@ namespace NzbDrone.Core.Games
                 return;
             }
 
+            // Different strings, same folder: a UNC share and the drive mapped to
+            // it, a bind mount or a symlinked root. Moving it onto itself would
+            // overwrite every file with itself (deleting it) and then delete the
+            // source folder, so only the path changes.
+            if (_diskProvider.IsSameFile(sourcePath, destinationPath))
+            {
+                _logger.ProgressInfo("{0} is already in the specified location '{1}' (same folder as '{2}'), updating its path only.", game, destinationPath, sourcePath);
+
+                game.Path = destinationPath;
+                _gameService.UpdateGame(game);
+
+                _eventAggregator.PublishEvent(new GameMovedEvent(game, sourcePath, destinationPath));
+                return;
+            }
+
             try
             {
                 _diskProvider.CreateFolder(new DirectoryInfo(destinationPath).Parent.FullName);

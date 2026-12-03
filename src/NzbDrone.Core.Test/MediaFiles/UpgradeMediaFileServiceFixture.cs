@@ -66,6 +66,46 @@ namespace NzbDrone.Core.Test.MediaFiles
         }
 
         [Test]
+        public void should_refuse_to_recycle_existing_file_that_is_the_import_source_through_another_path()
+        {
+            // A share and the drive mapped to it: recycling "the old file" would
+            // delete the file being imported.
+            GivenSingleGameWithSingleGameFile();
+
+            var existingPath = _localGame.Game.GameFile.GetPath(_localGame.Game);
+            _localGame.Path = @"C:\Share\Games\Game\A.Game.2019.avi".AsOsAgnostic();
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(c => c.IsSameFile(_localGame.Path, existingPath))
+                  .Returns(true);
+
+            Assert.Throws<SameFileOnDiskException>(() => Subject.UpgradeGameFile(_gameFile, _localGame));
+
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFile(It.IsAny<string>(), It.IsAny<string>()), Times.Never());
+            Mocker.GetMock<IMediaFileService>().Verify(v => v.Delete(It.IsAny<GameFile>(), It.IsAny<DeleteMediaFileReason>()), Times.Never());
+            Mocker.GetMock<IMoveGameFiles>().Verify(v => v.MoveGameFile(It.IsAny<GameFile>(), It.IsAny<LocalGame>()), Times.Never());
+        }
+
+        [Test]
+        public void should_refuse_to_recycle_game_folder_that_contains_the_import_source_through_another_path()
+        {
+            _localGame.Game.GameFileId = 1;
+            _localGame.Game.GameFile = new GameFile { Id = 1, RelativePath = string.Empty };
+
+            var shareFolder = @"C:\Share\Games\Game".AsOsAgnostic();
+            _localGame.Path = Path.Combine(shareFolder, "Disc1");
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(c => c.IsSameFile(shareFolder, _localGame.Game.Path))
+                  .Returns(true);
+
+            Assert.Throws<SameFileOnDiskException>(() => Subject.UpgradeGameFile(_gameFile, _localGame));
+
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFolder(It.IsAny<string>()), Times.Never());
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFile(It.IsAny<string>(), It.IsAny<string>()), Times.Never());
+        }
+
+        [Test]
         public void should_recycle_existing_file_that_sits_directly_in_the_root_folder()
         {
             // Primary file whose parent IS the root folder (the game's own

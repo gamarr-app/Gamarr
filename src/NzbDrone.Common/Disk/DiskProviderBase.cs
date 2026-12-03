@@ -35,6 +35,7 @@ namespace NzbDrone.Common.Disk
         public abstract void SetPermissions(string path, string mask, string group);
         public abstract void CopyPermissions(string sourcePath, string targetPath);
         public abstract long? GetTotalSize(string path);
+        public abstract bool IsSameFile(string first, string second);
 
         public DateTime FolderGetCreationTime(string path)
         {
@@ -257,6 +258,11 @@ namespace NzbDrone.Common.Disk
                 throw new IOException(string.Format("Source and destination can't be the same {0}", source));
             }
 
+            if (overwrite)
+            {
+                ThrowIfSameFile(source, destination);
+            }
+
             CloneFileInternal(source, destination, overwrite);
         }
 
@@ -273,6 +279,13 @@ namespace NzbDrone.Common.Disk
             if (source.PathEquals(destination))
             {
                 throw new IOException(string.Format("Source and destination can't be the same {0}", source));
+            }
+
+            // Overwriting truncates the destination, which through an alias or a
+            // hard link is the source's own data.
+            if (overwrite)
+            {
+                ThrowIfSameFile(source, destination);
             }
 
             CopyFileInternal(source, destination, overwrite);
@@ -295,6 +308,10 @@ namespace NzbDrone.Common.Disk
 
             if (FileExists(destination) && overwrite)
             {
+                // Through an alias the destination is the source itself, and
+                // deleting it would leave nothing to move.
+                ThrowIfSameFile(source, destination);
+
                 DeleteFile(destination);
             }
 
@@ -308,6 +325,14 @@ namespace NzbDrone.Common.Disk
             Ensure.That(destination, () => destination).IsValidPath(PathValidationType.CurrentOs);
 
             Directory.Move(source, destination);
+        }
+
+        private void ThrowIfSameFile(string source, string destination)
+        {
+            if (IsSameFile(source, destination))
+            {
+                throw new SameFileOnDiskException($"Source '{source}' and destination '{destination}' are the same file on disk (reached through a network share and the drive mapped to it, a bind mount, a symlink or a hard link), not transferring it onto itself");
+            }
         }
 
         protected virtual void MoveFileInternal(string source, string destination)

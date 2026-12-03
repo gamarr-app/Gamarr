@@ -63,9 +63,122 @@ namespace NzbDrone.Common.Test.DiskTests
                 .Setup(v => v.GetMount(It.Is<string>(p => p.StartsWith(_targetMount.RootDirectory))))
                 .Returns<string>(s => _targetMount);
 
+            Mocker.GetMock<IDiskProvider>()
+                .Setup(v => v.IsSameFile(It.IsAny<string>(), It.IsAny<string>()))
+                .Returns(false);
+
             WithEmulatedDiskProvider();
 
             WithExistingFile(_sourcePath);
+        }
+
+        private void WithSameFileOnDisk(Func<string, string, bool> predicate = null)
+        {
+            predicate ??= (a, b) => true;
+
+            Mocker.GetMock<IDiskProvider>()
+                .Setup(v => v.IsSameFile(It.IsAny<string>(), It.IsAny<string>()))
+                .Returns<string, string>((a, b) => predicate(a, b));
+        }
+
+        [TestCase(TransferMode.Move, TransferMode.Move)]
+        [TestCase(TransferMode.Copy, TransferMode.Copy)]
+        [TestCase(TransferMode.HardLink, TransferMode.HardLink)]
+        [TestCase(TransferMode.HardLinkOrCopy, TransferMode.HardLink)]
+        public void TransferFile_should_leave_file_in_place_when_target_is_the_source_through_another_path(TransferMode mode, TransferMode expected)
+        {
+            // A UNC share and the drive mapped to it: two strings, one file. The
+            // overwrite used to delete the "target", i.e. the source.
+            WithExistingFile(_targetPath);
+            WithSameFileOnDisk();
+
+            var result = Subject.TransferFile(_sourcePath, _targetPath, mode, true);
+
+            result.Should().Be(expected);
+
+            var disk = Mocker.GetMock<IDiskProvider>();
+            disk.Verify(v => v.DeleteFile(It.IsAny<string>()), Times.Never());
+            disk.Verify(v => v.MoveFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never());
+            disk.Verify(v => v.CopyFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never());
+            disk.Verify(v => v.TryCreateHardLink(It.IsAny<string>(), It.IsAny<string>()), Times.Never());
+        }
+
+        [Test]
+        public void TransferFile_should_not_delete_source_in_same_folder_when_target_is_the_source()
+        {
+            var targetPath = Path.Combine(Path.GetDirectoryName(_sourcePath), "other.name.mkv");
+            WithExistingFile(targetPath);
+            WithSameFileOnDisk();
+
+            Subject.TransferFile(_sourcePath, targetPath, TransferMode.Move, true).Should().Be(TransferMode.Move);
+
+            Mocker.GetMock<IDiskProvider>().Verify(v => v.DeleteFile(It.IsAny<string>()), Times.Never());
+            Mocker.GetMock<IDiskProvider>().Verify(v => v.MoveFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never());
+        }
+
+        [Test]
+        public void TransferFolder_should_not_touch_anything_when_target_is_the_source_folder_through_another_path()
+        {
+            var src = @"C:\Share\games\Game (2022)".AsOsAgnostic();
+            var dst = @"C:\Mapped\games\Game (2022)".AsOsAgnostic();
+
+            WithExistingFolder(src);
+            WithExistingFolder(dst);
+            WithSameFileOnDisk();
+
+            Subject.TransferFolder(src, dst, TransferMode.Move).Should().Be(TransferMode.Move);
+
+            var disk = Mocker.GetMock<IDiskProvider>();
+            disk.Verify(v => v.DeleteFolder(It.IsAny<string>(), It.IsAny<bool>()), Times.Never());
+            disk.Verify(v => v.DeleteFile(It.IsAny<string>()), Times.Never());
+            disk.Verify(v => v.MoveFolder(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never());
+            disk.Verify(v => v.MoveFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never());
+        }
+
+        [Test]
+        public void MoveFolder_should_keep_source_folder_when_a_file_in_it_is_the_target_file()
+        {
+            WithRealDiskProvider();
+
+            var source = new DirectoryInfo(GetTempFilePath());
+            var destination = new DirectoryInfo(GetTempFilePath());
+            source.Create();
+            destination.Create();
+
+            var aliased = Path.Combine(source.FullName, "game.iso");
+            var other = Path.Combine(source.FullName, "readme.txt");
+            var aliasedTarget = Path.Combine(destination.FullName, "game.iso");
+            File.WriteAllText(aliased, "only copy");
+            File.WriteAllText(other, "readme");
+            File.WriteAllText(aliasedTarget, "stands in for the same file");
+
+            WithSameFileOnDisk((a, b) => Path.GetFileName(a) == "game.iso" && Path.GetFileName(b) == "game.iso");
+
+            Subject.TransferFolder(source.FullName, destination.FullName, TransferMode.Move);
+
+            File.Exists(aliased).Should().BeTrue();
+            File.ReadAllText(aliasedTarget).Should().Be("stands in for the same file");
+            File.Exists(Path.Combine(destination.FullName, "readme.txt")).Should().BeTrue();
+            Directory.Exists(source.FullName).Should().BeTrue();
+
+            ExceptionVerification.ExpectedWarns(1);
+        }
+
+        [Test]
+        public void MirrorFolder_should_do_nothing_when_target_is_the_source_folder()
+        {
+            WithRealDiskProvider();
+
+            var source = GetFilledTempFolder();
+            var destination = new DirectoryInfo(GetTempFilePath());
+            destination.Create();
+            File.WriteAllText(Path.Combine(destination.FullName, "extra.txt"), "would be mirrored away");
+
+            WithSameFileOnDisk();
+
+            Subject.MirrorFolder(source.FullName, destination.FullName).Should().Be(0);
+
+            File.Exists(Path.Combine(destination.FullName, "extra.txt")).Should().BeTrue();
         }
 
         [Test]

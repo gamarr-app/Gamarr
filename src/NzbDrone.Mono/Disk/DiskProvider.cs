@@ -449,6 +449,24 @@ namespace NzbDrone.Mono.Disk
             }
         }
 
+        public override bool IsSameFile(string first, string second)
+        {
+            if (string.IsNullOrWhiteSpace(first) || string.IsNullOrWhiteSpace(second))
+            {
+                return false;
+            }
+
+            // stat follows symlinks, so a symlinked root resolves to its target;
+            // device + inode then identify the entry however it was reached (bind
+            // mount, second mount point of the same filesystem, hard link).
+            if (Syscall.stat(first, out var firstStat) != 0 || Syscall.stat(second, out var secondStat) != 0)
+            {
+                return false;
+            }
+
+            return firstStat.st_dev == secondStat.st_dev && firstStat.st_ino == secondStat.st_ino;
+        }
+
         public override bool TryRenameFile(string source, string destination)
         {
             return Syscall.rename(source, destination) == 0;
