@@ -1,0 +1,229 @@
+using System.Text.Json.Nodes;
+using Microsoft.Playwright;
+using NUnit.Framework;
+
+namespace NzbDrone.Automation.Test
+{
+    /// <summary>
+    /// Flows over a seeded library: Elden Ring on PC and PlayStation (one title,
+    /// two platforms), Portal, Portal 2 and Half-Life 2. The tests run in order
+    /// because the later ones change the library.
+    /// </summary>
+    [TestFixture]
+    [FlowAutomationTest]
+    public class LibraryFlowsTest : AutomationTest
+    {
+        private const int EldenRing = 119171;
+        private const int Portal = 38;
+        private const int Portal2 = 620;
+        private const int HalfLife2 = 21;
+
+        private string _pcFolder;
+        private string _psFolder;
+        private string _xboxFolder;
+        private int _profileId;
+
+        [OneTimeSetUp]
+        public async Task SeedLibrary()
+        {
+            _pcFolder = Seed.NewTempFolder("pc");
+            _psFolder = Seed.NewTempFolder("ps");
+            _xboxFolder = Seed.NewTempFolder("xbox");
+
+            foreach (var folder in new[] { _pcFolder, _psFolder, _xboxFolder })
+            {
+                await Seed.AddRootFolderAsync(Api, folder);
+            }
+
+            // One root folder per platform: a game's path is root + folder name,
+            // so the same title on two platforms needs two roots.
+            await Seed.AddPlatformRootFolderAsync(Api, "pc", _pcFolder);
+            await Seed.AddPlatformRootFolderAsync(Api, "playStation", _psFolder);
+            await Seed.AddPlatformRootFolderAsync(Api, "xbox", _xboxFolder);
+
+            var formatId = await Seed.AddCustomFormatAsync(Api, Seed.FormatName, "GOG");
+            _profileId = await Seed.AddQualityProfileAsync(Api, Seed.ProfileName, formatId, "pc");
+
+            await Seed.AddGameAsync(Api, "Elden Ring", EldenRing, "pc", _pcFolder, _profileId);
+            await Seed.AddGameAsync(Api, "Elden Ring", EldenRing, "playStation", _psFolder, _profileId);
+            await Seed.AddGameAsync(Api, "Portal", Portal, "pc", _pcFolder, _profileId);
+            await Seed.AddGameAsync(Api, "Portal 2", Portal2, "pc", _pcFolder, _profileId);
+            await Seed.AddGameAsync(Api, "Half-Life 2", HalfLife2, "pc", _pcFolder, _profileId);
+
+            var games = await Seed.GamesAsync(Api);
+            Assert.That(games, Has.Count.EqualTo(5), "Seeding should leave five library entries");
+        }
+
+        private async Task<JsonNode> FindGameAsync(int igdbId, string platform = null)
+        {
+            var games = await Seed.GamesAsync(Api);
+            return games.FirstOrDefault(g => g["igdbId"]!.GetValue<int>() == igdbId &&
+                                             (platform == null || g["platform"]!.GetValue<string>() == platform));
+        }
+
+        private async Task ClickToolbarAsync(string label)
+        {
+            await Page.GetByTitle(label, new () { Exact = true }).First.ClickAsync();
+        }
+
+        private async Task OpenViewAsync(string view)
+        {
+            await NavigateToAsync("/");
+            await Expect(Page.Locator("div[class*='GameIndex']").First).ToBeVisibleAsync();
+
+            await Page.GetByRole(AriaRole.Button, new () { Name = "View", Exact = true }).ClickAsync();
+            await Page.GetByRole(AriaRole.Menuitem, new () { Name = view }).ClickAsync();
+        }
+
+        [Test]
+        [Order(1)]
+        public async Task Index_Posters_Group_One_Title_Across_Platforms()
+        {
+            await NavigateToAsync("/");
+
+            await Expect(Page.Locator("div[title='Portal']")).ToHaveCountAsync(1);
+            await Expect(Page.Locator("div[title='Portal 2']")).ToHaveCountAsync(1);
+            await Expect(Page.Locator("div[title='Half-Life 2']")).ToHaveCountAsync(1);
+
+            // Two library entries, one card, one status chip per platform.
+            var eldenRing = Page.Locator("div[title='Elden Ring']");
+            await Expect(eldenRing).ToHaveCountAsync(1);
+            await Expect(eldenRing.Locator("a[title^='PC:']")).ToHaveCountAsync(1);
+            await Expect(eldenRing.Locator("a[title^='PS:']")).ToHaveCountAsync(1);
+
+            await TakeScreenshotAsync("index_posters");
+        }
+
+        [Test]
+        [Order(2)]
+        public async Task Index_Table_Lists_Every_Library_Entry()
+        {
+            await OpenViewAsync("Table");
+
+            // The table does not group: one row per library entry.
+            await Expect(Page.GetByRole(AriaRole.Link, new () { Name = "Elden Ring", Exact = true })).ToHaveCountAsync(2);
+            await Expect(Page.GetByRole(AriaRole.Link, new () { Name = "Portal", Exact = true })).ToHaveCountAsync(1);
+            await Expect(Page.GetByRole(AriaRole.Link, new () { Name = "Portal 2", Exact = true })).ToHaveCountAsync(1);
+            await Expect(Page.GetByRole(AriaRole.Link, new () { Name = "Half-Life 2", Exact = true })).ToHaveCountAsync(1);
+
+            await TakeScreenshotAsync("index_table");
+        }
+
+        [Test]
+        [Order(3)]
+        public async Task Index_Overview_Shows_The_Library()
+        {
+            await OpenViewAsync("Overview");
+
+            await Expect(Page.GetByText("Portal 2", new () { Exact = true }).First).ToBeVisibleAsync();
+            await Expect(Page.GetByText("Half-Life 2", new () { Exact = true }).First).ToBeVisibleAsync();
+
+            await TakeScreenshotAsync("index_overview");
+        }
+
+        [Test]
+        [Order(4)]
+        public async Task Details_Page_Shows_The_Game()
+        {
+            var game = await FindGameAsync(Portal2);
+
+            await NavigateToAsync($"/game/{game["titleSlug"]!.GetValue<string>()}");
+
+            await Expect(Page.Locator("div[class*='GameDetails/title']").First).ToContainTextAsync("Portal 2");
+            await Expect(Page.GetByText(Seed.ProfileName, new () { Exact = true }).First).ToBeVisibleAsync();
+            await Expect(Page.GetByText(game["path"]!.GetValue<string>(), new () { Exact = true }).First).ToBeVisibleAsync();
+
+            await TakeScreenshotAsync("game_details");
+        }
+
+        [Test]
+        [Order(5)]
+        public async Task Add_New_Offers_Only_The_Uncovered_Platform_Of_An_Owned_Title()
+        {
+            await NavigateToAsync("/add/new");
+
+            await Page.Locator("input[class*='searchInput']").FillAsync("Elden Ring");
+
+            // Owned on PC and PlayStation, shipped on Xbox as well: not "already
+            // in your library" yet, so it can still be added.
+            var result = Page.Locator("div[class*='AddNewGameSearchResult/searchResult']").Filter(new () { HasText = "Elden Ring" });
+            await Expect(result).ToHaveCountAsync(1);
+            await Expect(result.Locator("[title='Already in your library']")).ToHaveCountAsync(0);
+
+            await TakeScreenshotAsync("add_new_partly_owned");
+
+            await result.Locator("[class*='underlay']").First.ClickAsync();
+
+            var modal = Page.Locator("div[class*='modalContainer']");
+            var platform = modal.Locator("select[name='platform']");
+
+            await Expect(platform).ToBeVisibleAsync();
+            await Expect(platform.Locator("option")).ToHaveTextAsync(new[] { "Xbox" });
+            await Expect(platform).ToHaveValueAsync("xbox");
+
+            await modal.Locator("select[name='qualityProfileId']").SelectOptionAsync(new SelectOptionValue { Label = Seed.ProfileName });
+
+            await TakeScreenshotAsync("add_new_platform_dialog");
+
+            await modal.GetByRole(AriaRole.Button, new () { Name = "Add Game", Exact = true }).ClickAsync();
+
+            // All three platforms are covered now.
+            await Expect(result.Locator("[title='Already in your library']")).ToHaveCountAsync(1);
+
+            var xbox = await Seed.GamesAsync(Api);
+            var eldenRings = xbox.Where(g => g["igdbId"]!.GetValue<int>() == EldenRing).ToList();
+            Assert.That(eldenRings.Select(g => g["platform"]!.GetValue<string>()), Is.EquivalentTo(new[] { "pc", "playStation", "xbox" }));
+
+            await TakeScreenshotAsync("add_new_fully_owned");
+        }
+
+        [Test]
+        [Order(6)]
+        public async Task Edit_Game_Saves_Monitored_Flag()
+        {
+            var game = await FindGameAsync(Portal);
+            Assert.That(game["monitored"]!.GetValue<bool>(), Is.True);
+
+            await NavigateToAsync($"/game/{game["titleSlug"]!.GetValue<string>()}");
+            await ClickToolbarAsync("Edit");
+
+            var modal = Page.Locator("div[class*='modalContainer']");
+            await Expect(modal).ToContainTextAsync("Edit - Portal");
+
+            await modal.Locator("label:has(input[name='monitored'])").ClickAsync();
+            await Expect(modal.Locator("input[name='monitored']")).Not.ToBeCheckedAsync();
+
+            await TakeScreenshotAsync("edit_game");
+
+            await modal.GetByRole(AriaRole.Button, new () { Name = "Save", Exact = true }).ClickAsync();
+            await Expect(modal).ToHaveCountAsync(0);
+
+            var saved = await FindGameAsync(Portal);
+            Assert.That(saved["monitored"]!.GetValue<bool>(), Is.False);
+        }
+
+        [Test]
+        [Order(7)]
+        public async Task Delete_Game_Removes_It_From_The_Library()
+        {
+            var game = await FindGameAsync(HalfLife2);
+
+            await NavigateToAsync($"/game/{game["titleSlug"]!.GetValue<string>()}");
+            await ClickToolbarAsync("Delete");
+
+            var modal = Page.Locator("div[class*='modalContainer']");
+            await Expect(modal).ToContainTextAsync("Delete - Half-Life 2");
+
+            await TakeScreenshotAsync("delete_game");
+
+            await modal.GetByRole(AriaRole.Button, new () { Name = "Delete", Exact = true }).ClickAsync();
+
+            await Expect(modal).ToHaveCountAsync(0);
+            Assert.That(await FindGameAsync(HalfLife2), Is.Null);
+
+            await NavigateToAsync("/");
+            await Expect(Page.Locator("div[title='Half-Life 2']")).ToHaveCountAsync(0);
+            await Expect(Page.Locator("div[title='Portal 2']")).ToHaveCountAsync(1);
+        }
+    }
+}

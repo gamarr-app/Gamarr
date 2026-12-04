@@ -15,6 +15,16 @@ namespace NzbDrone.Automation.Test
     {
         private NzbDroneRunner _runner;
         protected string ApiKey => _runner?.ApiKey;
+
+        /// <summary>JSON client for the throwaway instance, ready once the base fixture setup has run.</summary>
+        protected GamarrApi Api { get; private set; }
+
+        /// <summary>
+        /// Where screenshots are written. Always under the test assembly's
+        /// directory (not the process cwd) so the CI upload step has one
+        /// known path to collect on every run.
+        /// </summary>
+        protected static string ScreenshotDirectory => Path.Combine(TestContext.CurrentContext.TestDirectory, "screenshots");
         protected List<string> ConsoleErrors { get; private set; } = new ();
         protected const string BaseUrl = "http://localhost:6767";
 
@@ -64,6 +74,8 @@ namespace NzbDrone.Automation.Test
 
             // Wait for server to be ready
             await Task.Delay(2000);
+
+            Api = new GamarrApi(BaseUrl, _runner.ApiKey);
         }
 
         /// <summary>
@@ -161,7 +173,8 @@ namespace NzbDrone.Automation.Test
         {
             if (ConsoleErrors.Count > 0)
             {
-                var screenshotPath = $"./{TestContext.CurrentContext.Test.Name}_error_screenshot.png";
+                Directory.CreateDirectory(ScreenshotDirectory);
+                var screenshotPath = Path.Combine(ScreenshotDirectory, $"{TestContext.CurrentContext.Test.Name}_error_screenshot.png");
                 await Page.ScreenshotAsync(new PageScreenshotOptions { Path = screenshotPath });
                 Assert.Fail($"JavaScript errors detected:\n{string.Join("\n", ConsoleErrors)}");
             }
@@ -170,6 +183,7 @@ namespace NzbDrone.Automation.Test
         [OneTimeTearDown]
         public void SmokeTestTearDown()
         {
+            Api?.Dispose();
             _runner?.KillAll();
         }
 
@@ -215,17 +229,16 @@ namespace NzbDrone.Automation.Test
 
         protected async Task TakeScreenshotAsync(string name)
         {
-            try
+            // A screenshot that cannot be written is a failure: the images are
+            // the point of these runs, so it is not swallowed.
+            Directory.CreateDirectory(ScreenshotDirectory);
+
+            var fixture = TestContext.CurrentContext.Test.ClassName?.Split('.').Last() ?? "Test";
+
+            await Page.ScreenshotAsync(new PageScreenshotOptions
             {
-                await Page.ScreenshotAsync(new PageScreenshotOptions
-                {
-                    Path = $"./{name}_test_screenshot.png"
-                });
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Failed to save screenshot {name}: {ex.Message}");
-            }
+                Path = Path.Combine(ScreenshotDirectory, $"{fixture}_{name}.png")
+            });
         }
 
         protected async Task ClickNavLinkAsync(string text)

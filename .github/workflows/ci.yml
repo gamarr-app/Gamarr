@@ -408,13 +408,20 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: pwsh _tests/net10.0/playwright.ps1 install-deps
 
+      - name: Prepare screenshot directory
+        run: |
+          # The tests write here (see AutomationTest.ScreenshotDirectory) as the
+          # unprivileged runner user.
+          mkdir -p _tests/net10.0/screenshots
+          chmod 777 _tests/net10.0/screenshots
+
       - name: Run Automation Tests
         run: |
           sudo unshare --net -- bash -c '
             ip link set lo up
             runuser -u runner -- \
               dotnet test _tests/net10.0/Gamarr.Automation.Test.dll \
-                --filter "Category=AutomationTest&Category!=ExternalAutomationTest" \
+                --filter "Category=AutomationTest&Category!=ExternalAutomationTest&Category!=FlowAutomationTest" \
                 --logger "trx;LogFileName=automation-test-results.trx" \
                 --results-directory ./test-results
           '
@@ -427,6 +434,24 @@ jobs:
             --logger "trx;LogFileName=external-automation-test-results.trx" \
             --results-directory ./test-results
 
+      # Seeded user-flow tests (library import, add new, settings, files). They
+      # are new and unproven, so a failure here must not fail the job. Once they
+      # pass reliably, drop continue-on-error and the FlowAutomationTest
+      # exclusion from the blocking filter above to make them blocking. Same
+      # offline setup as the blocking step: mock metadata, no network.
+      - name: Run Flow Automation Tests
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          sudo unshare --net -- bash -c '
+            ip link set lo up
+            runuser -u runner -- \
+              dotnet test _tests/net10.0/Gamarr.Automation.Test.dll \
+                --filter "Category=FlowAutomationTest" \
+                --logger "trx;LogFileName=flow-automation-test-results.trx" \
+                --results-directory ./test-results
+          '
+
       - name: Upload test results
         uses: actions/upload-artifact@v7
         if: always()
@@ -435,13 +460,14 @@ jobs:
           path: ./test-results
           retention-days: 7
 
-      - name: Upload error screenshots
+      - name: Upload screenshots
         uses: actions/upload-artifact@v7
-        if: failure()
+        if: always()
         with:
           name: automation-test-screenshots
-          path: ./*_screenshot.png
-          retention-days: 7
+          path: _tests/net10.0/screenshots
+          if-no-files-found: warn
+          retention-days: 3
 
   build-complete:
     name: Build Complete
