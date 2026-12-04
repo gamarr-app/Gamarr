@@ -57,9 +57,9 @@ namespace NzbDrone.Automation.Test
 
         private ILocator Row(string folder)
         {
-            return Page.Locator("div[class*='VirtualTableRow/row']").Filter(new ()
+            return Page.Locator("div[class*='VirtualTableRow-row']").Filter(new ()
             {
-                Has = Page.Locator("div[class*='ImportGameRow/folder']").GetByText(folder, new () { Exact = true })
+                Has = Page.Locator("div[class*='ImportGameRow-folder']").GetByText(folder, new () { Exact = true })
             });
         }
 
@@ -80,7 +80,7 @@ namespace NzbDrone.Automation.Test
             await NavigateToAsync($"/add/import/{_importRootId}");
 
             // One row per folder, even when two folders share a name.
-            await Expect(Page.Locator("div[class*='ImportGameRow/folder']")).ToHaveCountAsync(9);
+            await Expect(Page.Locator("div[class*='ImportGameRow-folder']")).ToHaveCountAsync(9);
 
             // Five certain matches are ticked once every folder has been looked up.
             await Expect(Page.GetByRole(AriaRole.Button, new () { Name = "Import 5 Games" })).ToBeEnabledAsync();

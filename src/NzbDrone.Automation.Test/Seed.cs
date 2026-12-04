@@ -92,6 +92,13 @@ namespace NzbDrone.Automation.Test
             Assert.That(match, Is.Not.Null, $"Mock lookup for '{term}' should return igdb id {igdbId}");
 
             var game = JsonNode.Parse(match.ToJsonString()).AsObject();
+
+            // A title already in the library comes back from the lookup as that
+            // library entry, path and all. The new platform gets its own path
+            // from its root folder, as the Add New dialog does.
+            game["id"] = 0;
+            game.Remove("path");
+
             game["platform"] = platform;
             game["rootFolderPath"] = rootFolderPath;
             game["qualityProfileId"] = qualityProfileId;

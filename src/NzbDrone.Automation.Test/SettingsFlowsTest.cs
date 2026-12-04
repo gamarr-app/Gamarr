@@ -34,7 +34,7 @@ namespace NzbDrone.Automation.Test
 
         private ILocator ProfileCard(string name)
         {
-            return Page.Locator("div[class*='QualityProfile/name']").GetByText(name, new () { Exact = true });
+            return Page.Locator("div[class*='QualityProfile-name']").GetByText(name, new () { Exact = true });
         }
 
         [Test]
@@ -47,8 +47,8 @@ namespace NzbDrone.Automation.Test
             var modal = Page.Locator("div[class*='modalContainer']");
             await Expect(modal).ToContainTextAsync("Edit Quality Profile");
 
-            var group = modal.Locator("div[class*='FormGroup/group']").Filter(new () { HasText = "Preferred Platforms" });
-            var chips = group.Locator("div[class*='TagInputTag/tag']");
+            var group = modal.Locator("div[class*='FormGroup-group']").Filter(new () { HasText = "Preferred Platforms" });
+            var chips = group.Locator("div[class*='TagInputTag-tag']");
             await Expect(chips).ToHaveCountAsync(1);
             await Expect(chips.First).ToContainTextAsync("PC");
 
@@ -104,10 +104,10 @@ namespace NzbDrone.Automation.Test
         {
             await NavigateToAsync("/settings/downloadclients");
 
-            var mapping = Page.Locator("div[class*='RemotePathMapping/remotePathMapping']").Filter(new () { HasText = MappingHost });
+            var mapping = Page.Locator("div[class*='RemotePathMapping-remotePathMapping']").Filter(new () { HasText = MappingHost });
             await Expect(mapping).ToHaveCountAsync(1);
 
-            await mapping.Locator("div[class*='RemotePathMapping/actions']").Locator("button, a").First.ClickAsync();
+            await mapping.Locator("div[class*='RemotePathMapping-actions']").Locator("button, a").First.ClickAsync();
 
             var modal = Page.Locator("div[class*='modalContainer']");
             await Expect(modal).ToContainTextAsync("Edit Remote Path Mapping");
