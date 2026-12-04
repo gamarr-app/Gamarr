@@ -57,8 +57,8 @@ namespace NzbDrone.Automation.Test
         private async Task<JsonNode> FindGameAsync(int igdbId, string platform = null)
         {
             var games = await Seed.GamesAsync(Api);
-            return games.FirstOrDefault(g => g["igdbId"]!.GetValue<int>() == igdbId &&
-                                             (platform == null || g["platform"]!.GetValue<string>() == platform));
+            return games.FirstOrDefault(g => g["igdbId"].GetValue<int>() == igdbId &&
+                                             (platform == null || g["platform"].GetValue<string>() == platform));
         }
 
         private async Task ClickToolbarAsync(string label)
@@ -127,11 +127,11 @@ namespace NzbDrone.Automation.Test
         {
             var game = await FindGameAsync(Portal2);
 
-            await NavigateToAsync($"/game/{game["titleSlug"]!.GetValue<string>()}");
+            await NavigateToAsync($"/game/{game["titleSlug"].GetValue<string>()}");
 
             await Expect(Page.Locator("div[class*='GameDetails/title']").First).ToContainTextAsync("Portal 2");
             await Expect(Page.GetByText(Seed.ProfileName, new () { Exact = true }).First).ToBeVisibleAsync();
-            await Expect(Page.GetByText(game["path"]!.GetValue<string>(), new () { Exact = true }).First).ToBeVisibleAsync();
+            await Expect(Page.GetByText(game["path"].GetValue<string>(), new () { Exact = true }).First).ToBeVisibleAsync();
 
             await TakeScreenshotAsync("game_details");
         }
@@ -171,8 +171,8 @@ namespace NzbDrone.Automation.Test
             await Expect(result.Locator("[title='Already in your library']")).ToHaveCountAsync(1);
 
             var xbox = await Seed.GamesAsync(Api);
-            var eldenRings = xbox.Where(g => g["igdbId"]!.GetValue<int>() == EldenRing).ToList();
-            Assert.That(eldenRings.Select(g => g["platform"]!.GetValue<string>()), Is.EquivalentTo(new[] { "pc", "playStation", "xbox" }));
+            var eldenRings = xbox.Where(g => g["igdbId"].GetValue<int>() == EldenRing).ToList();
+            Assert.That(eldenRings.Select(g => g["platform"].GetValue<string>()), Is.EquivalentTo(new[] { "pc", "playStation", "xbox" }));
 
             await TakeScreenshotAsync("add_new_fully_owned");
         }
@@ -182,9 +182,9 @@ namespace NzbDrone.Automation.Test
         public async Task Edit_Game_Saves_Monitored_Flag()
         {
             var game = await FindGameAsync(Portal);
-            Assert.That(game["monitored"]!.GetValue<bool>(), Is.True);
+            Assert.That(game["monitored"].GetValue<bool>(), Is.True);
 
-            await NavigateToAsync($"/game/{game["titleSlug"]!.GetValue<string>()}");
+            await NavigateToAsync($"/game/{game["titleSlug"].GetValue<string>()}");
             await ClickToolbarAsync("Edit");
 
             var modal = Page.Locator("div[class*='modalContainer']");
@@ -199,7 +199,7 @@ namespace NzbDrone.Automation.Test
             await Expect(modal).ToHaveCountAsync(0);
 
             var saved = await FindGameAsync(Portal);
-            Assert.That(saved["monitored"]!.GetValue<bool>(), Is.False);
+            Assert.That(saved["monitored"].GetValue<bool>(), Is.False);
         }
 
         [Test]
@@ -208,7 +208,7 @@ namespace NzbDrone.Automation.Test
         {
             var game = await FindGameAsync(HalfLife2);
 
-            await NavigateToAsync($"/game/{game["titleSlug"]!.GetValue<string>()}");
+            await NavigateToAsync($"/game/{game["titleSlug"].GetValue<string>()}");
             await ClickToolbarAsync("Delete");
 
             var modal = Page.Locator("div[class*='modalContainer']");

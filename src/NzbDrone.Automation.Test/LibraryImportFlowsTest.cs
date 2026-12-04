@@ -31,7 +31,7 @@ namespace NzbDrone.Automation.Test
             // same title can sit in two folders with the same name.
             var naming = await Api.GetAsync("config/naming");
             naming["gameFolderFormat"] = "Library/{Game Title}";
-            await Api.PutAsync($"config/naming/{naming["id"]!.GetValue<int>()}", naming);
+            await Api.PutAsync($"config/naming/{naming["id"].GetValue<int>()}", naming);
 
             foreach (var folder in new[]
             {
@@ -135,8 +135,8 @@ namespace NzbDrone.Automation.Test
                 "the four imported games to appear in the library");
 
             var byTitle = games
-                .GroupBy(g => g["title"]!.GetValue<string>())
-                .ToDictionary(g => g.Key, g => g.Select(x => x["platform"]!.GetValue<string>()).OrderBy(x => x).ToList());
+                .GroupBy(g => g["title"].GetValue<string>())
+                .ToDictionary(g => g.Key, g => g.Select(x => x["platform"].GetValue<string>()).OrderBy(x => x).ToList());
 
             Assert.That(games, Has.Count.EqualTo(5));
             Assert.That(byTitle["Elden Ring"], Is.EqualTo(new[] { "pc", "playStation" }));
