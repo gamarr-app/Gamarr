@@ -403,13 +403,15 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ hashFiles('src/NzbDrone.Automation.Test/Gamarr.Automation.Test.csproj') }}
 
+      # Chromium only: the tests use nothing else, and the packages for every
+      # browser are 138 MB, which a slow apt mirror turns into a job timeout.
       - name: Install Playwright browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: pwsh _tests/net10.0/playwright.ps1 install --with-deps
+        run: pwsh _tests/net10.0/playwright.ps1 install --with-deps chromium
 
       - name: Install Playwright deps only
         if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: pwsh _tests/net10.0/playwright.ps1 install-deps
+        run: pwsh _tests/net10.0/playwright.ps1 install-deps chromium
 
       - name: Prepare screenshot directory
         run: |
