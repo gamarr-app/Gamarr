@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { createSelector } from 'reselect';
 import { Error } from 'App/State/AppSectionState';
@@ -147,7 +147,9 @@ function AddNewGameModalContentConnector(
 
   // The choices made for a partly added title are dictated by what is missing,
   // not a preference, so put the remembered defaults back afterwards.
-  const [defaultsToRestore] = useState(() =>
+  // A ref keeps only the values from the first render, before the dialog moves
+  // the selection.
+  const defaultsToRestoreRef = useRef(
     uncoveredPlatforms
       ? {
           platform: platform?.value ?? 'unknown',
@@ -157,12 +159,14 @@ function AddNewGameModalContentConnector(
   );
 
   useEffect(() => {
+    const defaultsToRestore = defaultsToRestoreRef.current;
+
     return () => {
       if (defaultsToRestore) {
         dispatch(setAddGameDefault(defaultsToRestore));
       }
     };
-  }, [dispatch, defaultsToRestore]);
+  }, [dispatch]);
 
   // A title can stay addable for its other platforms after an add, so a
   // successful add closes the dialog rather than the title becoming existing.
