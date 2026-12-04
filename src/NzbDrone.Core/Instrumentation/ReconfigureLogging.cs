@@ -24,6 +24,9 @@ namespace NzbDrone.Core.Instrumentation
     // "Req:" line) to be silently dropped. See HttpLogFixture.should_log_on_error.
     public class ReconfigureLogging : IHandle<ConfigFileSavedEvent>
     {
+        // NLog's own default layout, spelled out so that it can be cleansed.
+        private const string SyslogLayout = "${longdate}|${level:uppercase=true}|${logger}|${message:withexception=true}";
+
         private readonly IConfigFileProvider _configFileProvider;
 
         public ReconfigureLogging(IConfigFileProvider configFileProvider)
@@ -136,6 +139,7 @@ namespace NzbDrone.Core.Instrumentation
             var syslogTarget = new SyslogTarget();
 
             syslogTarget.Name = "syslogTarget";
+            syslogTarget.Layout = new CleansingConsoleLogLayout(SyslogLayout);
             syslogTarget.MessageSend.Protocol = ProtocolType.Udp;
             syslogTarget.MessageSend.Udp.Port = syslogPort;
             syslogTarget.MessageSend.Udp.Server = syslogServer;

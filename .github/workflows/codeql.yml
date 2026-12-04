@@ -44,6 +44,12 @@ jobs:
           config: |
             paths-ignore:
               - contrib
+            query-filters:
+              # Every log target runs through CleanseLogMessage, which replaces
+              # line breaks and other control characters. CodeQL can't see that
+              # and flags each log call that includes a file or release name.
+              - exclude:
+                  id: cs/log-forging
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3
