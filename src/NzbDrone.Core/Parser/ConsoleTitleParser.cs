@@ -77,6 +77,15 @@ namespace NzbDrone.Core.Parser
         internal const string MetadataTailToken =
             @"(?:(?-i:[A-Z][A-Z0-9]*)|" + MixedCaseSceneTag + @"|nsp|nsz|xci|nup|wux|wud|cia|rar|zip|7z|v?\d[\w.]*)";
 
+        // The "(2021) [Switch / Multi-Language / USA, Europe / ROM]" a tracker
+        // appends after the scene name. It is bracketed tracker metadata, not
+        // part of the tail, but it sits between the tag and the end of the name,
+        // so without allowing for it the strip never fired on such a name and
+        // the tag stayed in the title ("Game.Name.NSW-GRP (2021) [...]", #288).
+        // The year it holds is how the release is gated against the game, so
+        // RemoveRegionMetadata hands it back.
+        private const string TrackerDecoration = @"(?:\s*(?:\[[^\]]*\]|\([^)]*\)))*";
+
         // Leading platform prefix: "[Switch NSP] Game Name", "[NSW] Game Name".
         // A prefix moves the start of the title, which no existing regex allows
         // for - they all pin the title to the start of the string.
@@ -141,15 +150,6 @@ namespace NzbDrone.Core.Parser
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private static readonly char[] EdgeTrim = { ' ', '.', '_', '-' };
-
-        // The "(2021) [Switch / Multi-Language / USA, Europe / ROM]" a tracker
-        // appends after the scene name. It is bracketed tracker metadata, not
-        // part of the tail, but it sits between the tag and the end of the name,
-        // so without allowing for it the strip never fired on such a name and
-        // the tag stayed in the title ("Game.Name.NSW-GRP (2021) [...]", #288).
-        // The year it holds is how the release is gated against the game, so
-        // RemoveRegionMetadata hands it back.
-        private const string TrackerDecoration = @"(?:\s*(?:\[[^\]]*\]|\([^)]*\)))*";
 
         // The anchor token, then metadata all the way to the end of the name.
         // The optional trailing "-Group" is spelled separately because a mixed
