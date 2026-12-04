@@ -178,8 +178,7 @@ dotnet-tools.json
 .idea/
 
 # Claude Code
-.claude/*
-!.claude/settings.json
+.claude/
 
 # Build artifacts
 _publish/
