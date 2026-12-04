@@ -159,7 +159,8 @@ export default function createSentryMiddleware(): Middleware | undefined {
     dsn,
     environment: branch,
     release,
-    sendDefaultPii: true,
+    // Sentry 11 sends request and response bodies unless told not to.
+    dataCollection: { httpBodies: [] },
     beforeSend: cleanseData,
     integrations: [
       sentry.rewriteFramesIntegration({ iteratee: stripUrlBase }),

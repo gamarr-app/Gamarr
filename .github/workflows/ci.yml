@@ -364,6 +364,67 @@ jobs:
           path: ./test-results
           retention-days: 7
 
+  # The same tests against PostgreSQL, which nothing else in CI covers.
+  # Not part of "Build Complete" until it has a record of passing.
+  integration-test-postgres:
+    name: Integration Tests (PostgreSQL)
+    runs-on: ubuntu-24.04
+    needs: [backend-build]
+    timeout-minutes: 30
+    continue-on-error: true
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: gamarr
+          POSTGRES_PASSWORD: gamarr
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      Gamarr__Postgres__Host: localhost
+      Gamarr__Postgres__Port: 5432
+      Gamarr__Postgres__User: gamarr
+      Gamarr__Postgres__Password: gamarr
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Download backend build
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-build
+
+      - name: Fix artifact permissions
+        run: |
+          find _tests/net10.0 _output -maxdepth 1 -type f -exec file {} + | grep -iE 'ELF|executable' | cut -d: -f1 | xargs -r chmod +x
+
+      - name: Run Integration Tests
+        run: |
+          dotnet test _tests/net10.0/Gamarr.Integration.Test.dll \
+            --filter "Category=IntegrationTest" \
+            --logger "trx;LogFileName=integration-test-postgres-results.trx" \
+            --results-directory ./test-results
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: integration-test-postgres-results
+          path: ./test-results
+          retention-days: 7
+
   automation-test:
     name: Automation Tests
     runs-on: ubuntu-24.04
