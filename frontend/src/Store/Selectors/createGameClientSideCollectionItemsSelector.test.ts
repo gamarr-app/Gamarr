@@ -2,6 +2,11 @@ import AppState from 'App/State/AppState';
 import createCollectionClientSideCollectionItemsSelector from './createCollectionClientSideCollectionItemsSelector';
 import createGameClientSideCollectionItemsSelector from './createGameClientSideCollectionItemsSelector';
 
+jest.mock('Utilities/String/translate', () => ({
+  __esModule: true,
+  default: (key: string) => key,
+}));
+
 const createState = (
   ui: Record<string, unknown> = {},
   item: Record<string, unknown> = {}
