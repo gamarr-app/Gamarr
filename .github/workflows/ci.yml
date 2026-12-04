@@ -269,8 +269,11 @@ jobs:
           restore-keys: nuget-
           enableCrossOsArchive: true
 
+      # Backend Build is the job that fails on a style warning. Here they stay
+      # warnings, so one run reports every project's warnings and the test
+      # results too, instead of stopping at the first project with a warning.
       - name: Build
-        run: dotnet build src/Gamarr.sln --configuration Debug
+        run: dotnet build src/Gamarr.sln --configuration Debug -p:TreatWarningsAsErrors=false
 
       - name: Run Unit Tests
         shell: bash

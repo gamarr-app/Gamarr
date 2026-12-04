@@ -62,6 +62,8 @@ while :; do
     sleep 20
 done
 
+[ "$CONCLUSION" = "failure" ] && "$(dirname "$0")/ci-errors.sh" "$RUN_ID"
+
 echo "CI run $RUN_ID for $SHA: $CONCLUSION"
 echo "run id: $RUN_ID"
 echo "conclusion: $CONCLUSION"

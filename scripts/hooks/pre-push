@@ -1,0 +1,50 @@
+#!/bin/bash
+# Lint the frontend files a push would add to the remote, with the same rules
+# CI uses. Takes seconds, where the CI round it saves takes minutes.
+# Install with: git config core.hooksPath scripts/hooks
+
+set -uo pipefail
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+ZERO=0000000000000000000000000000000000000000
+FILES=()
+
+while read -r _ local_sha _ remote_sha; do
+    [ "$local_sha" = "$ZERO" ] && continue
+    if [ "$remote_sha" = "$ZERO" ] || ! git cat-file -e "$remote_sha" 2>/dev/null; then
+        remote_sha=$(git merge-base "$local_sha" origin/main) || continue
+    fi
+    while IFS= read -r file; do
+        [ -f "$file" ] && FILES+=("$file")
+    done < <(git diff --name-only --diff-filter=d "$remote_sha...$local_sha" -- frontend)
+done
+
+[ ${#FILES[@]} -eq 0 ] && exit 0
+
+# A linked worktree inside the main checkout uses the main checkout's packages.
+BIN=""
+dir=$PWD
+while [ "$dir" != "/" ]; do
+    if [ -x "$dir/node_modules/.bin/eslint" ]; then BIN="$dir/node_modules/.bin"; break; fi
+    dir=$(dirname "$dir")
+done
+if [ -z "$BIN" ]; then
+    echo "pre-push: frontend files changed but ESLint isn't installed here. Run yarn install," >&2
+    echo "or use a worktree inside the main checkout (.claude/worktrees/)." >&2
+    exit 1
+fi
+
+pick() { printf '%s\n' "${FILES[@]}" | grep -E "$1"; }
+status=0
+
+scripts=$(pick '\.(ts|tsx|js|jsx|mjs)$' | grep -v '\.d\.ts$')
+formatted=$(pick '^frontend/src/.*\.(ts|tsx|js|jsx|json)$' | grep -v '\.css\.d\.ts$')
+styles=$(pick '\.css$')
+
+run() { printf '%s\n' "$1" | tr '\n' '\0' | xargs -0 "${@:2}" || status=1; }
+[ -n "$scripts" ] && run "$scripts" "$BIN/eslint" --no-warn-ignored --config frontend/eslint.config.mjs
+[ -n "$formatted" ] && run "$formatted" "$BIN/prettier" --check --config frontend/.prettierrc.json
+[ -n "$styles" ] && run "$styles" "$BIN/stylelint" --config frontend/.stylelintrc
+
+[ $status -eq 0 ] || echo "pre-push: fix the lint errors above, commit, and push again." >&2
+exit $status
