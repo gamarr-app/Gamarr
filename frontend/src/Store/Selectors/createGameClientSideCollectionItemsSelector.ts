@@ -1,24 +1,19 @@
-import {
-  createSelector,
-  createSelectorCreator,
-  lruMemoize,
-  Selector,
-} from 'reselect';
+import { createSelector, Selector } from 'reselect';
 import { Error } from 'App/State/AppSectionState';
 import AppState, { CustomFilter, Filter } from 'App/State/AppState';
 import Column from 'Components/Table/Column';
 import Game from 'Game/Game';
 import { SortDirection } from 'Helpers/Props/sortDirections';
-import hasDifferentItemsOrOrder from 'Utilities/Object/hasDifferentItemsOrOrder';
 import createClientSideCollectionSelector from './createClientSideCollectionSelector';
+import createDeepEqualSelector from './createDeepEqualSelector';
 
 export interface GameIndexItem {
   id: number;
   sortTitle: string;
   collectionId?: number;
-  // Stable identity fields for platform-entry grouping (#150). Volatile
-  // fields (hasFile, monitored) must NOT be added here: the collection
-  // memo compares by id and order only, so changes would serve stale data.
+  // Stable identity fields for platform-entry grouping (#150). Leave volatile
+  // fields (hasFile, monitored) out: the whole index re-renders whenever any of
+  // these change.
   steamAppId?: number;
   igdbId?: number;
   year?: number;
@@ -74,26 +69,13 @@ function createUnoptimizedSelector(uiSection: string) {
   );
 }
 
-function gameListEqual(
-  a: GameClientSideCollectionItemsState,
-  b: GameClientSideCollectionItemsState
-): boolean {
-  // Equality check: true means "same inputs, reuse the cached result".
-  // Returning hasDifferentItemsOrOrder un-negated served STALE results
-  // exactly when the list changed (add/delete/sort/filter) — the frozen
-  // Game Index.
-  return !hasDifferentItemsOrOrder(a.items, b.items);
-}
-
-const createGameEqualSelector = createSelectorCreator(
-  lruMemoize,
-  gameListEqual
-);
-
 function createGameClientSideCollectionItemsSelector(
   uiSection: string
 ): Selector<AppState, GameClientSideCollectionItemsState> {
-  return createGameEqualSelector(
+  // The result carries the view, columns, sort and filter as well as the items,
+  // so all of it has to be compared: comparing only the items left the index
+  // showing the old view after another one was picked.
+  return createDeepEqualSelector(
     createUnoptimizedSelector(uiSection),
     (games) => games
   );

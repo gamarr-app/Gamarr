@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -47,6 +48,11 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IIgnoredExtensionService _ignoredExtensionService;
         private readonly Logger _logger;
 
+        // Adding a game, refreshing it and rescanning it each scan its folder, and
+        // those commands can run at the same time. Two scans that both read the
+        // records before either had written one would track every file twice.
+        private readonly ConcurrentDictionary<int, object> _scanLocks = new ConcurrentDictionary<int, object>();
+
         public DiskScanService(IDiskProvider diskProvider,
                                IMakeImportDecision importDecisionMaker,
                                IImportApprovedGame importApprovedGames,
@@ -84,6 +90,14 @@ namespace NzbDrone.Core.MediaFiles
         private static readonly Regex ExcludedFilesRegex = new Regex(@"^\.(_|unmanic|DS_Store$)|^Thumbs\.db$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         public void Scan(Game game)
+        {
+            lock (_scanLocks.GetOrAdd(game.Id, _ => new object()))
+            {
+                ScanFolder(game);
+            }
+        }
+
+        private void ScanFolder(Game game)
         {
             var rootFolder = _rootFolderService.GetBestRootFolderPath(game.Path);
 
@@ -147,6 +161,7 @@ namespace NzbDrone.Core.MediaFiles
                 NormalizeNestedUpdateFolders(game);
                 SplitBundledDlcFolders(game);
                 AdoptUntrackedComponentFolders(game, existingGameFiles);
+                existingGameFiles = RemoveDuplicateRecords(game, existingGameFiles);
 
                 // Subfolder units (update releases imported alongside the base,
                 // RelativePath like Updates/<version>) are reconciled by their
@@ -343,6 +358,26 @@ namespace NzbDrone.Core.MediaFiles
             return left.Replace('\\', '/').Equals(right.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase);
         }
 
+        // Libraries scanned before scans were serialized can hold several records
+        // for one path. Keep the one the game points at, or else the oldest.
+        private List<GameFile> RemoveDuplicateRecords(Game game, List<GameFile> existingGameFiles)
+        {
+            var kept = existingGameFiles
+                .GroupBy(f => f.IsFolder(game) ? string.Empty : f.RelativePath.Replace('\\', '/'))
+                .Select(g => g.OrderByDescending(f => f.Id == game.GameFileId).ThenBy(f => f.Id).First())
+                .ToList();
+
+            foreach (var duplicate in existingGameFiles.Except(kept).ToList())
+            {
+                _logger.Debug("Removing duplicate GameFile record [{0}] for {1}", duplicate.Id, duplicate.RelativePath);
+
+                // Database cleanup only: the file and its extras are still in use.
+                _mediaFileService.Delete(duplicate, DeleteMediaFileReason.NoLinkedEpisodes);
+            }
+
+            return kept;
+        }
+
         // One GameFile per packaged file, reconciled against disk. Records for
         // files that have vanished were already removed by the shared
         // missing-path sweep in Scan; there is deliberately no blanket delete
@@ -455,6 +490,10 @@ namespace NzbDrone.Core.MediaFiles
             {
                 return;
             }
+
+            // The caller's copy can predate a scan this one waited for, which has
+            // already set the pointer.
+            game.GameFileId = _gameService.FindGame(game.Id)?.GameFileId ?? game.GameFileId;
 
             if (game.GameFileId != 0 &&
                 (reconciled.Any(f => f.Id == game.GameFileId) || subfolderUnits.Any(f => f.Id == game.GameFileId)))

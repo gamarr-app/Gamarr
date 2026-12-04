@@ -83,7 +83,8 @@ const light: Theme = {
   toolbarBackgroundColor: goldenOrange,
   toolbarMenuItemBackgroundColor: darkTeal,
   toolbarMenuItemHoverBackgroundColor: darkCyan,
-  toolbarLabelColor: wheat,
+  toolbarHoverColor: darkTeal,
+  toolbarLabelColor: inkBlack,
 
   // Accents
   borderColor: pearlAqua,

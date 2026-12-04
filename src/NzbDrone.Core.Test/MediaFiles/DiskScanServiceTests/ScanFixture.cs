@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using FizzWare.NBuilder;
 using FluentAssertions;
 using Moq;
@@ -1148,6 +1150,71 @@ namespace NzbDrone.Core.Test.MediaFiles.DiskScanServiceTests
 
             Mocker.GetMock<IMediaFileService>()
                   .Verify(v => v.Add(It.Is<GameFile>(gf => gf.RelativePath == "Game" && gf.Size == 10L)), Times.Once());
+        }
+
+        [TestCase(PlatformFamily.PC)]
+        [TestCase(PlatformFamily.PlayStation)]
+        public void should_track_a_file_once_when_two_scans_overlap(PlatformFamily platform)
+        {
+            var records = new List<GameFile>();
+
+            GivenGameFolder();
+            GivenPlatform(platform);
+            GivenFilesWithSizes(("game.iso", 1000));
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Setup(s => s.GetFilesByGame(It.IsAny<int>()))
+                  .Returns(() =>
+                  {
+                      lock (records)
+                      {
+                          return records.ToList();
+                      }
+                  });
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Setup(s => s.Add(It.IsAny<GameFile>()))
+                  .Returns((GameFile file) =>
+                  {
+                      // Long enough for an overlapping scan to read the records first.
+                      Thread.Sleep(200);
+
+                      lock (records)
+                      {
+                          file.Id = records.Count + 1;
+                          records.Add(file);
+                      }
+
+                      return file;
+                  });
+
+            var subject = Subject;
+
+            Task.WaitAll(Task.Run(() => subject.Scan(_game)), Task.Run(() => subject.Scan(_game)));
+
+            records.Should().ContainSingle();
+        }
+
+        [Test]
+        public void should_remove_duplicate_records_and_keep_the_primary_file()
+        {
+            GivenGameFolder();
+            GivenPlatform(PlatformFamily.PlayStation);
+            GivenFilesWithSizes(("game.iso", 1000));
+
+            _game.GameFileId = 2;
+
+            GivenExistingFiles(
+                new GameFile { Id = 1, GameId = _game.Id, RelativePath = "game.iso", Size = 1000 },
+                new GameFile { Id = 2, GameId = _game.Id, RelativePath = "game.iso", Size = 1000 });
+
+            Subject.Scan(_game);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Delete(It.Is<GameFile>(f => f.Id == 1), DeleteMediaFileReason.NoLinkedEpisodes), Times.Once());
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Delete(It.Is<GameFile>(f => f.Id == 2), It.IsAny<DeleteMediaFileReason>()), Times.Never());
         }
 
         [Test]

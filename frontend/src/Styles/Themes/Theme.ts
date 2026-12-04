@@ -58,6 +58,7 @@ interface Theme {
   toolbarBackgroundColor: string;
   toolbarMenuItemBackgroundColor: string;
   toolbarMenuItemHoverBackgroundColor: string;
+  toolbarHoverColor: string;
   toolbarLabelColor: string;
 
   // Accents

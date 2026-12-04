@@ -60,6 +60,15 @@ interface UpdateFilesPayload {
 
 export const section = 'gameFiles';
 
+// A component, so the label is translated when it renders. Translations aren't
+// loaded yet when this module is.
+function TableOptionsIcon() {
+  return React.createElement(IconButton, {
+    name: icons.ADVANCED_SETTINGS,
+    'aria-label': translate('TableOptionsButton'),
+  });
+}
+
 //
 // State
 
@@ -118,10 +127,7 @@ export const defaultState = {
     {
       name: 'actions',
       columnLabel: () => translate('Actions'),
-      label: React.createElement(IconButton, {
-        name: icons.ADVANCED_SETTINGS,
-        'aria-label': translate('TableOptionsButton'),
-      }),
+      label: React.createElement(TableOptionsIcon),
       isVisible: true,
       isModifiable: false,
     },

@@ -76,7 +76,6 @@ function GameIndexOverview(props: GameIndexOverviewProps) {
     tags,
     hasFile,
     isAvailable,
-    igdbId,
     igdbSlug,
     steamAppId,
     studio,
@@ -127,7 +126,7 @@ function GameIndexOverview(props: GameIndexOverviewProps) {
     setIsDeleteGameModalOpen(false);
   }, [setIsDeleteGameModalOpen]);
 
-  const link = `/game/${igdbId}`;
+  const link = `/game/${titleSlug}`;
 
   const elementStyle = {
     width: `${posterWidth}px`,

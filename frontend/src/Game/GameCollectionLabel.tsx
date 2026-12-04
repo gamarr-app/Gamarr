@@ -9,9 +9,13 @@ import styles from './GameCollectionLabel.css';
 
 interface GameCollectionLabelProps {
   igdbId: number;
+  fallbackTitle?: string;
 }
 
-function GameCollectionLabel({ igdbId }: GameCollectionLabelProps) {
+function GameCollectionLabel({
+  igdbId,
+  fallbackTitle,
+}: GameCollectionLabelProps) {
   const {
     id,
     monitored,
@@ -33,7 +37,7 @@ function GameCollectionLabel({ igdbId }: GameCollectionLabelProps) {
   );
 
   if (!id) {
-    return translate('Unknown');
+    return fallbackTitle || translate('Unknown');
   }
 
   return (
