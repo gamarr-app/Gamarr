@@ -74,7 +74,7 @@
       { "id": 72, "name": "Portal 2" }
     ],
     "age_ratings": [
-      { "id": 30002, "category": 1, "rating": 4, "synopsis": "Teen" }
+      { "id": 30002, "category": 1, "rating": 10, "synopsis": "Teen" }
     ],
     "release_dates": [
       {

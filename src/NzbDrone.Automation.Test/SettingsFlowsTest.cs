@@ -34,7 +34,10 @@ namespace NzbDrone.Automation.Test
 
         private ILocator ProfileCard(string name)
         {
-            return Page.Locator("div[class*='QualityProfile-name']").GetByText(name, new () { Exact = true });
+            // The whole card is one button lying under its text.
+            return Page.Locator("div[class*='QualityProfile-qualityProfile']")
+                       .Filter(new () { Has = Page.GetByText(name, new () { Exact = true }) })
+                       .Locator("button[class*='Card-underlay']");
         }
 
         [Test]

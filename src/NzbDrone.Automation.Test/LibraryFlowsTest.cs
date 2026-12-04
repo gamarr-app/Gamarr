@@ -71,8 +71,8 @@ namespace NzbDrone.Automation.Test
             await NavigateToAsync("/");
             await Expect(Page.Locator("div[class*='GameIndex']").First).ToBeVisibleAsync();
 
-            await Page.GetByRole(AriaRole.Button, new () { Name = "View", Exact = true }).ClickAsync();
-            await Page.GetByRole(AriaRole.Menuitem, new () { Name = view }).ClickAsync();
+            await Page.GetByRole(AriaRole.Button, new () { Name = "View ▾", Exact = true }).ClickAsync();
+            await Page.GetByRole(AriaRole.Menuitemradio, new () { Name = view, Exact = true }).ClickAsync();
         }
 
         [Test]
@@ -138,7 +138,7 @@ namespace NzbDrone.Automation.Test
 
         [Test]
         [Order(5)]
-        public async Task Add_New_Offers_Only_The_Uncovered_Platform_Of_An_Owned_Title()
+        public async Task Add_New_Offers_Only_Uncovered_Platforms_Of_An_Owned_Title()
         {
             await NavigateToAsync("/add/new");
 
@@ -155,13 +155,18 @@ namespace NzbDrone.Automation.Test
             await result.Locator("[class*='underlay']").First.ClickAsync();
 
             var modal = Page.Locator("div[class*='modalContainer']");
-            var platform = modal.Locator("select[name='platform']");
+            var platform = Dropdown(modal, "Platform");
 
             await Expect(platform).ToBeVisibleAsync();
-            await Expect(platform.Locator("option")).ToHaveTextAsync(new[] { "Xbox" });
-            await Expect(platform).ToHaveValueAsync("xbox");
+            await Expect(platform).ToContainTextAsync("Xbox");
 
-            await modal.Locator("select[name='qualityProfileId']").SelectOptionAsync(new SelectOptionValue { Label = Seed.ProfileName });
+            await platform.ClickAsync();
+            await Expect(DropdownOption("Nintendo Switch")).ToHaveCountAsync(1);
+            await Expect(DropdownOption("PC (Windows)")).ToHaveCountAsync(0);
+            await Expect(DropdownOption("PlayStation")).ToHaveCountAsync(0);
+            await DropdownOption("Xbox").ClickAsync();
+
+            await SelectAsync(modal, "Quality Profile", Seed.ProfileName);
 
             await TakeScreenshotAsync("add_new_platform_dialog");
 
@@ -189,18 +194,22 @@ namespace NzbDrone.Automation.Test
             await Page.GetByTitle("Add Platform", new () { Exact = true }).First.ClickAsync();
 
             var modal = Page.Locator("div[class*='modalContainer']");
-            var platform = modal.Locator("select[name='platform']");
+            var platform = Dropdown(modal, "Platform");
 
             await Expect(modal).ToContainTextAsync("Portal 2");
             await Expect(platform).ToBeVisibleAsync();
 
             // The platform the library already covers is not offered, and the
             // dialog opens on one that is.
-            await Expect(platform.Locator("option", new () { HasText = "PC (Windows)" })).ToHaveCountAsync(0);
-            await Expect(platform.Locator("option", new () { HasText = "Any" })).ToHaveCountAsync(0);
-            await Expect(platform).ToHaveValueAsync("xbox");
+            await Expect(platform).ToContainTextAsync("Xbox");
 
-            await modal.Locator("select[name='qualityProfileId']").SelectOptionAsync(new SelectOptionValue { Label = Seed.ProfileName });
+            await platform.ClickAsync();
+            await Expect(DropdownOption("Nintendo Switch")).ToHaveCountAsync(1);
+            await Expect(DropdownOption("PC (Windows)")).ToHaveCountAsync(0);
+            await Expect(DropdownOption("Any")).ToHaveCountAsync(0);
+            await DropdownOption("Xbox").ClickAsync();
+
+            await SelectAsync(modal, "Quality Profile", Seed.ProfileName);
 
             await TakeScreenshotAsync("add_platform_dialog");
 

@@ -408,6 +408,57 @@ namespace NzbDrone.Core.MetadataSource.IGDB.Resource
                 _ => "Unknown"
             };
         }
+
+        /// <summary>
+        /// IGDB numbers the ratings of every organization in one enum.
+        /// Null for a number it doesn't define.
+        /// </summary>
+        public string GetRatingName()
+        {
+            return Rating switch
+            {
+                1 => "3",
+                2 => "7",
+                3 => "12",
+                4 => "16",
+                5 => "18",
+                6 => "RP",
+                7 => "EC",
+                8 => "E",
+                9 => "E10+",
+                10 => "T",
+                11 => "M",
+                12 => "AO",
+                13 => "A",
+                14 => "B",
+                15 => "C",
+                16 => "D",
+                17 => "Z",
+                18 => "0",
+                19 => "6",
+                20 => "12",
+                21 => "16",
+                22 => "18",
+                23 => "ALL",
+                24 => "12",
+                25 => "15",
+                26 => "18",
+                27 => "TESTING",
+                28 => "L",
+                29 => "10",
+                30 => "12",
+                31 => "14",
+                32 => "16",
+                33 => "18",
+                34 => "G",
+                35 => "PG",
+                36 => "M",
+                37 => "MA15+",
+                38 => "R18+",
+                39 => "RC",
+                _ => null
+            };
+        }
     }
 
     public class IgdbReleaseDateResource

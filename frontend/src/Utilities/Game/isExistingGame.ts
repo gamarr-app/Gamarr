@@ -1,3 +1,5 @@
+import platformOptions from 'Game/platformOptions';
+
 /**
  * Identity helpers for comparing a game against the library.
  *
@@ -168,11 +170,12 @@ export function isSameImport(a: PlatformIdentity, b: PlatformIdentity) {
 }
 
 /**
- * The platforms of a lookup result that the library does not cover yet, or
- * `null` when the choice is unrestricted: the title isn't in the library at
- * all, or the result doesn't say which platforms it ships on. Used to offer only the platforms
- * an add can still succeed for, since adding a platform that is already
- * present is rejected as a duplicate.
+ * The platforms a title can still be added for, or `null` when it isn't in the
+ * library at all and the choice is unrestricted. Adding a platform that is
+ * already present is rejected as a duplicate.
+ *
+ * The platforms the metadata names come first, but the others stay on offer:
+ * Steam only knows about PC releases, so its list says nothing about consoles.
  */
 export function getUncoveredPlatforms(
   games: PlatformIdentity[],
@@ -189,15 +192,14 @@ export function getUncoveredPlatforms(
     return null;
   }
 
-  const wanted = [
-    ...new Set((platforms ?? []).map((p) => p.family).filter(isPlatformed)),
-  ];
+  const families = new Set([
+    ...(platforms ?? []).map((p) => p.family),
+    ...platformOptions.map((o) => o.key),
+  ]);
 
-  if (!wanted.length) {
-    return null;
-  }
-
-  return wanted.filter((family) => !matches.some((m) => m.platform === family));
+  return [...families]
+    .filter(isPlatformed)
+    .filter((family) => !matches.some((m) => m.platform === family));
 }
 
 /**

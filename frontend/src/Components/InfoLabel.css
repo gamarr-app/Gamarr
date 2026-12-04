@@ -10,8 +10,9 @@
 
 .name {
   margin-bottom: 2px;
-  color: var(--helpTextColor);
+  color: inherit;
   font-size: 10px;
+  opacity: 0.8;
 }
 
 /** Kinds **/

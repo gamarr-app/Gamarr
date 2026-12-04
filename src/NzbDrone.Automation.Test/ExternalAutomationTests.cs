@@ -52,7 +52,7 @@ namespace NzbDrone.Automation.Test
                     Console.WriteLine($"[DEBUG] Pressed Enter, waiting for results...");
 
                     // Wait for search results to appear
-                    await Page.Locator("div[class*='AddNewGameSearchResult/searchResult/']").First.WaitForAsync(new LocatorWaitForOptions
+                    await Page.Locator("div[class*='AddNewGameSearchResult-searchResult']").First.WaitForAsync(new LocatorWaitForOptions
                     {
                         State = WaitForSelectorState.Visible,
                         Timeout = 30000
@@ -103,7 +103,7 @@ namespace NzbDrone.Automation.Test
                     Console.WriteLine($"[DEBUG] Search input value: '{inputValue}'");
 
                     // Count how many search results exist (even if hidden)
-                    var resultCount = await Page.Locator("div[class*='AddNewGameSearchResult/searchResult/']").CountAsync();
+                    var resultCount = await Page.Locator("div[class*='AddNewGameSearchResult-searchResult']").CountAsync();
                     Console.WriteLine($"[DEBUG] Search result elements found: {resultCount}");
 
                     // Log first 500 chars of body for inspection
@@ -133,7 +133,7 @@ namespace NzbDrone.Automation.Test
             await TakeScreenshotAsync("add_game_search_results");
 
             // Click on the first search result to open add modal
-            await Page.Locator("div[class*='AddNewGameSearchResult/searchResult/']").First.ClickAsync();
+            await Page.Locator("div[class*='AddNewGameSearchResult-underlay']").First.ClickAsync();
 
             // Wait for the modal to appear
             await Page.Locator("div[class*='ModalContent']").First.WaitForAsync(new LocatorWaitForOptions

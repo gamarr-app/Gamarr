@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using Equ;
+using NzbDrone.Core.Datastore;
 
 namespace NzbDrone.Core.Games
 {
@@ -55,7 +57,7 @@ namespace NzbDrone.Core.Games
     /// <summary>
     /// Represents a platform a game can be released on
     /// </summary>
-    public class GamePlatform
+    public class GamePlatform : MemberwiseEquatable<GamePlatform>, IEmbeddedDocument
     {
         public int IgdbId { get; set; }
         public int RawgId { get; set; }

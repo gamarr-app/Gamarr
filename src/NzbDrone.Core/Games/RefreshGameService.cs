@@ -148,6 +148,28 @@ namespace NzbDrone.Core.Games
             gameMetadata.RawgRecommendations = gameInfo.RawgRecommendations;
             gameMetadata.Popularity = gameInfo.Popularity;
 
+            // Not every metadata source supplies these, so one that doesn't
+            // leaves the stored value alone.
+            gameMetadata.IgdbSlug = gameInfo.IgdbSlug ?? gameMetadata.IgdbSlug;
+            gameMetadata.Developer = gameInfo.Developer ?? gameMetadata.Developer;
+            gameMetadata.Publisher = gameInfo.Publisher ?? gameMetadata.Publisher;
+            gameMetadata.GameEngine = gameInfo.GameEngine ?? gameMetadata.GameEngine;
+
+            if (gameInfo.Platforms != null && gameInfo.Platforms.Any())
+            {
+                gameMetadata.Platforms = gameInfo.Platforms;
+            }
+
+            if (gameInfo.GameModes != null && gameInfo.GameModes.Any())
+            {
+                gameMetadata.GameModes = gameInfo.GameModes;
+            }
+
+            if (gameInfo.Themes != null && gameInfo.Themes.Any())
+            {
+                gameMetadata.Themes = gameInfo.Themes;
+            }
+
             // Update parent game ID for DLC linking
             if (gameInfo.ParentGameId > 0)
             {

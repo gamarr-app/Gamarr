@@ -212,14 +212,17 @@ describe('getUncoveredPlatforms', () => {
     { family: 'xbox' },
   ];
 
-  it('should list the platforms the library does not cover yet', () => {
-    expect(
-      getUncoveredPlatforms(
-        [{ ...celeste, platform: 'pc' }],
-        celeste,
-        platforms
-      )
-    ).toEqual(['nintendoSwitch', 'xbox']);
+  it('should list the platforms the library does not cover yet, known ones first', () => {
+    const uncovered = getUncoveredPlatforms(
+      [{ ...celeste, platform: 'pc' }],
+      celeste,
+      platforms
+    );
+
+    expect(uncovered?.slice(0, 2)).toEqual(['nintendoSwitch', 'xbox']);
+    expect(uncovered).toContain('playStation');
+    expect(uncovered).not.toContain('pc');
+    expect(uncovered).not.toContain('unknown');
   });
 
   it('should be unrestricted when the title is not in the library', () => {
@@ -232,14 +235,19 @@ describe('getUncoveredPlatforms', () => {
         [{ ...celeste, platform: 'unknown' }],
         celeste,
         platforms
-      )
+      )?.slice(0, 3)
     ).toEqual(['pc', 'nintendoSwitch', 'xbox']);
   });
 
-  it('should be unrestricted when the result names no platforms', () => {
-    expect(
-      getUncoveredPlatforms([{ ...celeste, platform: 'pc' }], celeste, [])
-    ).toBeNull();
+  it('should offer consoles for a title whose metadata only names PC', () => {
+    const uncovered = getUncoveredPlatforms(
+      [{ ...celeste, platform: 'pc' }],
+      celeste,
+      [{ family: 'pc' }]
+    );
+
+    expect(uncovered).toContain('nintendoSwitch');
+    expect(uncovered).not.toContain('pc');
   });
 });
 
