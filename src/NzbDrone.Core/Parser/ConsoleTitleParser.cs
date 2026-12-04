@@ -142,11 +142,20 @@ namespace NzbDrone.Core.Parser
 
         private static readonly char[] EdgeTrim = { ' ', '.', '_', '-' };
 
+        // The "(2021) [Switch / Multi-Language / USA, Europe / ROM]" a tracker
+        // appends after the scene name. It is bracketed tracker metadata, not
+        // part of the tail, but it sits between the tag and the end of the name,
+        // so without allowing for it the strip never fired on such a name and
+        // the tag stayed in the title ("Game.Name.NSW-GRP (2021) [...]", #288).
+        // The year it holds is how the release is gated against the game, so
+        // RemoveRegionMetadata hands it back.
+        private const string TrackerDecoration = @"(?:\s*(?:\[[^\]]*\]|\([^)]*\)))*";
+
         // The anchor token, then metadata all the way to the end of the name.
         // The optional trailing "-Group" is spelled separately because a mixed
         // case group name ("LiGHTFORCE") is not an all-caps tail token.
         private static readonly Regex TrailingRegionMetadataRegex = new Regex(
-            @"(?<=[\s._-])(?<region>" + RegionPlatformToken + @")\b(?:[\s._-]+" + MetadataTailToken + @")*(?:-[A-Za-z0-9_]{2,})?[\s._-]*$",
+            @"(?<=[\s._-])(?<region>" + RegionPlatformToken + @")\b(?:[\s._-]+" + MetadataTailToken + @")*(?:-[A-Za-z0-9_]{2,})?(?<deco>" + TrackerDecoration + @")[\s._-]*$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // Token boundaries inside a metadata tail. "-" is deliberately NOT a
@@ -221,6 +230,11 @@ namespace NzbDrone.Core.Parser
                 return null;
             }
 
+            // The tracker decoration after the tag (see TrackerDecoration) carries
+            // the release year, so it goes back on the end of the cleaned name.
+            var decoration = match.Groups["deco"].Value;
+            var tail = match.Groups["deco"].Length > 0 ? title.Substring(0, match.Groups["deco"].Index) : title;
+
             // A dot-separated name needs its group back: "Super.Mario.Odyssey"
             // with no trailing group matches none of the title regexes, so
             // dropping it turns the whole parse into null. A space-separated
@@ -229,12 +243,12 @@ namespace NzbDrone.Core.Parser
             // there the group stays off.
             if (cleaned.Contains(' '))
             {
-                return cleaned;
+                return cleaned + decoration;
             }
 
-            var groupMatch = TrailingGroupNameRegex.Match(title, anchorIndex);
+            var groupMatch = TrailingGroupNameRegex.Match(tail, anchorIndex);
 
-            return groupMatch.Success ? cleaned + "-" + groupMatch.Groups["group"].Value : cleaned;
+            return (groupMatch.Success ? cleaned + "-" + groupMatch.Groups["group"].Value : cleaned) + decoration;
         }
 
         /// <summary>
@@ -285,7 +299,9 @@ namespace NzbDrone.Core.Parser
                 return regions;
             }
 
-            var tail = title.Substring(match.Groups["region"].Index);
+            // Stop at the tracker decoration: its words are not region tags.
+            var tailEnd = match.Groups["deco"].Length > 0 ? match.Groups["deco"].Index : title.Length;
+            var tail = title.Substring(match.Groups["region"].Index, tailEnd - match.Groups["region"].Index);
 
             foreach (var token in TailSeparatorRegex.Split(tail))
             {

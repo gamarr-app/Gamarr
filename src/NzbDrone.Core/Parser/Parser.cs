@@ -177,6 +177,15 @@ namespace NzbDrone.Core.Parser
             // Handles multiple parenthetical groups like "(2023) (Build 12345, MULTi13)" before [DODI Repack]
             new Regex(@"^(?<title>[^(]+?)\s*(?:\([^)]*\)\s*)+\[(?:FitGirl|DODI)(?:\s+(?:Monkey\s+)?Repack)?(?:,\s*[^\]]+)?\]$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
 
+            // The same, with the tracker decoration after the repacker bracket:
+            // "Game Name Bundle, GOG Build a0a063ab + Bonus Content [FitGirl Repack] (2019) [GOG Edition 2019] [Windows / Multi-Language / P2P Full Repack]".
+            // The shape below is anchored at the bracket, so such a name missed it and the
+            // year regex took everything before "(2019)" as the title, repacker bracket
+            // included (#288). The decoration is REQUIRED so an undecorated name is
+            // still read by the shape below, and the year it holds is kept. A "Build <id>"
+            // clause (GOG build ids are hex) is release metadata, not part of the title.
+            new Regex(@"^(?<title>.+?)(?:,?\s+(?:GOG\s+)?Build\s+[0-9a-z]+\b(?:\s*\+[^\[\]]*?)?)?\s+\[(?:FitGirl|DODI)(?:\s+(?:Monkey\s+)?Repack)?(?:,\s*[^\]]+)?\](?=\s*[(\[])" + TrailingYearAndTagsSuffix + "$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+
             // Simple bracket format without version: "Game Name [FitGirl Repack]" or "Game Name [DODI Repack]" or "Hytale [DODI Repack]"
             // Also handles trailing info: "Game [FitGirl Repack, Selective Download - from 9.5 GB]"
             // Must come AFTER parenthetical patterns - this is the fallback for simple titles without parens
@@ -552,6 +561,24 @@ namespace NzbDrone.Core.Parser
         public static readonly Regex SwitchTitleIdRegex = new Regex(@"[\[(](?<titleid>[0-9A-F]{16})[\])](?:\s*[\[(]v?[\d.]+[\])])*",
                                                                    RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+        // Tags a tracker puts between the game name and its "(year)": a version
+        // ("(v1.03)") or a console container ("(NUP)", "[NSP]"). The year regexes
+        // take everything before the year as the title, so these ended up in it
+        // ("Disco Elysium: The Final Cut (v1 03)", "Xenoblade Chronicles 2 (NUP)",
+        // #288). Only when a year follows: elsewhere the dedicated version and
+        // console shapes (and the console retry) already handle them.
+        private static readonly Regex TagsBeforeYearRegex = new Regex(
+            @"(?:[\s_]*(?:\((?:v\d[\w.-]*|NSP|NSZ|XCI|NUP)\)|\[(?:v\d[\w.-]*|NSP|NSZ|XCI|NUP)\]))+(?=[\s_]*[\[(](?:19|20)\d{2}[\])])",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        // A build hash written like a version: "Game.v5a8522d9-CODEX". Eight hex
+        // digits with at least one letter, so a date-style "v20251216" is left as
+        // the version it is. Taken with its leading separator so the group
+        // still follows the title directly.
+        private static readonly Regex BuildHashVersionRegex = new Regex(
+            @"[\s._-]v(?=[0-9a-f]{8}(?![0-9a-z]))(?=[0-9]*[a-f])[0-9a-f]{8}",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
         private static readonly Regex YearInTitleRegex = new Regex(@"^(?<title>.+?)(?:\W|_.)?[\(\[]?(?<year>\d{4})[\]\)]?",
                                                                 RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -659,6 +686,7 @@ namespace NzbDrone.Core.Parser
                         regionResult.OriginalTitle = originalTitle;
                         regionResult.ReleaseTitle = originalTitle;
                         regionResult.SimpleReleaseTitle = ReplaceGameTitle(originalTitle, regionResult.PrimaryGameTitle);
+                        RestoreEditionAndIgdbId(regionResult);
 
                         if (regionResult.ReleaseGroup.IsNullOrWhiteSpace())
                         {
@@ -730,6 +758,9 @@ namespace NzbDrone.Core.Parser
                 });
 
                 simpleTitle = SwitchTitleIdRegex.Replace(simpleTitle, " ");
+
+                simpleTitle = TagsBeforeYearRegex.Replace(simpleTitle, string.Empty);
+                simpleTitle = BuildHashVersionRegex.Replace(simpleTitle, string.Empty);
 
                 // Kiosk/store demo markers and the metadata after them, so the
                 // game name underneath is what the title regexes see (#207):
@@ -941,6 +972,7 @@ namespace NzbDrone.Core.Parser
                         consoleResult.OriginalTitle = originalTitle;
                         consoleResult.ReleaseTitle = originalTitle;
                         consoleResult.SimpleReleaseTitle = ReplaceGameTitle(originalTitle, consoleResult.PrimaryGameTitle);
+                        RestoreEditionAndIgdbId(consoleResult);
 
                         return consoleResult;
                     }
@@ -984,6 +1016,7 @@ namespace NzbDrone.Core.Parser
                         abbreviationResult.OriginalTitle = originalTitle;
                         abbreviationResult.ReleaseTitle = originalTitle;
                         abbreviationResult.SimpleReleaseTitle = ReplaceGameTitle(originalTitle, abbreviationResult.PrimaryGameTitle);
+                        RestoreEditionAndIgdbId(abbreviationResult);
 
                         return abbreviationResult;
                     }
@@ -992,6 +1025,22 @@ namespace NzbDrone.Core.Parser
 
             Logger.Debug("Unable to parse {0}", title);
             return null;
+        }
+
+        // The retries parse a rewritten name, so the edition and igdb id that
+        // sit in the part they cut away would otherwise be lost. An edition the
+        // title regex itself captured is kept.
+        private static void RestoreEditionAndIgdbId(ParsedGameInfo result)
+        {
+            if (result.Edition.IsNullOrWhiteSpace())
+            {
+                result.Edition = ParseEdition(result.SimpleReleaseTitle);
+            }
+
+            if (result.IgdbId == 0)
+            {
+                result.IgdbId = ParseIgdbId(result.SimpleReleaseTitle);
+            }
         }
 
         /// <summary>

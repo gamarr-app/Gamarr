@@ -31,6 +31,19 @@ namespace NzbDrone.Core.Parser
         // v11.2.0" must not supply the "2" of a sequel's name (#211).
         private static readonly Regex VersionTokenRegex = new Regex(@"\bv?\d+(?:\.\d+)+\b", RegexOptions.Compiled);
 
+        // "<Game>: Nintendo Switch 2 Edition". A release on Switch 2 is already
+        // placed there by its platform tag and does not repeat the suffix (#288).
+        private static readonly Regex Switch2EditionSuffixRegex = new Regex(
+            @"[\s:\u2013\u2014-]*\(?\s*(?:Nintendo\s+)?Switch(?:\s|\u2122|\u00AE)*2\s+Edition\s*\)?\s*$",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        // A game title that names an edition rather than only a product: "Final
+        // Cut", "Definitive Edition", "Remastered", "GOTY". Only whole phrases,
+        // so an ordinary title word ("Special Forces", "Gold Rush") is not one.
+        private static readonly Regex EditionNamedTitleRegex = new Regex(
+            @"\b(?:(?:Final|Director'?s|Extended|Definitive|Complete|Ultimate|Deluxe|Enhanced|Special|Anniversary|Collector'?s|Legendary|Premium|Gold|GOTY|Game\s+of\s+the\s+Year)\s+(?:Cut|Edition|Version)|Remaster(?:ed)?|GOTY|Game\s+of\s+the\s+Year)\b",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
         private static readonly Regex TrailingNumberRegex = new Regex(@"\d+$", RegexOptions.Compiled);
 
         private static readonly Regex WordSplitRegex = new Regex(@"[^a-z0-9]+", RegexOptions.Compiled);
@@ -438,6 +451,21 @@ namespace NzbDrone.Core.Parser
             }
         }
 
+        // The parsed titles with the edition the parser cut out put back on the
+        // end. Empty when the parse read no edition.
+        private static List<string> GameTitlesIncludingEdition(ParsedGameInfo parsedGameInfo)
+        {
+            if (parsedGameInfo.Edition.IsNullOrWhiteSpace())
+            {
+                return new List<string>();
+            }
+
+            return parsedGameInfo.GameTitles
+                .Where(t => t.IsNotNullOrWhiteSpace())
+                .Select(t => $"{t} {parsedGameInfo.Edition}")
+                .ToList();
+        }
+
         private FindGameResult TryGetGameByTitleAndOrYear(ParsedGameInfo parsedGameInfo)
         {
             var candidates = _gameService.FindByTitleCandidates(parsedGameInfo.GameTitles, out var otherTitles);
@@ -494,7 +522,39 @@ namespace NzbDrone.Core.Parser
             possibleTitles.AddRange(searchCriteria.Game.GameMetadata.Value.AlternativeTitles.Select(t => t.CleanTitle));
             possibleTitles.AddRange(searchCriteria.Game.GameMetadata.Value.Translations.Select(t => t.CleanTitle));
 
-            var cleanTitles = parsedGameInfo.GameTitles.Select(t => t.CleanGameTitle()).ToArray();
+            // The Switch 2 edition of a game is named "<Game>: Nintendo Switch 2
+            // Edition", which a release on Switch 2 does not repeat. For a
+            // release whose OWN platform is Switch 2 the shorter name is the
+            // same game; an original Switch release never gets it, so it cannot
+            // be taken for the Switch 2 edition, and a different title (a
+            // sequel) still has to equal the shorter name exactly.
+            if (parsedGameInfo.Platform == PlatformFamily.NintendoSwitch2 &&
+                (searchCriteria.Game.Platform == PlatformFamily.NintendoSwitch2 || searchCriteria.Game.Platform == PlatformFamily.Unknown))
+            {
+                foreach (var gameTitle in new[] { searchCriteria.Game.GameMetadata.Value.Title, searchCriteria.Game.GameMetadata.Value.OriginalTitle })
+                {
+                    if (gameTitle.IsNullOrWhiteSpace() || !Switch2EditionSuffixRegex.IsMatch(gameTitle))
+                    {
+                        continue;
+                    }
+
+                    var withoutSuffix = Switch2EditionSuffixRegex.Replace(gameTitle, string.Empty).CleanGameTitle();
+
+                    if (withoutSuffix.IsNotNullOrWhiteSpace())
+                    {
+                        possibleTitles.Add(withoutSuffix);
+                    }
+                }
+            }
+
+            // The parser reads a trailing edition ("Final Cut") out of the title,
+            // so a game whose name ends in it needs the edition put back on, the
+            // same way #209 puts back a year. It has to produce the game's WHOLE
+            // clean title, so this stays an exact match.
+            var cleanTitles = parsedGameInfo.GameTitles
+                .Concat(GameTitlesIncludingEdition(parsedGameInfo))
+                .Select(t => t.CleanGameTitle())
+                .ToArray();
 
             if (possibleTitles.Any(pt =>
                 cleanTitles.Contains(pt)
@@ -513,6 +573,24 @@ namespace NzbDrone.Core.Parser
 
                     return new FindGameResult(possibleGame, GameMatchType.Title);
                 }
+            }
+
+            // An edition-named game whose release carries the ORIGINAL game's year:
+            // "Disco Elysium: The Final Cut" (2021) is released as "Disco Elysium
+            // The Final Cut (2019)", the year of the game it is an edition of. The
+            // release's title has to equal the game's WHOLE title and that title
+            // has to name an edition, and only an EARLIER year is forgiven - so a
+            // remake that shares a plain title ("<Game> (2023)" against "<Game>"
+            // from 2005), or a later year, is still rejected.
+            if (possibleGame != null &&
+                parsedGameInfo.Year >= 1800 &&
+                parsedGameInfo.Year < possibleGame.GameMetadata.Value.Year &&
+                cleanTitles.Contains(possibleGame.GameMetadata.Value.CleanTitle) &&
+                EditionNamedTitleRegex.IsMatch(possibleGame.GameMetadata.Value.Title ?? string.Empty))
+            {
+                _logger.Debug("Matched release '{0}' to searched game '{1}' by exact title: {2} is the year of the original game the edition is based on", parsedGameInfo.PrimaryGameTitle, possibleGame.Title, parsedGameInfo.Year);
+
+                return new FindGameResult(possibleGame, GameMatchType.Title);
             }
 
             // Same as in TryGetGameByTitleAndOrYear: the number the parser read
