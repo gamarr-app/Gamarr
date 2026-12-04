@@ -1,13 +1,8 @@
-import {
-  createSelector,
-  createSelectorCreator,
-  lruMemoize,
-  Selector,
-} from 'reselect';
+import { createSelector, Selector } from 'reselect';
 import AppState, { CustomFilter } from 'App/State/AppState';
 import GameCollection from 'typings/GameCollection';
-import hasDifferentItemsOrOrder from 'Utilities/Object/hasDifferentItemsOrOrder';
 import createClientSideCollectionSelector from './createClientSideCollectionSelector';
+import createDeepEqualSelector from './createDeepEqualSelector';
 
 export interface CollectionItem {
   id: number;
@@ -46,21 +41,10 @@ function createUnoptimizedSelector(uiSection: string) {
   );
 }
 
-function gameListEqual(a: CollectionResult, b: CollectionResult): boolean {
-  // Equality check: true means "same inputs, reuse the cached result";
-  // see createGameClientSideCollectionItemsSelector.
-  return !hasDifferentItemsOrOrder(a.items, b.items);
-}
-
-const createGameEqualSelector = createSelectorCreator(
-  lruMemoize,
-  gameListEqual
-);
-
 function createCollectionClientSideCollectionItemsSelector(
   uiSection: string
 ): Selector<AppState, CollectionResult> {
-  return createGameEqualSelector(
+  return createDeepEqualSelector(
     createUnoptimizedSelector(uiSection),
     (games) => games
   );

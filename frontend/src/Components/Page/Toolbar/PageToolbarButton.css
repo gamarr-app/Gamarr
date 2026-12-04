@@ -7,16 +7,13 @@
   text-align: center;
 
   &:hover {
-    color: var(--toobarButtonHoverColor);
+    color: var(--toolbarHoverColor);
   }
 
   &.isDisabled {
-    color: var(--disabledColor);
+    color: inherit;
+    opacity: 0.5;
   }
-}
-
-.isDisabled {
-  color: var(--disabledColor);
 }
 
 .labelContainer {

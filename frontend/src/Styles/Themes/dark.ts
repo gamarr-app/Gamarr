@@ -82,7 +82,8 @@ const dark: Theme = {
   toolbarBackgroundColor: burntCaramel,
   toolbarMenuItemBackgroundColor: darkTeal,
   toolbarMenuItemHoverBackgroundColor: darkCyan,
-  toolbarLabelColor: wheat,
+  toolbarHoverColor: white,
+  toolbarLabelColor: inkBlack,
 
   // Accents
   borderColor: darkCyan,

@@ -115,6 +115,8 @@ namespace NzbDrone.Automation.Test
         {
             await OpenViewAsync("Overview");
 
+            // Posters show the same titles, so check that the view itself changed.
+            await Expect(Page.Locator("div[class*='GameIndexOverview-content']").First).ToBeVisibleAsync();
             await Expect(Page.GetByText("Portal 2", new () { Exact = true }).First).ToBeVisibleAsync();
             await Expect(Page.GetByText("Half-Life 2", new () { Exact = true }).First).ToBeVisibleAsync();
 

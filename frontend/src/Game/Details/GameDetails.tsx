@@ -840,7 +840,10 @@ function GameDetails({ gameId }: GameDetailsProps) {
                     size={sizes.LARGE}
                   >
                     <div className={styles.collection}>
-                      <GameCollectionLabel igdbId={collection.igdbId} />
+                      <GameCollectionLabel
+                        igdbId={collection.igdbId}
+                        fallbackTitle={collection.title}
+                      />
                     </div>
                   </InfoLabel>
                 ) : null}

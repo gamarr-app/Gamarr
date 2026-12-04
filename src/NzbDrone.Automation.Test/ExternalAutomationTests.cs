@@ -133,7 +133,7 @@ namespace NzbDrone.Automation.Test
             await TakeScreenshotAsync("add_game_search_results");
 
             // Click on the first search result to open add modal
-            await Page.Locator("div[class*='AddNewGameSearchResult-underlay']").First.ClickAsync();
+            await Page.Locator("button[class*='AddNewGameSearchResult-underlay']").First.ClickAsync();
 
             // Wait for the modal to appear
             await Page.Locator("div[class*='ModalContent']").First.WaitForAsync(new LocatorWaitForOptions

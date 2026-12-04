@@ -15,7 +15,6 @@
 }
 
 .isDisabled {
-  color: var(--disabledColor);
-
+  opacity: 0.5;
   pointer-events: none;
 }
