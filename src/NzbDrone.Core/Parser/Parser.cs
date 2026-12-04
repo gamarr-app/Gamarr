@@ -571,6 +571,8 @@ namespace NzbDrone.Core.Parser
         // separator of a dot-separated name ("Arena.Capt..E.Shadow").
         private static readonly Regex DoubledSeparatorDotRegex = new Regex(@"(?<=[A-Za-z0-9])\.{2,}(?=[A-Za-z0-9])", RegexOptions.Compiled);
 
+        private static readonly Regex TitleWordRegex = new Regex(@"[\p{L}\p{N}]+", RegexOptions.Compiled);
+
         private static readonly Regex WhitespaceRegex = new Regex(@"\s", RegexOptions.Compiled);
 
         // The dot separators of such a name, so the whole name can be respaced:
@@ -656,6 +658,7 @@ namespace NzbDrone.Core.Parser
                         regionResult.Languages = LanguageParser.ParseLanguages(originalTitle);
                         regionResult.OriginalTitle = originalTitle;
                         regionResult.ReleaseTitle = originalTitle;
+                        regionResult.SimpleReleaseTitle = ReplaceGameTitle(originalTitle, regionResult.PrimaryGameTitle);
 
                         if (regionResult.ReleaseGroup.IsNullOrWhiteSpace())
                         {
@@ -937,6 +940,7 @@ namespace NzbDrone.Core.Parser
                         consoleResult.PlatformString = PlatformParser.ParsePlatformString(originalTitle);
                         consoleResult.OriginalTitle = originalTitle;
                         consoleResult.ReleaseTitle = originalTitle;
+                        consoleResult.SimpleReleaseTitle = ReplaceGameTitle(originalTitle, consoleResult.PrimaryGameTitle);
 
                         return consoleResult;
                     }
@@ -979,6 +983,7 @@ namespace NzbDrone.Core.Parser
                         abbreviationResult.PlatformString = PlatformParser.ParsePlatformString(originalTitle);
                         abbreviationResult.OriginalTitle = originalTitle;
                         abbreviationResult.ReleaseTitle = originalTitle;
+                        abbreviationResult.SimpleReleaseTitle = ReplaceGameTitle(originalTitle, abbreviationResult.PrimaryGameTitle);
 
                         return abbreviationResult;
                     }
@@ -987,6 +992,31 @@ namespace NzbDrone.Core.Parser
 
             Logger.Debug("Unable to parse {0}", title);
             return null;
+        }
+
+        /// <summary>
+        /// The full release name with the game's own name replaced, which is what
+        /// custom formats and language detection read. Used after a retry, where
+        /// the title was parsed from a rewritten name and its offsets and
+        /// separators no longer line up with the original, so the title is found
+        /// by its words instead. If it isn't there, the name is kept whole: a
+        /// format can then still match every token the release carries.
+        /// </summary>
+        private static string ReplaceGameTitle(string releaseName, string gameTitle)
+        {
+            var simpleReleaseTitle = FileExtensions.RemoveFileExtension(releaseName).SimplifyReleaseTitle();
+            var words = TitleWordRegex.Matches(gameTitle ?? string.Empty).Select(m => m.Value).ToList();
+
+            if (words.Count == 0)
+            {
+                return simpleReleaseTitle;
+            }
+
+            // Words are letters and digits only, so none of them needs escaping.
+            var titlePattern = string.Join(@"[^\p{L}\p{N}]+", words);
+            var titleRegex = new Regex(@"(?<![\p{L}\p{N}])" + titlePattern + @"(?![\p{L}\p{N}])", RegexOptions.IgnoreCase);
+
+            return titleRegex.Replace(simpleReleaseTitle, m => m.Value.Contains('.') ? "A.Game" : "A Game", 1);
         }
 
         /// <summary>

@@ -128,6 +128,18 @@ namespace NzbDrone.Core.Test.ParserTests
             ConsoleTitleParser.RemoveRegionMetadata(postTitle).Should().Be(expected);
         }
 
+        // Custom formats match this text, so a format for "NSW", "NSP" or a region
+        // needs the tags that were removed to read the title (#285).
+        [TestCase("Pikmin.4.EUR.NSW-VENOM", "A.Game.EUR.NSW-VENOM")]
+        [TestCase("Pikmin.4.NSW-VENOM", "A.Game.NSW-VENOM")]
+        [TestCase("Pikmin 4 NSW-VENOM", "A Game NSW-VENOM")]
+        [TestCase("Celeste [NSP]", "A Game [NSP]")]
+        [TestCase("Celeste XCI HDR NSW-SUXXORS", "A Game XCI HDR NSW-SUXXORS")]
+        public void should_keep_the_console_tags_for_custom_formats(string postTitle, string expected)
+        {
+            Parser.Parser.ParseGameTitle(postTitle).SimpleReleaseTitle.Should().Be(expected);
+        }
+
         // Removing the tags must not be able to eat the whole name.
         [TestCase("EUR.NSW-VENOM")]
         [TestCase("NSW-VENOM")]
