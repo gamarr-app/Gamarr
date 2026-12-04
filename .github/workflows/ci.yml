@@ -365,13 +365,11 @@ jobs:
           retention-days: 7
 
   # The same tests against PostgreSQL, which nothing else in CI covers.
-  # Not part of "Build Complete" until it has a record of passing.
   integration-test-postgres:
     name: Integration Tests (PostgreSQL)
     runs-on: ubuntu-24.04
     needs: [backend-build]
     timeout-minutes: 30
-    continue-on-error: true
     services:
       postgres:
         image: postgres:17
@@ -534,13 +532,13 @@ jobs:
   build-complete:
     name: Build Complete
     runs-on: ubuntu-24.04
-    needs: [frontend-build, backend-build, frontend-test, unit-test-linux, unit-test-other, integration-test, automation-test, container-topology]
+    needs: [frontend-build, backend-build, frontend-test, unit-test-linux, unit-test-other, integration-test, integration-test-postgres, automation-test, container-topology]
     if: always()
     steps:
       - name: Check build status
         run: |
           failed=false
-          for result in "${{ needs.frontend-build.result }}" "${{ needs.backend-build.result }}" "${{ needs.frontend-test.result }}" "${{ needs.unit-test-linux.result }}" "${{ needs.unit-test-other.result }}" "${{ needs.integration-test.result }}" "${{ needs.automation-test.result }}" "${{ needs.container-topology.result }}"; do
+          for result in "${{ needs.frontend-build.result }}" "${{ needs.backend-build.result }}" "${{ needs.frontend-test.result }}" "${{ needs.unit-test-linux.result }}" "${{ needs.unit-test-other.result }}" "${{ needs.integration-test.result }}" "${{ needs.integration-test-postgres.result }}" "${{ needs.automation-test.result }}" "${{ needs.container-topology.result }}"; do
             if [[ "$result" != "success" ]]; then
               failed=true
             fi
