@@ -41,6 +41,7 @@
   "AddNewMessage": "Start typing the name of the game you want to add",
   "AddNewRestriction": "Add new restriction",
   "AddNotificationError": "Unable to add a new notification. Try again.",
+  "AddPlatform": "Add Platform",
   "AddPlatformRootFolder": "Add Platform Root Folder",
   "AddQualityProfile": "Add Quality Profile",
   "AddQualityProfileError": "Unable to add a new quality profile. Try again.",

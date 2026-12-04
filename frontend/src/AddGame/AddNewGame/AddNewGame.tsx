@@ -20,6 +20,7 @@ export type AddNewGameItem = Omit<
   AddNewGameSearchResultProps,
   | 'existingGameId'
   | 'isExistingGame'
+  | 'isInLibrary'
   | 'isSmallScreen'
   | 'gameFile'
   | 'gameRuntimeFormat'

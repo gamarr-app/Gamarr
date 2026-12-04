@@ -37,7 +37,10 @@ export interface AddNewGameSearchResultProps {
   images: Image[];
   platforms?: GamePlatform[];
   existingGameId?: number;
+  // In the library for every platform it ships on.
   isExistingGame: boolean;
+  // In the library for at least one platform.
+  isInLibrary: boolean;
   isExcluded?: boolean;
   isSmallScreen: boolean;
   monitored: boolean;
@@ -68,6 +71,7 @@ function AddNewGameSearchResult(props: AddNewGameSearchResultProps) {
     platforms,
     existingGameId,
     isExistingGame,
+    isInLibrary,
     isExcluded = false,
     isSmallScreen,
     monitored,
@@ -155,7 +159,7 @@ function AddNewGameSearchResult(props: AddNewGameSearchResultProps) {
 
             <div className={styles.icons}>
               <div>
-                {isExistingGame && (
+                {isInLibrary && (
                   <Icon
                     className={styles.alreadyExistsIcon}
                     name={icons.CHECK_CIRCLE}

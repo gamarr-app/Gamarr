@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { createSelector } from 'reselect';
 import { Error } from 'App/State/AppSectionState';
 import { GamePlatform, Image } from 'Game/Game';
 import platformOptions, { getUnambiguousPlatform } from 'Game/platformOptions';
+import usePrevious from 'Helpers/Hooks/usePrevious';
 import {
   addGame,
   AddGameState,
@@ -143,6 +144,35 @@ function AddNewGameModalContentConnector(
         : platformOptions,
     [uncoveredPlatforms]
   );
+
+  // The choices made for a partly added title are dictated by what is missing,
+  // not a preference, so put the remembered defaults back afterwards.
+  const [defaultsToRestore] = useState(() =>
+    uncoveredPlatforms
+      ? {
+          platform: platform?.value ?? 'unknown',
+          rootFolderPath: rootFolderPath?.value ?? '',
+        }
+      : null
+  );
+
+  useEffect(() => {
+    return () => {
+      if (defaultsToRestore) {
+        dispatch(setAddGameDefault(defaultsToRestore));
+      }
+    };
+  }, [dispatch, defaultsToRestore]);
+
+  // A title can stay addable for its other platforms after an add, so a
+  // successful add closes the dialog rather than the title becoming existing.
+  const wasAdding = usePrevious(isAdding);
+
+  useEffect(() => {
+    if (wasAdding && !isAdding && !addError) {
+      onModalClose();
+    }
+  }, [wasAdding, isAdding, addError, onModalClose]);
 
   const selectedPlatform = platform?.value;
   const firstUncovered = uncoveredPlatforms?.[0];

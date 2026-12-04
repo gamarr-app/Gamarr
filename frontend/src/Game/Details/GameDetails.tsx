@@ -65,6 +65,7 @@ import fonts from 'Styles/Variables/fonts';
 import sortByProp from 'Utilities/Array/sortByProp';
 import { findCommand, isCommandExecuting } from 'Utilities/Command';
 import formatRuntime from 'Utilities/Date/formatRuntime';
+import { getUncoveredPlatforms } from 'Utilities/Game/isExistingGame';
 import getPathWithUrlBase from 'Utilities/getPathWithUrlBase';
 import formatBytes from 'Utilities/Number/formatBytes';
 import {
@@ -72,6 +73,7 @@ import {
   unregisterPagePopulator,
 } from 'Utilities/pagePopulator';
 import translate from 'Utilities/String/translate';
+import AddGamePlatformModal from './AddGamePlatformModal';
 import GameComponentsTable from './Components/GameComponentsTable';
 import DlcList from './Dlc/DlcList';
 import GameDetailsLinks from './GameDetailsLinks';
@@ -229,6 +231,7 @@ function GameDetails({ gameId }: GameDetailsProps) {
   const [isEditGameModalOpen, setIsEditGameModalOpen] = useState(false);
   const [isDeleteGameModalOpen, setIsDeleteGameModalOpen] = useState(false);
   const [isGameHistoryModalOpen, setIsGameHistoryModalOpen] = useState(false);
+  const [isAddPlatformModalOpen, setIsAddPlatformModalOpen] = useState(false);
   const [titleRef, { width: titleWidth }] = useMeasure();
   const [overviewRef, { height: overviewHeight }] = useMeasure();
   const wasRefreshing = usePrevious(isRefreshing);
@@ -281,6 +284,14 @@ function GameDetails({ gameId }: GameDetailsProps) {
 
   const handleGameHistoryModalClose = useCallback(() => {
     setIsGameHistoryModalOpen(false);
+  }, []);
+
+  const handleAddPlatformPress = useCallback(() => {
+    setIsAddPlatformModalOpen(true);
+  }, []);
+
+  const handleAddPlatformModalClose = useCallback(() => {
+    setIsAddPlatformModalOpen(false);
   }, []);
 
   const handleMonitorTogglePress = useCallback(
@@ -531,6 +542,12 @@ function GameDetails({ gameId }: GameDetailsProps) {
 
   const { sizeOnDisk = 0 } = statistics;
 
+  const hasUncoveredPlatforms = !!getUncoveredPlatforms(
+    allGames,
+    game,
+    platforms
+  )?.length;
+
   const statusDetails = getGameStatusDetails(status);
 
   const fanartUrl = getFanartUrl(images);
@@ -590,6 +607,14 @@ function GameDetails({ gameId }: GameDetailsProps) {
           />
 
           <PageToolbarSeparator />
+
+          {hasUncoveredPlatforms ? (
+            <PageToolbarButton
+              label={translate('AddPlatform')}
+              iconName={icons.ADD}
+              onPress={handleAddPlatformPress}
+            />
+          ) : null}
 
           <PageToolbarButton
             label={translate('Edit')}
@@ -972,6 +997,12 @@ function GameDetails({ gameId }: GameDetailsProps) {
           isOpen={isGameHistoryModalOpen}
           gameId={id}
           onModalClose={handleGameHistoryModalClose}
+        />
+
+        <AddGamePlatformModal
+          isOpen={isAddPlatformModalOpen}
+          game={game}
+          onModalClose={handleAddPlatformModalClose}
         />
 
         <DeleteGameModal

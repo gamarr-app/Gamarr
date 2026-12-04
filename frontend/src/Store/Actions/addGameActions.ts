@@ -6,6 +6,7 @@ import AppState from 'App/State/AppState';
 import { createThunk, handleThunks } from 'Store/thunks';
 import createAjaxRequest from 'Utilities/createAjaxRequest';
 import getNewGame, { NewGamePayload } from 'Utilities/Game/getNewGame';
+import isExistingGame from 'Utilities/Game/isExistingGame';
 import getSectionState from 'Utilities/State/getSectionState';
 import updateSectionState from 'Utilities/State/updateSectionState';
 import { set, update, updateItem } from './baseActions';
@@ -85,6 +86,12 @@ interface LookupGamePayload {
 interface AddGamePayload extends NewGamePayload {
   igdbId: number;
   steamAppId?: number;
+}
+
+interface AddableGame {
+  igdbId: number;
+  steamAppId?: number;
+  collection?: { igdbId: number };
 }
 
 interface SetAddGameValuePayload {
@@ -175,7 +182,11 @@ export const actionHandlers = handleThunks({
 
     const igdbId = payload.igdbId;
     const steamAppId = payload.steamAppId;
-    const items = getState().addGame.items;
+    const libraryGames = getState().games.items;
+
+    // Adding another platform from a game's own page has no search result, the
+    // library entry identifies the title just as well.
+    const items: AddableGame[] = [...getState().addGame.items, ...libraryGames];
 
     // Find by igdbId if available, otherwise by steamAppId
     let foundGame =
@@ -197,10 +208,15 @@ export const actionHandlers = handleThunks({
       return;
     }
 
+    const isInLibrary = isExistingGame(libraryGames, foundGame);
+
+    // A title already in the library carries its existing entry's path, the new
+    // entry gets its own from the chosen root folder.
     const gameWithId = {
       ..._.cloneDeep(foundGame),
       id: 0,
-    } as typeof foundGame & { id: number; collection?: { igdbId: number } };
+      path: undefined,
+    };
     const newGame = getNewGame(gameWithId, payload);
 
     const promise = createAjaxRequest({
@@ -233,7 +249,11 @@ export const actionHandlers = handleThunks({
 
         const actions = [
           updateItem({ section: 'games', ...data }),
-          updateItem({ section: 'addGame', ...updatedItem }),
+          updateItem({
+            section: 'addGame',
+            updateOnly: true,
+            ...updatedItem,
+          }),
 
           set({
             section,
@@ -243,7 +263,8 @@ export const actionHandlers = handleThunks({
           }),
         ];
 
-        if (!newGame.collection) {
+        // Another platform of an owned title doesn't fill a gap in a collection
+        if (!newGame.collection || isInLibrary) {
           dispatch(batchActions(actions));
           return;
         }
