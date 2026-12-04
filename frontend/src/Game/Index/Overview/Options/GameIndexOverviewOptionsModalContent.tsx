@@ -48,6 +48,7 @@ function GameIndexOverviewOptionsModalContent(
     detailedProgressBar,
     size,
     showMonitored,
+    showPlatform,
     showStudio,
     showQualityProfile,
     showAdded,
@@ -104,6 +105,17 @@ function GameIndexOverviewOptionsModalContent(
               type={inputTypes.CHECK}
               name="showMonitored"
               value={showMonitored}
+              onChange={onOverviewOptionChange}
+            />
+          </FormGroup>
+
+          <FormGroup>
+            <FormLabel>{translate('ShowPlatform')}</FormLabel>
+
+            <FormInputGroup
+              type={inputTypes.CHECK}
+              name="showPlatform"
+              value={showPlatform}
               onChange={onOverviewOptionChange}
             />
           </FormGroup>

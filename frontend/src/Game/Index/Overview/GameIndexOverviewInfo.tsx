@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { IconName } from 'Components/Icon';
+import platformLabel from 'Game/platformLabel';
 import { icons } from 'Helpers/Props';
 import createUISettingsSelector from 'Store/Selectors/createUISettingsSelector';
 import dimensions from 'Styles/Variables/dimensions';
@@ -9,6 +10,7 @@ import UiSettings from 'typings/Settings/UiSettings';
 import formatDateTime from 'Utilities/Date/formatDateTime';
 import getRelativeDate from 'Utilities/Date/getRelativeDate';
 import formatBytes from 'Utilities/Number/formatBytes';
+import translate from 'Utilities/String/translate';
 import GameIndexOverviewInfoRow from './GameIndexOverviewInfoRow';
 import styles from './GameIndexOverviewInfo.css';
 
@@ -26,6 +28,7 @@ interface RowInfoProps {
 
 interface GameIndexOverviewInfoProps {
   height: number;
+  showPlatform: boolean;
   showStudio: boolean;
   showMonitored: boolean;
   showQualityProfile: boolean;
@@ -34,6 +37,7 @@ interface GameIndexOverviewInfoProps {
   showSizeOnDisk: boolean;
   showVersion: boolean;
   monitored: boolean;
+  platform?: string;
   studio?: string;
   qualityProfile?: QualityProfile;
   added?: string;
@@ -52,6 +56,11 @@ const rows = [
     name: 'monitored',
     showProp: 'showMonitored',
     valueProp: 'monitored',
+  },
+  {
+    name: 'platform',
+    showProp: 'showPlatform',
+    valueProp: 'platform',
   },
   {
     name: 'studio',
@@ -99,6 +108,14 @@ function getInfoRowProps(
       title: monitoredText,
       iconName: props.monitored ? icons.MONITORED : icons.UNMONITORED,
       label: monitoredText,
+    };
+  }
+
+  if (name === 'platform') {
+    return {
+      title: translate('Platform'),
+      iconName: icons.SYSTEM,
+      label: platformLabel(props.platform),
     };
   }
 

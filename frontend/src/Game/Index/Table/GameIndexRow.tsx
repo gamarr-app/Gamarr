@@ -20,6 +20,7 @@ import { Statistics } from 'Game/Game';
 import GamePopularityIndex from 'Game/GamePopularityIndex';
 import GameTitleLink from 'Game/GameTitleLink';
 import createGameIndexItemSelector from 'Game/Index/createGameIndexItemSelector';
+import platformLabel from 'Game/platformLabel';
 import { icons, kinds } from 'Helpers/Props';
 import { executeCommand } from 'Store/Actions/commandActions';
 import createUISettingsSelector from 'Store/Selectors/createUISettingsSelector';
@@ -59,6 +60,7 @@ function GameIndexRow(props: GameIndexRowProps) {
     titleSlug,
     title,
     collection,
+    platform,
     studio,
     status,
     originalLanguage,
@@ -190,6 +192,14 @@ function GameIndexRow(props: GameIndexRowProps) {
           return (
             <VirtualTableRowCell key={name} className={styles[name]}>
               {collection ? collection.title : null}
+            </VirtualTableRowCell>
+          );
+        }
+
+        if (name === 'platform') {
+          return (
+            <VirtualTableRowCell key={name} className={styles[name]}>
+              {platformLabel(platform)}
             </VirtualTableRowCell>
           );
         }

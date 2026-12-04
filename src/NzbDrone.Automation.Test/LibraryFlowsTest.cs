@@ -106,6 +106,9 @@ namespace NzbDrone.Automation.Test
             await Expect(Page.GetByRole(AriaRole.Link, new () { Name = "Portal 2", Exact = true })).ToHaveCountAsync(1);
             await Expect(Page.GetByRole(AriaRole.Link, new () { Name = "Half-Life 2", Exact = true })).ToHaveCountAsync(1);
 
+            // The platform tells the two Elden Ring entries apart.
+            await Expect(Page.GetByText("PlayStation", new () { Exact = true })).ToHaveCountAsync(1);
+
             await TakeScreenshotAsync("index_table");
         }
 

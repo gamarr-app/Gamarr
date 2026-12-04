@@ -233,7 +233,8 @@ namespace NzbDrone.Automation.Test
         {
             await NavigateToAsync("/this-route-does-not-exist");
 
-            // Should show a not found page or redirect
+            await Expect(Page.GetByText("You must be lost")).ToBeVisibleAsync(new () { Timeout = 60000 });
+
             await TakeScreenshotAsync("not_found_page");
         }
 

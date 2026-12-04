@@ -20,6 +20,7 @@ const black = '#000';
 const white = '#fff';
 const offWhite = '#FDF8EC';
 const lightWheat = '#F5EED6';
+const mossGreen = '#4A7C2A';
 
 const light: Theme = {
   textColor: inkBlack,
@@ -31,7 +32,7 @@ const light: Theme = {
   offWhite,
   primaryColor: darkCyan,
   selectedColor: goldenOrange,
-  successColor: darkCyan,
+  successColor: mossGreen,
   dangerColor: oxidizedIron,
   warningColor: burntCaramel,
   infoColor: darkCyan,

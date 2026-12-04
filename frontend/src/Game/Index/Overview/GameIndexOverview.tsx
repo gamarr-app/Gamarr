@@ -78,6 +78,7 @@ function GameIndexOverview(props: GameIndexOverviewProps) {
     isAvailable,
     igdbSlug,
     steamAppId,
+    platform,
     studio,
     added,
     youTubeTrailerId,
@@ -258,6 +259,7 @@ function GameIndexOverview(props: GameIndexOverviewProps) {
               height={overviewHeight}
               monitored={monitored}
               qualityProfile={qualityProfile}
+              platform={platform}
               studio={studio}
               sizeOnDisk={sizeOnDisk}
               version={game.gameFile?.version}

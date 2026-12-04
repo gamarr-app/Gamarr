@@ -25,6 +25,7 @@
 }
 
 .originalLanguage,
+.platform,
 .qualityProfileId {
   composes: headerCell from '~Components/Table/VirtualTableHeaderCell.css';
 
@@ -60,6 +61,12 @@
   composes: headerCell from '~Components/Table/VirtualTableHeaderCell.css';
 
   flex: 0 0 90px;
+}
+
+.version {
+  composes: headerCell from '~Components/Table/VirtualTableHeaderCell.css';
+
+  flex: 0 0 100px;
 }
 
 .year {
