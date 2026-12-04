@@ -204,9 +204,9 @@ function MetadataOptions({
                 {noIntroStatus.sources.map((source) => {
                   const version = source.catalogVersion ?? 'unknown version';
                   const synced = source.lastSuccessfulSync
-                    ? new Date(source.lastSuccessfulSync).toLocaleString()
+                    ? `synced ${new Date(source.lastSuccessfulSync).toLocaleString()}`
                     : 'never synced';
-                  const status = `${source.name}: ${version}, ${source.entryCount} entries, synced ${synced}`;
+                  const status = `${source.name}: ${version}, ${source.entryCount} entries, ${synced}`;
 
                   return (
                     <div key={source.id}>

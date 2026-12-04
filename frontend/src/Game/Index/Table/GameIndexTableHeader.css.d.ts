@@ -16,6 +16,7 @@ interface CssExports {
   'originalTitle': string;
   'path': string;
   'physicalRelease': string;
+  'platform': string;
   'popularity': string;
   'qualityProfileId': string;
   'releaseDate': string;
@@ -26,6 +27,7 @@ interface CssExports {
   'status': string;
   'studio': string;
   'tags': string;
+  'version': string;
   'year': string;
 }
 export const cssExports: CssExports;

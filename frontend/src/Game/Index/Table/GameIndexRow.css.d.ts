@@ -19,6 +19,7 @@ interface CssExports {
   'originalTitle': string;
   'path': string;
   'physicalRelease': string;
+  'platform': string;
   'popularity': string;
   'qualityProfileId': string;
   'releaseDate': string;

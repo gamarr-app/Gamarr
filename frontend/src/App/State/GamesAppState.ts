@@ -34,6 +34,7 @@ export interface GameIndexAppState {
     detailedProgressBar: boolean;
     size: string;
     showMonitored: boolean;
+    showPlatform: boolean;
     showStudio: boolean;
     showQualityProfile: boolean;
     showAdded: boolean;

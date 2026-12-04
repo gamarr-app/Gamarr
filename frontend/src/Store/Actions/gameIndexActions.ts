@@ -92,6 +92,7 @@ export const defaultState = {
     detailedProgressBar: false,
     size: 'medium',
     showMonitored: true,
+    showPlatform: true,
     showStudio: true,
     showQualityProfile: true,
     showAdded: false,
@@ -140,6 +141,12 @@ export const defaultState = {
       label: () => translate('Collection'),
       isSortable: true,
       isVisible: false,
+    },
+    {
+      name: 'platform',
+      label: () => translate('Platform'),
+      isSortable: true,
+      isVisible: true,
     },
     {
       name: 'studio',
