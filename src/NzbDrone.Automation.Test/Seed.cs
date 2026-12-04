@@ -23,7 +23,7 @@ namespace NzbDrone.Automation.Test
         public static async Task<int> AddRootFolderAsync(GamarrApi api, string path)
         {
             var created = await api.PostAsync("rootfolder", new JsonObject { ["path"] = path });
-            return created["id"]!.GetValue<int>();
+            return created["id"].GetValue<int>();
         }
 
         public static async Task AddPlatformRootFolderAsync(GamarrApi api, string platform, string path)
@@ -50,15 +50,15 @@ namespace NzbDrone.Automation.Test
                 }
             });
 
-            return created["id"]!.GetValue<int>();
+            return created["id"].GetValue<int>();
         }
 
         /// <summary>Clones the built-in "Any" profile under a new name, scoring the custom format.</summary>
         public static async Task<int> AddQualityProfileAsync(GamarrApi api, string name, int customFormatId, params string[] preferredPlatforms)
         {
             var profiles = (await api.GetAsync("qualityprofile")).AsArray();
-            var template = profiles.First(p => p!["name"]!.GetValue<string>() == "Any")!.AsObject();
-            var clone = JsonNode.Parse(template.ToJsonString())!.AsObject();
+            var template = profiles.First(p => p["name"].GetValue<string>() == "Any").AsObject();
+            var clone = JsonNode.Parse(template.ToJsonString()).AsObject();
 
             clone.Remove("id");
             clone["name"] = name;
@@ -72,13 +72,13 @@ namespace NzbDrone.Automation.Test
 
             clone["preferredPlatforms"] = platforms;
 
-            var formatItems = clone["formatItems"]!.AsArray();
-            var item = formatItems.FirstOrDefault(f => f!["format"]!.GetValue<int>() == customFormatId);
+            var formatItems = clone["formatItems"].AsArray();
+            var item = formatItems.FirstOrDefault(f => f["format"].GetValue<int>() == customFormatId);
             Assert.That(item, Is.Not.Null, "The new custom format should be listed on a cloned profile");
-            item!["score"] = 100;
+            item["score"] = 100;
 
             var created = await api.PostAsync("qualityprofile", clone);
-            return created["id"]!.GetValue<int>();
+            return created["id"].GetValue<int>();
         }
 
         /// <summary>
@@ -88,10 +88,10 @@ namespace NzbDrone.Automation.Test
         public static async Task<JsonNode> AddGameAsync(GamarrApi api, string term, int igdbId, string platform, string rootFolderPath, int qualityProfileId)
         {
             var results = (await api.GetAsync($"game/lookup?term={Uri.EscapeDataString(term)}")).AsArray();
-            var match = results.FirstOrDefault(r => r!["igdbId"]!.GetValue<int>() == igdbId);
+            var match = results.FirstOrDefault(r => r["igdbId"].GetValue<int>() == igdbId);
             Assert.That(match, Is.Not.Null, $"Mock lookup for '{term}' should return igdb id {igdbId}");
 
-            var game = JsonNode.Parse(match!.ToJsonString())!.AsObject();
+            var game = JsonNode.Parse(match.ToJsonString()).AsObject();
             game["platform"] = platform;
             game["rootFolderPath"] = rootFolderPath;
             game["qualityProfileId"] = qualityProfileId;
@@ -107,7 +107,7 @@ namespace NzbDrone.Automation.Test
         /// <summary>The games in the library, as the API returns them.</summary>
         public static async Task<List<JsonNode>> GamesAsync(GamarrApi api)
         {
-            return (await api.GetAsync("game")).AsArray().Select(g => g!).ToList();
+            return (await api.GetAsync("game")).AsArray().ToList();
         }
     }
 }

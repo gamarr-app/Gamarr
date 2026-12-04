@@ -29,7 +29,7 @@ namespace NzbDrone.Automation.Test
         private async Task<JsonNode> ProfileAsync(string name)
         {
             var profiles = (await Api.GetAsync("qualityprofile")).AsArray();
-            return profiles.FirstOrDefault(p => p!["name"]!.GetValue<string>() == name);
+            return profiles.FirstOrDefault(p => p["name"].GetValue<string>() == name);
         }
 
         private ILocator ProfileCard(string name)
@@ -64,7 +64,7 @@ namespace NzbDrone.Automation.Test
             await Expect(modal).ToHaveCountAsync(0);
 
             var saved = await ProfileAsync(Seed.ProfileName);
-            Assert.That(saved!["preferredPlatforms"]!.AsArray().Select(p => p!.GetValue<string>()), Is.EqualTo(new[] { "pc", "playStation" }));
+            Assert.That(saved["preferredPlatforms"].AsArray().Select(p => p.GetValue<string>()), Is.EqualTo(new[] { "pc", "playStation" }));
 
             await Page.ReloadAsync(new () { WaitUntil = WaitUntilState.Commit });
             await WaitForNoSpinner();

@@ -27,7 +27,7 @@ namespace NzbDrone.Automation.Test
             // Renaming is off by default, and the preview says so instead of listing files.
             var naming = await Api.GetAsync("config/naming");
             naming["renameGames"] = true;
-            await Api.PutAsync($"config/naming/{naming["id"]!.GetValue<int>()}", naming);
+            await Api.PutAsync($"config/naming/{naming["id"].GetValue<int>()}", naming);
 
             // The file exists before the game does, so the first scan after the
             // add picks it up.
@@ -36,8 +36,8 @@ namespace NzbDrone.Automation.Test
             await File.WriteAllBytesAsync(Path.Combine(gameFolder, FileName), new byte[4096]);
 
             var added = await Seed.AddGameAsync(Api, "Elden Ring", 119171, "playStation", library, profileId);
-            var gameId = added["id"]!.GetValue<int>();
-            _titleSlug = added["titleSlug"]!.GetValue<string>();
+            var gameId = added["id"].GetValue<int>();
+            _titleSlug = added["titleSlug"].GetValue<string>();
 
             await Api.PostAsync("command", new JsonObject { ["name"] = "RescanGame", ["gameId"] = gameId });
 
