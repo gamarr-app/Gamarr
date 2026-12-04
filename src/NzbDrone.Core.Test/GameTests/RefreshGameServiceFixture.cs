@@ -101,6 +101,20 @@ namespace NzbDrone.Core.Test.GameTests
         }
 
         [Test]
+        public void should_update_platforms()
+        {
+            var newGameInfo = _game.JsonClone();
+            newGameInfo.Platforms = new List<GamePlatform> { new GamePlatform { Family = PlatformFamily.NintendoSwitch } };
+
+            GivenNewGameInfo(newGameInfo);
+
+            Subject.Execute(new RefreshGameCommand(new List<int> { _game.Id }));
+
+            Mocker.GetMock<IGameMetadataService>()
+                .Verify(v => v.Upsert(It.Is<GameMetadata>(s => s.Platforms.Count == 1 && s.Platforms[0].Family == PlatformFamily.NintendoSwitch)));
+        }
+
+        [Test]
         public void should_mark_as_deleted_if_igdb_id_not_found()
         {
             Subject.Execute(new RefreshGameCommand(new List<int> { _game.Id }));

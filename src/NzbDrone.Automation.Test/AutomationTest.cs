@@ -246,6 +246,26 @@ namespace NzbDrone.Automation.Test
             await WaitForNoSpinner();
         }
 
+        /// <summary>The closed dropdown of a form field, showing its selected value.</summary>
+        protected ILocator Dropdown(ILocator form, string label)
+        {
+            return form.Locator("div[class*='FormGroup-group']")
+                       .Filter(new () { Has = Page.GetByText(label, new () { Exact = true }) })
+                       .Locator("button[class*='EnhancedSelectInput']");
+        }
+
+        protected ILocator DropdownOption(string option)
+        {
+            return Page.Locator("div[class*='EnhancedSelectInput-optionsContainer']").GetByText(option, new () { Exact = true });
+        }
+
+        protected async Task SelectAsync(ILocator form, string label, string option)
+        {
+            await Dropdown(form, label).ClickAsync();
+            await DropdownOption(option).ClickAsync();
+            await Expect(Dropdown(form, label)).ToContainTextAsync(option);
+        }
+
         protected async Task TakeScreenshotAsync(string name)
         {
             // A screenshot that cannot be written is a failure: the images are

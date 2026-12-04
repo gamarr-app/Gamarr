@@ -28,12 +28,12 @@ namespace NzbDrone.Automation.Test
 
         private ILocator Title(string title)
         {
-            return Page.GetByRole(AriaRole.Link, new () { Name = title, Exact = true });
+            return Page.GetByRole(AriaRole.Button, new () { Name = title, Exact = true });
         }
 
         private async Task OpenFilterMenuAsync()
         {
-            await Page.GetByRole(AriaRole.Button, new () { Name = "Filter", Exact = true }).ClickAsync();
+            await Page.GetByRole(AriaRole.Button, new () { Name = "Filter ▾", Exact = true }).ClickAsync();
         }
 
         [Test]
@@ -85,11 +85,11 @@ namespace NzbDrone.Automation.Test
 
             // Back to everything, then pick the saved filter from the menu.
             await OpenFilterMenuAsync();
-            await Page.GetByRole(AriaRole.Menuitem, new () { Name = "All", Exact = true }).ClickAsync();
+            await Page.GetByRole(AriaRole.Menuitemradio, new () { Name = "All", Exact = true }).ClickAsync();
             await Expect(Title("Half-Life 2").First).ToBeVisibleAsync();
 
             await OpenFilterMenuAsync();
-            await Page.GetByRole(AriaRole.Menuitem, new () { Name = FilterLabel, Exact = true }).ClickAsync();
+            await Page.GetByRole(AriaRole.Menuitemradio, new () { Name = FilterLabel, Exact = true }).ClickAsync();
 
             await Expect(Title("Half-Life 2")).ToHaveCountAsync(0);
             await Expect(Title("Portal").First).ToBeVisibleAsync();

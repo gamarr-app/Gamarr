@@ -877,7 +877,7 @@ function GameDetails({ gameId }: GameDetailsProps) {
                   </InfoLabel>
                 ) : null}
 
-                {developer && !isSmallScreen ? (
+                {developer && developer !== studio && !isSmallScreen ? (
                   <InfoLabel
                     className={styles.detailsInfoLabel}
                     name={translate('Developer')}

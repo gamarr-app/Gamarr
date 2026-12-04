@@ -32,6 +32,21 @@ namespace NzbDrone.Core.Test.GameTests.GameMetadataRepositoryTests
         }
 
         [Test]
+        public void should_store_platforms()
+        {
+            _metadataList[0].Platforms = new List<GamePlatform>
+            {
+                new GamePlatform { IgdbId = 6, Name = "PC (Microsoft Windows)", Family = PlatformFamily.PC },
+                new GamePlatform { IgdbId = 130, Name = "Nintendo Switch", Family = PlatformFamily.NintendoSwitch }
+            };
+
+            _gameMetadataRepo.UpsertMany(_metadataList);
+
+            var stored = AllStoredModels.Single(m => m.IgdbId == _metadataList[0].IgdbId);
+            stored.Platforms.Should().Equal(_metadataList[0].Platforms);
+        }
+
+        [Test]
         public void upsert_many_should_upsert_existing_with_id_0()
         {
             var clone = _metadataList.JsonClone();

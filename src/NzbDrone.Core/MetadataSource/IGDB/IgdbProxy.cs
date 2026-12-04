@@ -947,15 +947,15 @@ namespace NzbDrone.Core.MetadataSource.IGDB
             // Age rating / Certification
             if (resource.AgeRatings != null)
             {
-                // Only use known rating organizations (1-7)
-                var knownRatings = resource.AgeRatings.Where(ar => ar.Category >= 1 && ar.Category <= 7).ToList();
+                // Only use known rating organizations (1-7) and ratings
+                var knownRatings = resource.AgeRatings.Where(ar => ar.Category >= 1 && ar.Category <= 7 && ar.GetRatingName() != null).ToList();
                 var esrbRating = knownRatings.FirstOrDefault(ar => ar.Category == 1);
                 var pegiRating = knownRatings.FirstOrDefault(ar => ar.Category == 2);
 
                 var selectedRating = esrbRating ?? pegiRating ?? knownRatings.FirstOrDefault();
                 if (selectedRating != null)
                 {
-                    game.Certification = $"{selectedRating.GetRatingOrganization()}-{selectedRating.Rating}";
+                    game.Certification = $"{selectedRating.GetRatingOrganization()}-{selectedRating.GetRatingName()}";
                 }
             }
 
