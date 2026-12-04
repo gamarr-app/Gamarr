@@ -57,7 +57,6 @@ function DiscoverGameConnector({
             sortDirection: 'ascending' | 'descending';
             selectedFilterKey: string | number;
             filters: Filter[];
-            customFilters?: CustomFilter[];
             isFetching: boolean;
             isPopulated: boolean;
             error?: object | null;
@@ -66,6 +65,7 @@ function DiscoverGameConnector({
           const gamesTyped = games as {
             items: Array<{ id: number; igdbId: number; sortTitle: string }>;
             totalItems: number;
+            customFilters?: CustomFilter[];
             isFetching?: boolean;
             isPopulated?: boolean;
             error?: object | null;
@@ -86,7 +86,9 @@ function DiscoverGameConnector({
             sortDirection: discoverGameTyped.sortDirection,
             selectedFilterKey: discoverGameTyped.selectedFilterKey,
             filters: discoverGameTyped.filters,
-            customFilters: discoverGameTyped.customFilters || [],
+            // Saved filters live in their own section; only the collection
+            // selector merges them in.
+            customFilters: gamesTyped.customFilters ?? [],
             isSyncingLists,
             isSmallScreen: dimensionsState.isSmallScreen,
           };
