@@ -439,14 +439,10 @@ jobs:
             --logger "trx;LogFileName=external-automation-test-results.trx" \
             --results-directory ./test-results
 
-      # Seeded user-flow tests (library import, add new, settings, files). They
-      # are new and unproven, so a failure here must not fail the job. Once they
-      # pass reliably, drop continue-on-error and the FlowAutomationTest
-      # exclusion from the blocking filter above to make them blocking. Same
-      # offline setup as the blocking step: mock metadata, no network.
+      # Seeded user-flow tests (library import, add new, settings, files). Same
+      # offline setup as the first step: mock metadata, no network.
       - name: Run Flow Automation Tests
         if: ${{ !cancelled() }}
-        continue-on-error: true
         run: |
           sudo unshare --net -- bash -c '
             ip link set lo up
