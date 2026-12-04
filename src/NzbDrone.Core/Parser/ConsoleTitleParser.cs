@@ -48,7 +48,7 @@ namespace NzbDrone.Core.Parser
         // discriminator QualityParser's trailing demo tier already uses for the
         // bare words DEMO/TRIAL/PREVIEW.
         private const string RegionPlatformToken =
-            @"(?-i:EUR|USA|JPN|JAP|ASIA|KOR|CHN|TWN|HKG|LATAM|PAL|NTSC(?:[._-]?[UJC])?|NSW|NSP|NSZ|XCI|NUP|WUX|WUD|CIA)";
+            @"(?-i:EUR|USA|JPN|JAP|ASIA|KOR|CHN|TWN|HKG|LATAM|PAL|NTSC(?:[._-]?[UJC])?|NSW|NSP|NSZ|XCI|NUP|WUX|WUD|CIA|PS[1-5]|PSX|PSP|PSV(?:ITA)?|XBOX(?:360|ONE)?|X360|WIIU?|WiiU|3DS|NDS|GBA)";
 
         // The scene tags that are conventionally written in MIXED case, so the
         // all-caps rule below cannot see them: "iNTERNAL", "MULTi5", "MULTi",
