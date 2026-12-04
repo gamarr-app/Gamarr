@@ -219,6 +219,23 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# Runtime pin: the .NET runtime and the Microsoft.Extensions/AspNetCore packages
+# are patched together under one version number. Dependabot bumps the packages but
+# not RuntimeFrameworkVersion, so the pin once shipped four security patches late.
+# ---------------------------------------------------------------------------
+runtime_pin=$(sed -n 's:.*<RuntimeFrameworkVersion>\([0-9.]*\)</RuntimeFrameworkVersion>.*:\1:p' "$REPO_ROOT/src/Directory.Build.props" | head -n1)
+newest_package=$(grep -rhoE 'Include="Microsoft\.(Extensions|AspNetCore)\.[A-Za-z.]+" Version="[0-9.]+"' "$REPO_ROOT/src" --include='*.csproj' |
+  sed 's/.*Version="\([0-9.]*\)"/\1/' | sort -V | tail -n1)
+
+if [[ -z $runtime_pin || -z $newest_package ]]; then
+  fail "could not read RuntimeFrameworkVersion or the Microsoft.* package versions"
+elif [[ $(printf '%s\n%s\n' "$runtime_pin" "$newest_package" | sort -V | tail -n1) != "$runtime_pin" ]]; then
+  fail "RuntimeFrameworkVersion is $runtime_pin but the Microsoft.* packages are on $newest_package: raise the pin in src/Directory.Build.props"
+else
+  pass "the .NET runtime pin ($runtime_pin) is as new as the Microsoft.* packages ($newest_package)"
+fi
+
+# ---------------------------------------------------------------------------
 if [[ $failures -gt 0 ]]; then
   printf '\ncontainer topology: FAILED (%d problem(s))\n' "$failures" >&2
   exit 1
