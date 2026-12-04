@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router';
 import NotFound from 'Components/NotFound';
 import usePrevious from 'Helpers/Hooks/usePrevious';
 import createAllGamesSelector from 'Store/Selectors/createAllGamesSelector';
+import findGameIndexBySlug from 'Utilities/Game/findGameIndexBySlug';
 import translate from 'Utilities/String/translate';
 import GameDetails from './GameDetails';
 
@@ -12,7 +13,7 @@ function GameDetailsPage() {
   const { titleSlug } = useParams<{ titleSlug: string }>();
   const navigate = useNavigate();
 
-  const gameIndex = allGames.findIndex((game) => game.titleSlug === titleSlug);
+  const gameIndex = findGameIndexBySlug(allGames, titleSlug);
 
   const previousIndex = usePrevious(gameIndex);
 
