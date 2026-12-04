@@ -65,7 +65,7 @@ namespace NzbDrone.Automation.Test
             await Expect(modal).Not.ToContainTextAsync("No files needed renaming");
             await Expect(modal).Not.ToContainTextAsync("Renaming is disabled");
 
-            var paths = modal.Locator("span[class*='OrganizePreviewRow/path']");
+            var paths = modal.Locator("span[class*='OrganizePreviewRow-path']");
             await Expect(paths).ToHaveCountAsync(2);
             await Expect(paths.First).ToContainTextAsync(FileName);
             await Expect(paths.Nth(1)).Not.ToContainTextAsync(FileName);

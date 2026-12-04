@@ -26,6 +26,9 @@ namespace NzbDrone.Automation.Test
         /// </summary>
         protected static string ScreenshotDirectory => Path.Combine(TestContext.CurrentContext.TestDirectory, "screenshots");
         protected List<string> ConsoleErrors { get; private set; } = new ();
+
+        /// <summary>Every console message and page error of the current test, kept for failure diagnostics.</summary>
+        protected List<string> ConsoleLog { get; private set; } = new ();
         protected const string BaseUrl = "http://localhost:6767";
 
         /// <summary>
@@ -110,10 +113,13 @@ namespace NzbDrone.Automation.Test
         public async Task TestSetup()
         {
             ConsoleErrors.Clear();
+            ConsoleLog.Clear();
 
             // Listen for console errors (but ignore certain expected errors)
             Page.Console += (_, msg) =>
             {
+                ConsoleLog.Add($"{msg.Type}: {msg.Text}");
+
                 if (msg.Type == "error")
                 {
                     // Ignore React development warnings that come through as console errors
@@ -157,6 +163,7 @@ namespace NzbDrone.Automation.Test
             // Listen for page errors (uncaught exceptions)
             Page.PageError += (_, error) =>
             {
+                ConsoleLog.Add($"pageerror: {error}");
                 ConsoleErrors.Add(error);
             };
 
@@ -171,6 +178,18 @@ namespace NzbDrone.Automation.Test
         [TearDown]
         public async Task TestTearDown()
         {
+            // A failed test leaves what the browser saw: the page, its markup
+            // and everything it logged, so the next run can say why.
+            if (TestContext.CurrentContext.Result.Outcome.Status == NUnit.Framework.Interfaces.TestStatus.Failed)
+            {
+                Directory.CreateDirectory(ScreenshotDirectory);
+                var failedName = TestContext.CurrentContext.Test.Name;
+
+                await Page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(ScreenshotDirectory, $"{failedName}_FAILED.png") });
+                await File.WriteAllTextAsync(Path.Combine(ScreenshotDirectory, $"{failedName}_FAILED.html"), await Page.ContentAsync());
+                await File.WriteAllLinesAsync(Path.Combine(ScreenshotDirectory, $"{failedName}_FAILED_console.txt"), ConsoleLog.Prepend($"url: {Page.Url}"));
+            }
+
             if (ConsoleErrors.Count > 0)
             {
                 Directory.CreateDirectory(ScreenshotDirectory);

@@ -129,7 +129,7 @@ namespace NzbDrone.Automation.Test
 
             await NavigateToAsync($"/game/{game["titleSlug"].GetValue<string>()}");
 
-            await Expect(Page.Locator("div[class*='GameDetails/title']").First).ToContainTextAsync("Portal 2");
+            await Expect(Page.Locator("div[class*='GameDetails-title']").First).ToContainTextAsync("Portal 2");
             await Expect(Page.GetByText(Seed.ProfileName, new () { Exact = true }).First).ToBeVisibleAsync();
             await Expect(Page.GetByText(game["path"].GetValue<string>(), new () { Exact = true }).First).ToBeVisibleAsync();
 
@@ -144,11 +144,11 @@ namespace NzbDrone.Automation.Test
 
             await Page.Locator("input[class*='searchInput']").FillAsync("Elden Ring");
 
-            // Owned on PC and PlayStation, shipped on Xbox as well: not "already
-            // in your library" yet, so it can still be added.
-            var result = Page.Locator("div[class*='AddNewGameSearchResult/searchResult']").Filter(new () { HasText = "Elden Ring" });
+            // Owned on PC and PlayStation, shipped on Xbox as well: flagged as in
+            // the library, but still addable for the platform that is missing.
+            var result = Page.Locator("div[class*='AddNewGameSearchResult-searchResult']").Filter(new () { HasText = "Elden Ring" });
             await Expect(result).ToHaveCountAsync(1);
-            await Expect(result.Locator("[title='Already in your library']")).ToHaveCountAsync(0);
+            await Expect(result.Locator("[title='Already in your library']")).ToHaveCountAsync(1);
 
             await TakeScreenshotAsync("add_new_partly_owned");
 
@@ -167,8 +167,8 @@ namespace NzbDrone.Automation.Test
 
             await modal.GetByRole(AriaRole.Button, new () { Name = "Add Game", Exact = true }).ClickAsync();
 
-            // All three platforms are covered now.
-            await Expect(result.Locator("[title='Already in your library']")).ToHaveCountAsync(1);
+            // A successful add closes the dialog; all three platforms are covered now.
+            await Expect(modal).ToHaveCountAsync(0);
 
             var xbox = await Seed.GamesAsync(Api);
             var eldenRings = xbox.Where(g => g["igdbId"].GetValue<int>() == EldenRing).ToList();
@@ -179,6 +179,43 @@ namespace NzbDrone.Automation.Test
 
         [Test]
         [Order(6)]
+        public async Task Add_Platform_Button_Adds_Another_Platform_From_The_Game_Page()
+        {
+            var game = await FindGameAsync(Portal2);
+
+            await NavigateToAsync($"/game/{game["titleSlug"].GetValue<string>()}");
+
+            // Owned on PC only, while the title also ships on other platforms.
+            await Page.GetByTitle("Add Platform", new () { Exact = true }).First.ClickAsync();
+
+            var modal = Page.Locator("div[class*='modalContainer']");
+            var platform = modal.Locator("select[name='platform']");
+
+            await Expect(modal).ToContainTextAsync("Portal 2");
+            await Expect(platform).ToBeVisibleAsync();
+
+            // The platform the library already covers is not offered, and the
+            // dialog opens on one that is.
+            await Expect(platform.Locator("option", new () { HasText = "PC (Windows)" })).ToHaveCountAsync(0);
+            await Expect(platform.Locator("option", new () { HasText = "Any" })).ToHaveCountAsync(0);
+            await Expect(platform).ToHaveValueAsync("xbox");
+
+            await modal.Locator("select[name='qualityProfileId']").SelectOptionAsync(new SelectOptionValue { Label = Seed.ProfileName });
+
+            await TakeScreenshotAsync("add_platform_dialog");
+
+            await modal.GetByRole(AriaRole.Button, new () { Name = "Add Game", Exact = true }).ClickAsync();
+            await Expect(modal).ToHaveCountAsync(0);
+
+            var portal2 = (await Seed.GamesAsync(Api)).Where(g => g["igdbId"].GetValue<int>() == Portal2).ToList();
+            Assert.That(portal2.Select(g => g["platform"].GetValue<string>()), Is.EquivalentTo(new[] { "pc", "xbox" }));
+            Assert.That(portal2.Select(g => g["path"].GetValue<string>()).Distinct().Count(), Is.EqualTo(2), "Each platform gets its own folder");
+
+            await TakeScreenshotAsync("add_platform_done");
+        }
+
+        [Test]
+        [Order(7)]
         public async Task Edit_Game_Saves_Monitored_Flag()
         {
             var game = await FindGameAsync(Portal);
@@ -203,7 +240,7 @@ namespace NzbDrone.Automation.Test
         }
 
         [Test]
-        [Order(7)]
+        [Order(8)]
         public async Task Delete_Game_Removes_It_From_The_Library()
         {
             var game = await FindGameAsync(HalfLife2);
