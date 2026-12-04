@@ -44,6 +44,17 @@ namespace NzbDrone.Core.Test.ParserTests
             parsed.GameTitle.Should().Be("Pikmin 4");
         }
 
+        // PlayStation and Xbox scene names have the same shape and need the same
+        // treatment, or "Elden.Ring.PS5-GRP" is a game called "Elden Ring PS5".
+        [TestCase("Elden.Ring.PS5-DUPLEX", "Elden Ring")]
+        [TestCase("Elden Ring PS4-DUPLEX", "Elden Ring")]
+        [TestCase("The.Last.of.Us.Part.II.PS4-DUPLEX", "The Last of Us Part II")]
+        [TestCase("Halo.3.XBOX360-COMPLEX", "Halo 3")]
+        public void should_not_keep_the_console_in_the_game_title(string postTitle, string expected)
+        {
+            Parser.Parser.ParseGameTitle(postTitle).GameTitle.Should().Be(expected);
+        }
+
         // The year must not be invented out of a region tag either: these names
         // carry no year at all, and a non-zero one would make the title+year
         // lookup miss exactly as it did before.
