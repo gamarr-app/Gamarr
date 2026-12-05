@@ -63,7 +63,7 @@ namespace NzbDrone.Update
         {
             if (args == null || !args.Any())
             {
-                throw new ArgumentOutOfRangeException("args", "args must be specified");
+                throw new UpdaterUsageException("The updater was started without any arguments.");
             }
 
             var startupContext = new UpdateStartupContext
@@ -77,6 +77,8 @@ namespace NzbDrone.Update
                 {
                     case 1:
                         return startupContext;
+                    case 2:
+                        throw new UpdaterUsageException("The updater was started without the path of Gamarr's executable.");
                     default:
                         {
                             Logger.Debug("Arguments:");
@@ -101,7 +103,7 @@ namespace NzbDrone.Update
         {
             if (!int.TryParse(arg, out var id) || id <= 0)
             {
-                throw new ArgumentOutOfRangeException("arg", "Invalid process ID");
+                throw new UpdaterUsageException("The updater was started with '{0}' instead of Gamarr's process ID.", arg);
             }
 
             Logger.Debug("Gamarr process ID: {0}", id);
@@ -113,7 +115,14 @@ namespace NzbDrone.Update
             if (startupContext.ExecutingApplication.IsNullOrWhiteSpace())
             {
                 Logger.Debug("Using process ID to find installation directory: {0}", startupContext.ProcessId);
-                var exeFileInfo = new FileInfo(_processProvider.GetProcessById(startupContext.ProcessId).StartPath);
+                var process = _processProvider.GetProcessById(startupContext.ProcessId);
+
+                if (process == null)
+                {
+                    throw new ArgumentException("Process with ID doesn't exist " + startupContext.ProcessId);
+                }
+
+                var exeFileInfo = new FileInfo(process.StartPath);
                 Logger.Debug("Executable location: {0}", exeFileInfo.FullName);
 
                 return exeFileInfo.DirectoryName;

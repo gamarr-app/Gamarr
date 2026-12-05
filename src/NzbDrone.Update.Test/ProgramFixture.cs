@@ -14,7 +14,7 @@ namespace NzbDrone.Update.Test
         [Test]
         public void should_throw_if_null_passed_in()
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => Subject.Start(null));
+            Assert.Throws<UpdaterUsageException>(() => Subject.Start(null));
         }
 
         [TestCase("d", "")]
@@ -25,7 +25,16 @@ namespace NzbDrone.Update.Test
         [TestCase(".", "")]
         public void should_throw_if_first_arg_isnt_an_int(string arg1, string arg2)
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => Subject.Start(new[] { arg1, arg2 }));
+            Assert.Throws<UpdaterUsageException>(() => Subject.Start(new[] { arg1, arg2 }));
+        }
+
+        [Test]
+        public void should_throw_if_process_is_not_running()
+        {
+            Mocker.GetMock<IProcessProvider>().Setup(c => c.GetProcessById(12))
+                .Returns((ProcessInfo)null);
+
+            Assert.Throws<ArgumentException>(() => Subject.Start(new[] { "12" }));
         }
 
         [Test]
