@@ -164,6 +164,7 @@
     "serialize-javascript": "^7.1.4",
     "picomatch": "^4.0.4",
     "minimatch": "^11.0.10",
+    "glob": "^14.0.6",
     "@microsoft/signalr/ws": "7.5.14",
     "js-yaml": "^4.3.1"
   }
