@@ -21,6 +21,40 @@ namespace NzbDrone.Common.Test.DiskTests
         }
 
         [Test]
+        public void file_exists_should_find_a_file_reached_by_a_non_canonical_path()
+        {
+            var folder = GetTempFilePath();
+            Directory.CreateDirectory(folder);
+
+            var file = Path.Combine(folder, "game.nup");
+            Subject.WriteAllText(file, "twelve bytes");
+
+            var sep = Path.DirectorySeparatorChar;
+            var doubled = folder + sep + sep + "game.nup";
+            var dotted = folder + sep + "." + sep + "game.nup";
+
+            Subject.FileExists(doubled).Should().BeTrue();
+            Subject.FileExists(dotted).Should().BeTrue();
+            Subject.GetFileSize(doubled).Should().Be(12);
+        }
+
+        [Test]
+        public void file_exists_should_still_reject_wrong_casing_on_a_case_sensitive_comparison()
+        {
+            var file = GetTempFilePath();
+            Subject.WriteAllText(file, "data");
+
+            var wrongCase = Path.Combine(Path.GetDirectoryName(file), Path.GetFileName(file).ToUpperInvariant());
+
+            if (wrongCase == file)
+            {
+                Assert.Ignore("Temp file name has no letters to change the casing of.");
+            }
+
+            Subject.FileExists(wrongCase, StringComparison.Ordinal).Should().BeFalse();
+        }
+
+        [Test]
         public void directory_exist_should_be_able_to_find_existing_folder()
         {
             Subject.FolderExists(TempFolder).Should().BeTrue();

@@ -307,6 +307,11 @@ namespace NzbDrone.Core.Games
 
             UpdateTags(game);
 
+            if (game.Path.IsNotNullOrWhiteSpace())
+            {
+                game.Path = game.Path.GetCleanPath();
+            }
+
             var updatedGame = _gameRepository.Update(game);
             _eventAggregator.PublishEvent(new GameEditedEvent(updatedGame, storedGame));
 

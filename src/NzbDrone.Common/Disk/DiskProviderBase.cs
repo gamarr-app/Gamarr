@@ -115,7 +115,10 @@ namespace NzbDrone.Common.Disk
                 case StringComparison.InvariantCulture:
                 case StringComparison.Ordinal:
                     {
-                        return File.Exists(path) && path == path.GetActualCasing();
+                        // Compare the canonical spelling with the actual casing: GetActualCasing resolves
+                        // the full path, so a raw path with "//", "." or ".." would otherwise
+                        // be reported missing on case-sensitive systems even though it exists.
+                        return File.Exists(path) && Path.GetFullPath(path) == path.GetActualCasing();
                     }
 
                 default:

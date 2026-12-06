@@ -35,10 +35,10 @@ namespace NzbDrone.Core.Games
             if (useExistingRelativeFolder && game.Path.IsNotNullOrWhiteSpace())
             {
                 var relativePath = GetExistingRelativePath(game);
-                return Path.Combine(game.RootFolderPath, relativePath);
+                return Path.Combine(game.RootFolderPath, relativePath).GetCleanPath();
             }
 
-            return Path.Combine(game.RootFolderPath, _fileNameBuilder.GetGameFolder(game));
+            return Path.Combine(game.RootFolderPath, _fileNameBuilder.GetGameFolder(game)).GetCleanPath();
         }
 
         private string GetExistingRelativePath(Game game)

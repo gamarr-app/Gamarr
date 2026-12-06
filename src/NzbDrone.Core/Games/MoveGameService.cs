@@ -37,6 +37,11 @@ namespace NzbDrone.Core.Games
 
         private void MoveSingleGame(Game game, string sourcePath, string destinationPath, int? index = null, int? total = null)
         {
+            if (destinationPath.IsNotNullOrWhiteSpace())
+            {
+                destinationPath = destinationPath.GetCleanPath();
+            }
+
             if (!sourcePath.IsPathValid(PathValidationType.CurrentOs))
             {
                 _logger.Warn("Folder '{0}' for '{1}' is invalid, unable to move game. Try moving files manually", sourcePath, game.Title);

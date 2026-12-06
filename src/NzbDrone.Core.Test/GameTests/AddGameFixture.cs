@@ -279,6 +279,26 @@ namespace NzbDrone.Core.Test.GameTests
         }
 
         [Test]
+        public void should_build_the_game_path_without_the_root_folders_doubled_trailing_separator()
+        {
+            var newGame = new Game
+            {
+                IgdbId = 1,
+                RootFolderPath = "/media/roms/Switch 2//",
+                Platform = PlatformFamily.NintendoSwitch
+            };
+
+            GivenValidGame(newGame.IgdbId);
+            GivenValidPath();
+            GivenMetadataPlatforms();
+
+            var game = Subject.AddGame(newGame);
+
+            game.Path.Should().Be(Path.Combine("/media/roms/Switch 2", _fakeGame.Title));
+            game.Path.Should().NotContain("//");
+        }
+
+        [Test]
         public void should_use_the_platform_default_root_folder_when_none_was_supplied()
         {
             var newGame = new Game

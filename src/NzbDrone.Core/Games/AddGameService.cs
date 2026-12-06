@@ -402,7 +402,11 @@ namespace NzbDrone.Core.Games
                 }
 
                 var folderName = _fileNameBuilder.GetGameFolder(newGame);
-                newGame.Path = Path.Combine(newGame.RootFolderPath, folderName);
+                newGame.Path = Path.Combine(newGame.RootFolderPath, folderName).GetCleanPath();
+            }
+            else
+            {
+                newGame.Path = newGame.Path.GetCleanPath();
             }
 
             newGame.GameMetadata.Value.CleanTitle = newGame.Title.CleanGameTitle();

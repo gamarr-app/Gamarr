@@ -52,6 +52,28 @@ namespace NzbDrone.Core.Test.GameTests
         }
 
         [Test]
+        public void should_not_carry_a_trailing_separator_of_the_root_folder_into_the_game_path()
+        {
+            var rootFolder = @"C:\Test\Games2".AsOsAgnostic();
+
+            GivenGameFolderName(_game.Title);
+            _game.RootFolderPath = rootFolder + Path.DirectorySeparatorChar + Path.DirectorySeparatorChar;
+
+            Subject.BuildPath(_game, false).Should().Be(Path.Combine(rootFolder, _game.Title));
+        }
+
+        [TestCase("/")]
+        [TestCase("/games/")]
+        [TestCase("/games//")]
+        public void should_not_double_the_separator_under_a_unix_root(string root)
+        {
+            GivenGameFolderName(_game.Title);
+            _game.RootFolderPath = root;
+
+            Subject.BuildPath(_game, false).Should().NotContain("//");
+        }
+
+        [Test]
         public void should_reuse_existing_relative_folder_name()
         {
             var folderName = Path.GetFileName(_game.Path);
