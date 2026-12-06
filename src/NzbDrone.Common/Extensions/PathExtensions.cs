@@ -164,7 +164,7 @@ namespace NzbDrone.Common.Extensions
 
             // The first two characters can be the start of a UNC path, where the repetition is meaningful.
             var prefixLength = Math.Min(2, path.Length);
-            var windowsPath = path.Substring(0, prefixLength) + RepeatedWindowsSeparatorRegex.Replace(path.Substring(prefixLength), "${separator}");
+            var windowsPath = RepeatedWindowsSeparatorRegex.Replace(path, "${separator}", -1, prefixLength);
 
             // A drive root keeps its separator: "C:" alone means the current folder on that drive.
             return windowsPath.Length <= 3 ? windowsPath : windowsPath.TrimEnd('\\', '/');
