@@ -39,7 +39,7 @@ namespace NzbDrone.Core.Games
         {
             if (destinationPath.IsNotNullOrWhiteSpace())
             {
-                destinationPath = destinationPath.GetCleanPath();
+                destinationPath = destinationPath.CollapseSeparators();
             }
 
             if (!sourcePath.IsPathValid(PathValidationType.CurrentOs))

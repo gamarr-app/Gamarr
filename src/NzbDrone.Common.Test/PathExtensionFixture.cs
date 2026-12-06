@@ -444,6 +444,27 @@ namespace NzbDrone.Common.Test
             parentPath.GetRelativePathOrEmpty(childPath).Should().Be(relativePath);
         }
 
+        [TestCase("/media/roms//Game", "/media/roms/Game")]
+        [TestCase("//media///roms/Game//", "/media/roms/Game")]
+        [TestCase("/media/roms/Odd\\\\Name", "/media/roms/Odd\\\\Name")]
+        [TestCase("//", "/")]
+        public void should_collapse_unix_separators(string path, string expected)
+        {
+            PosixOnly();
+
+            path.CollapseSeparators().Should().Be(expected);
+        }
+
+        [TestCase(@"C:\roms\\Game\", @"C:\roms\Game")]
+        [TestCase(@"\\server\share\\Game", @"\\server\share\Game")]
+        [TestCase(@"C:\", @"C:\")]
+        [TestCase(@"C:\\", @"C:\")]
+        [TestCase(null, null)]
+        public void should_collapse_windows_separators(string path, string expected)
+        {
+            path.CollapseSeparators().Should().Be(expected);
+        }
+
         [Test]
         public void should_be_equal_with_different_unicode_representations()
         {

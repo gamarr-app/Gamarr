@@ -309,7 +309,7 @@ namespace NzbDrone.Core.Games
 
             if (game.Path.IsNotNullOrWhiteSpace())
             {
-                game.Path = game.Path.GetCleanPath();
+                game.Path = game.Path.CollapseSeparators();
             }
 
             var updatedGame = _gameRepository.Update(game);

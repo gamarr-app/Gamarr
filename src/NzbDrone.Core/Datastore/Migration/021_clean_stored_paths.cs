@@ -40,7 +40,7 @@ namespace NzbDrone.Core.Datastore.Migration
                         }
 
                         var path = reader.GetString(1);
-                        var clean = path.GetCleanPath();
+                        var clean = path.CollapseSeparators();
 
                         if (clean.IsNotNullOrWhiteSpace() && clean != path)
                         {

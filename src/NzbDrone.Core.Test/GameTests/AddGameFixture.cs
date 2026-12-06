@@ -284,7 +284,7 @@ namespace NzbDrone.Core.Test.GameTests
             var newGame = new Game
             {
                 IgdbId = 1,
-                RootFolderPath = "/media/roms/Switch 2//",
+                RootFolderPath = @"C:\roms\Switch 2\\".AsOsAgnostic(),
                 Platform = PlatformFamily.NintendoSwitch
             };
 
@@ -294,8 +294,7 @@ namespace NzbDrone.Core.Test.GameTests
 
             var game = Subject.AddGame(newGame);
 
-            game.Path.Should().Be(Path.Combine("/media/roms/Switch 2", _fakeGame.Title));
-            game.Path.Should().NotContain("//");
+            game.Path.Should().Be(Path.Combine(@"C:\roms\Switch 2".AsOsAgnostic(), _fakeGame.Title));
         }
 
         [Test]

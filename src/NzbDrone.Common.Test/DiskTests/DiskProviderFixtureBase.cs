@@ -3,6 +3,7 @@ using System.IO;
 using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Common.Disk;
+using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Test.Common;
 
 namespace NzbDrone.Common.Test.DiskTests
@@ -41,6 +42,12 @@ namespace NzbDrone.Common.Test.DiskTests
         [Test]
         public void file_exists_should_still_reject_wrong_casing_on_a_case_sensitive_comparison()
         {
+            if (OsInfo.IsOsx)
+            {
+                // The actual casing is only looked up on Windows, and macOS volumes ignore case.
+                Assert.Ignore("Wrong casing is not detected on macOS.");
+            }
+
             var file = GetTempFilePath();
             Subject.WriteAllText(file, "data");
 
