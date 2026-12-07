@@ -61,6 +61,10 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("World.Game.Z.2.EXTENDED.2013.German.DL.1080p.BluRay.AVC-XANOR", "World Game Z 2")]
         [TestCase("G.I.Game.Game.2013.THEATRiCAL.COMPLETE.BLURAY-GLiMMER", "G.I. Game Game")]
         [TestCase("www.Torrenting.org - Game.2008.720p.X264-DIMENSION", "Game")]
+        [TestCase("Fear Street 1994 (2021) 1080p WEBRip 5.1 x264 -YTS", "Fear Street 1994")]
+        [TestCase("Blade Runner 2049 (2017) 1080p BluRay x264-RlsGrp", "Blade Runner 2049")]
+        [TestCase("Wonder Woman 1984 (2020) WEBDL-2160p.mkv", "Wonder Woman 1984")]
+        [TestCase("Football Manager 2024 (2023) 1080p BluRay x264-RlsGrp", "Football Manager 2024")]
         [TestCase("The.French.Game.2013.720p.BluRay.x264 - ROUGH[PublicHD]", "The French Game")]
         [TestCase("The.Good.German.2006.720p.BluRay.x264-RlsGrp", "The Good German", Description = "Hardcoded to exclude from German regex")]
 
@@ -342,7 +346,10 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Grand.Theft.Auto.V.Enhanced-RUNE (2015) [Enhanced 2025]", 2015)]
         [TestCase("Elden.Ring-CODEX (2022)", 2022)]
         [TestCase("Some.Game.Name-GROUP (2019) [Deluxe 2021]", 2019)]
+        [TestCase("Fear Street 1994 (2021) 1080p WEBRip 5.1 x264 -YTS", 2021)]
         [TestCase("World Game Z Game [2023]", 2023)]
+        [TestCase("Game Title 1984 2020 IMAX 1080p UHD BluRay DD+7.1 DoVi x265-GROUP", 2020)]
+        [TestCase("Game Title 1984 (2020) 1080p 3D Blu-ray Remux Atmos 7.1 AVC-GROUP", 2020)]
         public void should_parse_game_year(string postTitle, int year)
         {
             Parser.Parser.ParseGameTitle(postTitle).Year.Should().Be(year);
