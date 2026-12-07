@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json;
 
 namespace NzbDrone.Core.MetadataSource.IGDB.Resource
@@ -141,6 +143,22 @@ namespace NzbDrone.Core.MetadataSource.IGDB.Resource
 
         [JsonProperty("external_games")]
         public List<IgdbExternalGameResource> ExternalGames { get; set; }
+
+        /// <summary>
+        /// The year this game first came out on one platform, or null when IGDB
+        /// has no dated release for it. A release a game's own first_release_date
+        /// does not describe: Marvel's Spider-Man Remastered is 2020 on PS5 and
+        /// 2022 on PC, and its PC releases are named for 2022.
+        /// </summary>
+        public int? GetReleaseYear(int platformId)
+        {
+            var years = (ReleaseDates ?? new List<IgdbReleaseDateResource>())
+                .Where(r => r.Platform != null && r.Platform.Id == platformId && r.Date.HasValue)
+                .Select(r => DateTimeOffset.FromUnixTimeSeconds(r.Date.Value).Year)
+                .ToList();
+
+            return years.Count > 0 ? years.Min() : null;
+        }
     }
 
     public class IgdbImageResource

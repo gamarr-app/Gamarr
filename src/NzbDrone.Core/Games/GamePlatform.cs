@@ -69,6 +69,17 @@ namespace NzbDrone.Core.Games
         public int? Generation { get; set; }
 
         /// <summary>
+        /// The year the game first came out on THIS platform, when the metadata
+        /// source dates that release. A port or remaster comes out years after
+        /// the game's first release, and a release is named after the year of
+        /// the platform it was made for: "(2022)" on a PC release of a game that
+        /// IGDB dates 2020 (the PlayStation release). Null when the source has
+        /// no dated release for the platform, and for every entry stored before
+        /// this was recorded - they fill in on the next metadata refresh.
+        /// </summary>
+        public int? ReleaseYear { get; set; }
+
+        /// <summary>
         /// Maps IGDB platform family ID to our PlatformFamily enum.
         /// These are the five families IGDB actually defines (verified against
         /// /v4/platform_families): 1 PlayStation, 2 Xbox, 3 Sega, 4 Linux,

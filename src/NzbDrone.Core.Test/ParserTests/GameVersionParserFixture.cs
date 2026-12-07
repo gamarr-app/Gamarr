@@ -33,6 +33,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("The Witness [v 1.0u4] (2016) PC | RePack", 1, 0, 0, 0)]
         [TestCase("Split.Fiction.v20250317.UPDATE-KaOs", 20250317, 0, 0, 0)]
         [TestCase("Game.v20240101-SKIDROW", 20240101, 0, 0, 0)]
+        [TestCase("Elden.Ring.Deluxe.Edition.v1.06+.DLC+.Bonus.Content.+Windows.7.Fix.Repack-FitGirl", 1, 6, 0, 0)] // A "+" after the version opens the repacker's bundle list
         [TestCase("Hytale (v20260120)", 20260120, 0, 0, 0)]
         [TestCase("Hytale (v2026.01.20)", 2026, 1, 20, 0)]
         [TestCase("Subnautica 2 (v2026 05 25)", 2026, 5, 25, 0)] // Space-separated date must not collapse to just the year

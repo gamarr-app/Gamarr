@@ -15,7 +15,30 @@ namespace NzbDrone.Core.Parser
     {
         // Hyphenated scene groups seen in real release names (srrdb corpus).
         // Shared by every "-GROUP$" regex below so new groups land in one place.
-        private const string HyphenSceneGroups = "PLAZA|CODEX|SKIDROW|CPY|EMPRESS|FLT|HOODLUM|RAZOR1911|RAZOR|RazorDOX|RELOADED|PROPHET|DARKSiDERS|TiNYiSO|CHRONOS|SiMPLEX|RUNE|HI2U|TENOKE|DELiGHT|DINOByTES|bADkARMA|PLAYMAGiC|voices38|I_KnoW|InsaneRamZes|BiGMAC|rG|Unleashed|TRSi|kDD|oNePiEcE|GOG";
+        private const string HyphenSceneGroups = "PLAZA|CODEX|SKIDROW|CPY|EMPRESS|FLT|HOODLUM|RAZOR1911|RAZOR|RazorDOX|RELOADED|PROPHET|DARKSiDERS|TiNYiSO|CHRONOS|SiMPLEX|RUNE|HI2U|TENOKE|DELiGHT|DINOByTES|bADkARMA|PLAYMAGiC|voices38|I_KnoW|InsaneRamZes|BiGMAC|rG|Unleashed|TRSi|kDD|oNePiEcE|GOG|GGn";
+
+        // The release tags a dotted scene name carries between its version and its
+        // group: "Game.v1.5.REPACK2-GROUP", "Game.v3.618.MULTi22.REPACK-GROUP",
+        // "Game.v1.512.105.0.Incl.DLC-GROUP". They are metadata of the release, not
+        // part of the game's name, so the shape that reads the version takes them
+        // off the title. The vocabulary is closed on purpose: the same position
+        // also holds words that scene releases keep in the title ("Win11", "GOG",
+        // see The.Settlers.3.Ultimate.Collection.v1.60.Win11.GOG-DINOByTES), and an
+        // open "anything up to the group" tail would take those too.
+        private const string SceneVersionTags = @"(?:[._](?:REPACK\d*|MULTi\d*|PROPER|READNFO|INTERNAL|NFOFIX|DIRFIX|SAMPLEFIX|RERIP|Incl|All|DLCs?))+";
+
+        // A "+" glued onto the version opens a bundle list, the way a repacker
+        // writes "v1.06 + DLCs + Bonus Content + Windows 7 Fix" in a dotted name:
+        // "Game.v1.06+.DLC+.Bonus.Content.+Windows.7.Fix.Repack-GROUP". Everything
+        // up to the group is that list. Needs the "+", which no title carries
+        // right behind a version, so the free tail cannot reach into a title.
+        private const string SceneVersionBundle = @"\+[^-]*";
+
+        // "Build <id>" (GOG build ids are hex), optionally with what the build is
+        // bundled with ("+ Bonus Content"), in front of a repacker's bracket:
+        // "Game Name Bundle, GOG Build a0a063ab + Bonus Content [FitGirl Repack]".
+        // Release metadata, not part of the game's name.
+        private const string RepackBuildClause = @"(?:,?\s+(?:GOG\s+)?Build\s+[0-9a-z]+\b(?:\s*\+[^\[\]]*?)?)?";
 
         // Trailing decoration a tracker appends AFTER the scene group:
         // "Game.Name-RUNE (2015) [Enhanced 2025]". A leading "(year)" is read as
@@ -120,12 +143,15 @@ namespace NzbDrone.Core.Parser
 
             // Game release with version (but NOT Update releases): GameName.v1.2.3-GROUP or GameName.v1.4.0g-GROUP
             // Negative lookbehind ensures we don't match if title ends with ".Update" or "_Update"
-            // Handles letter suffixes like v1.4.0g, v0.4.2f7, and an optional
-            // .REPACK token between version and group (GameName.v1.2.Repack-GROUP).
+            // Handles letter suffixes like v1.4.0g, v0.4.2f7, and the release tags
+            // between version and group: GameName.v1.2.Repack-GROUP,
+            // GameName.v1.2.REPACK2-GROUP, GameName.v1.2.MULTi22.REPACK-GROUP and
+            // GameName.v1.2.Incl.DLC-GROUP (SceneVersionTags), or a "+" bundle list
+            // (GameName.v1.06+.DLC+.Bonus.Content.Repack-GROUP, SceneVersionBundle).
             // The group must contain at least one letter so a trailing version
             // component can't be backtracked into it (Factorio.v1.1.107 must not
             // parse as version=1.1, group=107).
-            new Regex(@"^(?<title>(?![(\[]).+?(?<![._]Update))[._]v(?<version>\d+(?:\.\d+)*[a-z]*\d*)(?:[._]REPACK)?[._-](?<releasegroup>(?=[A-Za-z0-9_]*[A-Za-z])[A-Za-z0-9_]+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+            new Regex($@"^(?<title>(?![(\[]).+?(?<![._]Update))[._]v(?<version>\d+(?:\.\d+)*[a-z]*\d*)(?:(?:[._]REPACK)?[._-]|{SceneVersionTags}-|{SceneVersionBundle}-)(?<releasegroup>(?=[A-Za-z0-9_]*[A-Za-z])[A-Za-z0-9_]+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
 
             // Scene release with version, MULTi language marker, then group:
             // "Owlboy.v1.3.6613.28019.MULTI13-SiMPLEX" -> "Owlboy".
@@ -175,7 +201,9 @@ namespace NzbDrone.Core.Parser
             // FitGirl/DODI bracket format with parenthetical info: "Game Name (v1.2.3 + DLC, MULTi##) [FitGirl Repack]"
             // Title stops at opening parenthesis of version info
             // Handles multiple parenthetical groups like "(2023) (Build 12345, MULTi13)" before [DODI Repack]
-            new Regex(@"^(?<title>[^(]+?)\s*(?:\([^)]*\)\s*)+\[(?:FitGirl|DODI)(?:\s+(?:Monkey\s+)?Repack)?(?:,\s*[^\]]+)?\]$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+            // A dotted version written before the parentheses ("Game Name v0.411.140.0 (233194) [FitGirl Repack]")
+            // is the release's version, not the end of the name, so the title stops in front of it.
+            new Regex(@"^(?<title>[^(]+?)(?:\s+v\d+(?:[._]\d+)+)?\s*(?:\([^)]*\)\s*)+\[(?:FitGirl|DODI)(?:\s+(?:Monkey\s+)?Repack)?(?:,\s*[^\]]+)?\]$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
 
             // The same, with the tracker decoration after the repacker bracket:
             // "Game Name Bundle, GOG Build a0a063ab + Bonus Content [FitGirl Repack] (2019) [GOG Edition 2019] [Windows / Multi-Language / P2P Full Repack]".
@@ -184,12 +212,13 @@ namespace NzbDrone.Core.Parser
             // included (#288). The decoration is REQUIRED so an undecorated name is
             // still read by the shape below, and the year it holds is kept. A "Build <id>"
             // clause (GOG build ids are hex) is release metadata, not part of the title.
-            new Regex(@"^(?<title>.+?)(?:,?\s+(?:GOG\s+)?Build\s+[0-9a-z]+\b(?:\s*\+[^\[\]]*?)?)?\s+\[(?:FitGirl|DODI)(?:\s+(?:Monkey\s+)?Repack)?(?:,\s*[^\]]+)?\](?=\s*[(\[])" + TrailingYearAndTagsSuffix + "$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+            new Regex(@"^(?<title>.+?)" + RepackBuildClause + @"\s+\[(?:FitGirl|DODI)(?:\s+(?:Monkey\s+)?Repack)?(?:,\s*[^\]]+)?\](?=\s*[(\[])" + TrailingYearAndTagsSuffix + "$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
 
             // Simple bracket format without version: "Game Name [FitGirl Repack]" or "Game Name [DODI Repack]" or "Hytale [DODI Repack]"
             // Also handles trailing info: "Game [FitGirl Repack, Selective Download - from 9.5 GB]"
             // Must come AFTER parenthetical patterns - this is the fallback for simple titles without parens
-            new Regex(@"^(?<title>.+?)\s+\[(?:FitGirl|DODI)(?:\s+(?:Monkey\s+)?Repack)?(?:,\s*[^\]]+)?\]$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+            // A "Build <id>" clause before the bracket is release metadata and stays out of the title.
+            new Regex(@"^(?<title>.+?)" + RepackBuildClause + @"\s+\[(?:FitGirl|DODI)(?:\s+(?:Monkey\s+)?Repack)?(?:,\s*[^\]]+)?\]$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
 
             // PORTABLE release format: "Game Name (year) [PORTABLE]" or "Game Name (year) + DLC [PORTABLE]"
             // Title stops at opening parenthesis or before bracket
@@ -638,7 +667,26 @@ namespace NzbDrone.Core.Parser
 
         public static ParsedGameInfo ParseGameTitle(string title, bool isDir = false)
         {
-            return ParseGameTitle(title, isDir, true, true);
+            var result = ParseGameTitle(title, isDir, true, true, false, true);
+
+            // A tracker states the platform of its release in the decoration
+            // ("[Windows / ...]"), and PlatformParser never reads one out of a
+            // release name that carries no tag of its own. It is a statement and
+            // not a guess, so it is used whichever shape read the name: the
+            // release name's own tag ("NSW", "Linux") wins, the tracker's field
+            // fills in when the name had none.
+            if (result != null && result.Platform == Games.PlatformFamily.Unknown)
+            {
+                var decoration = TrackerDecoration.Parse(title);
+
+                if (decoration != null)
+                {
+                    result.Platform = decoration.Platform;
+                    result.PlatformString = decoration.PlatformName;
+                }
+            }
+
+            return result;
         }
 
         // titleWasNormalized is true when "title" is not the release name but the
@@ -648,9 +696,29 @@ namespace NzbDrone.Core.Parser
         // deliberately NOT inferred from allowConsoleRetry: the retries pass that
         // as false and the first raw pass passes it as true, so the two flags
         // mean opposite things.
-        private static ParsedGameInfo ParseGameTitle(string title, bool isDir, bool allowConsoleRetry, bool allowRegionRetry = false, bool titleWasNormalized = false)
+        //
+        // allowDecorationRetry is only true on the first, public call: it is the
+        // step that cuts a tracker's "(year) [Platform / ...]" off the name and
+        // parses what is left through this very method, which must not cut it a
+        // second time.
+        private static ParsedGameInfo ParseGameTitle(string title, bool isDir, bool allowConsoleRetry, bool allowRegionRetry = false, bool titleWasNormalized = false, bool allowDecorationRetry = false)
         {
             var originalTitle = title;
+
+            // A tracker indexer appends "(year) [Platform / Languages / Type]" to
+            // the release name. The shapes below were written for the name in
+            // front of it, so that is what they get, FIRST; a decorated name
+            // that does not parse that way falls through to the shapes that read
+            // the decoration themselves, exactly as before.
+            if (allowDecorationRetry)
+            {
+                var decoratedResult = ParseDecoratedReleaseName(title, isDir, allowConsoleRetry, allowRegionRetry);
+
+                if (decoratedResult != null)
+                {
+                    return decoratedResult;
+                }
+            }
 
             // A console release carries its region/platform tags between the
             // game name and the group ("Game.Name.EUR.NSW-GRP"). Those names
@@ -677,16 +745,8 @@ namespace NzbDrone.Core.Parser
                         // quality, version, content type, platform and group all
                         // live in the part that was removed, so they are read off
                         // the full release name.
-                        regionResult.Quality = QualityParser.ParseQuality(originalTitle);
-                        regionResult.GameVersion = QualityParser.ParseGameVersion(originalTitle);
-                        regionResult.ContentType = QualityParser.ParseContentType(originalTitle);
-                        regionResult.Platform = PlatformParser.ParsePlatform(originalTitle);
-                        regionResult.PlatformString = PlatformParser.ParsePlatformString(originalTitle);
+                        RestoreFullReleaseName(regionResult, originalTitle);
                         regionResult.Languages = LanguageParser.ParseLanguages(originalTitle);
-                        regionResult.OriginalTitle = originalTitle;
-                        regionResult.ReleaseTitle = originalTitle;
-                        regionResult.SimpleReleaseTitle = ReplaceGameTitle(originalTitle, regionResult.PrimaryGameTitle);
-                        RestoreEditionAndIgdbId(regionResult);
 
                         if (regionResult.ReleaseGroup.IsNullOrWhiteSpace())
                         {
@@ -964,15 +1024,7 @@ namespace NzbDrone.Core.Parser
                         // read it. Everything else still comes off the full
                         // release name, which is where the tokens carrying the
                         // quality, version, content type and platform live.
-                        consoleResult.Quality = QualityParser.ParseQuality(originalTitle);
-                        consoleResult.GameVersion = QualityParser.ParseGameVersion(originalTitle);
-                        consoleResult.ContentType = QualityParser.ParseContentType(originalTitle);
-                        consoleResult.Platform = PlatformParser.ParsePlatform(originalTitle);
-                        consoleResult.PlatformString = PlatformParser.ParsePlatformString(originalTitle);
-                        consoleResult.OriginalTitle = originalTitle;
-                        consoleResult.ReleaseTitle = originalTitle;
-                        consoleResult.SimpleReleaseTitle = ReplaceGameTitle(originalTitle, consoleResult.PrimaryGameTitle);
-                        RestoreEditionAndIgdbId(consoleResult);
+                        RestoreFullReleaseName(consoleResult, originalTitle);
 
                         return consoleResult;
                     }
@@ -1008,15 +1060,7 @@ namespace NzbDrone.Core.Parser
                         // Same reasoning as the console retry above: only the
                         // title was rewritten, everything else still comes off
                         // the full release name.
-                        abbreviationResult.Quality = QualityParser.ParseQuality(originalTitle);
-                        abbreviationResult.GameVersion = QualityParser.ParseGameVersion(originalTitle);
-                        abbreviationResult.ContentType = QualityParser.ParseContentType(originalTitle);
-                        abbreviationResult.Platform = PlatformParser.ParsePlatform(originalTitle);
-                        abbreviationResult.PlatformString = PlatformParser.ParsePlatformString(originalTitle);
-                        abbreviationResult.OriginalTitle = originalTitle;
-                        abbreviationResult.ReleaseTitle = originalTitle;
-                        abbreviationResult.SimpleReleaseTitle = ReplaceGameTitle(originalTitle, abbreviationResult.PrimaryGameTitle);
-                        RestoreEditionAndIgdbId(abbreviationResult);
+                        RestoreFullReleaseName(abbreviationResult, originalTitle);
 
                         return abbreviationResult;
                     }
@@ -1025,6 +1069,78 @@ namespace NzbDrone.Core.Parser
 
             Logger.Debug("Unable to parse {0}", title);
             return null;
+        }
+
+        // A tracker decorates a release name: "<release name> (2014) [Windows /
+        // English / P2P]". Parse the release name on its own, then put back what
+        // the decoration said.
+        //
+        // The year is the decoration's. The one exception is a release name that
+        // read a year of its own and a different one: "Cyberpunk 2077 (2020)"
+        // reads 2077 as the year, and cutting the decoration off cannot say
+        // whether that number belongs to the title. Those are left to the shapes
+        // that see the whole name (null here), which know the difference.
+        private static ParsedGameInfo ParseDecoratedReleaseName(string originalTitle, bool isDir, bool allowConsoleRetry, bool allowRegionRetry)
+        {
+            var decoration = TrackerDecoration.Parse(originalTitle);
+
+            if (decoration == null)
+            {
+                return null;
+            }
+
+            Logger.Debug("Parsing the release name without its tracker decoration: '{0}'", decoration.ReleaseName);
+
+            var result = ParseGameTitle(decoration.ReleaseName, isDir, allowConsoleRetry, allowRegionRetry);
+
+            if (result == null)
+            {
+                return null;
+            }
+
+            if (decoration.Year > 0 && result.Year > 0 && result.Year != decoration.Year)
+            {
+                Logger.Debug("The release name '{0}' read {1} as its year, the decoration says {2}: leaving it to the shapes that see the whole name", decoration.ReleaseName, result.Year, decoration.Year);
+
+                return null;
+            }
+
+            RestoreFullReleaseName(result, originalTitle);
+
+            if (decoration.Year > 0)
+            {
+                result.Year = decoration.Year;
+            }
+
+            // The decoration carries the languages ("[Windows / English / P2P]").
+            // Read them the way the main pass does: off the release name with
+            // the game's own name and the group taken out, so a title word
+            // ("The Italian Job") is not taken for a language.
+            var languageTitle = result.ReleaseGroup.IsNotNullOrWhiteSpace()
+                ? result.SimpleReleaseTitle.Replace(result.ReleaseGroup, "RlsGrp")
+                : result.SimpleReleaseTitle;
+
+            result.Languages = LanguageParser.ParseLanguages(languageTitle);
+
+            return result;
+        }
+
+        // The retries parse a rewritten name, so everything that is read off the
+        // tokens they cut away has to come from the full release name instead -
+        // quality, version, content type, platform, and the text custom formats
+        // match. Every retry ends here, so a field added to ParsedGameInfo is
+        // restored once and not in four copies.
+        private static void RestoreFullReleaseName(ParsedGameInfo result, string originalTitle)
+        {
+            result.Quality = QualityParser.ParseQuality(originalTitle);
+            result.GameVersion = QualityParser.ParseGameVersion(originalTitle);
+            result.ContentType = QualityParser.ParseContentType(originalTitle);
+            result.Platform = PlatformParser.ParsePlatform(originalTitle);
+            result.PlatformString = PlatformParser.ParsePlatformString(originalTitle);
+            result.OriginalTitle = originalTitle;
+            result.ReleaseTitle = originalTitle;
+            result.SimpleReleaseTitle = ReplaceGameTitle(originalTitle, result.PrimaryGameTitle);
+            RestoreEditionAndIgdbId(result);
         }
 
         // The retries parse a rewritten name, so the edition and igdb id that

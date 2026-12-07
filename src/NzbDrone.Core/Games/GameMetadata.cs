@@ -217,6 +217,19 @@ namespace NzbDrone.Core.Games
             }
         }
 
+        /// <summary>
+        /// True when the game came out in this year: the year of its first
+        /// release, the secondary year, or the year it came out on any one
+        /// platform. A release is named after the year of the platform it was
+        /// made for, and that is not always the game's first year.
+        /// </summary>
+        public bool HasReleaseYear(int year)
+        {
+            return Year == year ||
+                   SecondaryYear == year ||
+                   (Platforms?.Any(p => p.ReleaseYear == year) ?? false);
+        }
+
         public DateTime PhysicalReleaseDate()
         {
             return PhysicalRelease ?? (EarlyAccess?.AddDays(90) ?? DateTime.MaxValue);

@@ -200,7 +200,8 @@ namespace NzbDrone.Core.Parser
         // Space-separated limited to 4 components (major minor patch build)
         // Update/Patch requires a version number (no trailing ? to avoid matching "Update" alone)
         // Patterns:
-        // 1. v prefix with dotted version (v1.0.1, v.1.0.1, v 1.0.1, v1.0u4) - most common
+        // 1. v prefix with dotted version (v1.0.1, v.1.0.1, v 1.0.1, v1.0u4) - most common.
+        //    A "+" may follow it: a repacker writes "v1.06+ DLC" for a version and its bundle.
         // 2. v prefix with date version (v20250317) - single number, 4+ digits
         // 3. Version with non-space delimiters and at least 3 parts (Game-1.2.3-SKIDROW)
         // 4. Space-separated after v (v1 0 1)
@@ -212,7 +213,7 @@ namespace NzbDrone.Core.Parser
         // 10. Update/Patch version
         // Negative lookahead excludes file sizes (52.9 GB)
         private static readonly Regex GameVersionRegex = new (
-            @"[._\-\s\[\(]v[\.\s]?(?<version>\d+(?:\.\d+){1,3}[a-z]?\d*)(?![._]?\d*\s*[GMKT]i?B)(?=[._\-\s\]\)<,]|$)|" +
+            @"[._\-\s\[\(]v[\.\s]?(?<version>\d+(?:\.\d+){1,3}[a-z]?\d*)(?![._]?\d*\s*[GMKT]i?B)(?=[._\-\s\]\)<,+]|$)|" +
             @"[._\-\s\[\(]v(?<spaceversion>\d+(?:\s+\d+){1,3})(?=[\s\-._\]\),]|$)|" +   // before dateversion so "v2026 05 25" doesn't collapse to just "2026"
             @"[._\-\s\[\(]v(?<dateversion>\d{4,})(?=[._\-\s\]\)<,]|$)|" +
             @"[._\-\s\[\(](?<alphaversion>\d+(?:[._]\d+){1,3})[._][a-z](?=[._\-\s\]\)<,]|$)|" +

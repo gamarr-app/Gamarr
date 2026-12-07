@@ -7,7 +7,7 @@ namespace NzbDrone.Core.Games
     {
         public static IEnumerable<Game> AllWithYear(this IEnumerable<Game> query, int? year)
         {
-            return year.HasValue ? query.Where(game => game.Year == year || game.GameMetadata.Value.SecondaryYear == year) : query;
+            return year.HasValue ? query.Where(game => game.GameMetadata.Value.HasReleaseYear(year.Value)) : query;
         }
     }
 }

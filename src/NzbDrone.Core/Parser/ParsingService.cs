@@ -44,6 +44,24 @@ namespace NzbDrone.Core.Parser
             @"\b(?:(?:Final|Director'?s|Extended|Definitive|Complete|Ultimate|Deluxe|Enhanced|Special|Anniversary|Collector'?s|Legendary|Premium|Gold|GOTY|Game\s+of\s+the\s+Year)\s+(?:Cut|Edition|Version)|Remaster(?:ed)?|GOTY|Game\s+of\s+the\s+Year)\b",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+        // "<Game> Deluxe Edition", "<Game> Tarnished Edition": a release that
+        // names the game and then an edition of it. "known" is the vocabulary
+        // of editions that are the same game in a bigger box; any other single
+        // word in front of "Edition" is an edition too, but not one that is
+        // known to be the same game (a "Definitive Edition" or an "Anniversary
+        // Edition" is often a remaster with an IGDB entry of its own). "Special",
+        // "Enhanced" and the remaster-branded words are left out of the
+        // vocabulary for that reason. One word only, so a longer name in front
+        // of "Edition" is read as part of the game's title and not as an edition
+        // of the shorter one. A one-word edition that is not in the vocabulary
+        // still has to be vouched for by the release's year (see
+        // GameTitlesWithoutEditionSuffix), which is what keeps a release of
+        // "Elden Ring Nightreign" (2025) from being an edition of "Elden Ring"
+        // (2022).
+        private static readonly Regex TrailingEditionRegex = new Regex(
+            @"^(?<game>.*?\S)[\s:\u2013\u2014-]+(?:(?<known>Standard|Deluxe|Digital\s+Deluxe|Premium|Ultimate|Gold|Complete|Collector[\u2019']?s|Limited|GOTY|Game\s+of\s+the\s+Year)|\p{L}[\p{L}\p{N}\u2019']*)\s+Edition$",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
         private static readonly Regex TrailingNumberRegex = new Regex(@"\d+$", RegexOptions.Compiled);
 
         private static readonly Regex WordSplitRegex = new Regex(@"[^a-z0-9]+", RegexOptions.Compiled);
@@ -385,7 +403,7 @@ namespace NzbDrone.Core.Parser
             var game = _gameService.FindBySteamAppId(steamAppId);
 
             // Should fix practically all problems, where indexer is shite at adding correct IDs to games.
-            if (game != null && (parsedGameInfo.Year < 1800 || game.GameMetadata.Value.Year == parsedGameInfo.Year || game.GameMetadata.Value.SecondaryYear == parsedGameInfo.Year))
+            if (game != null && (parsedGameInfo.Year < 1800 || game.GameMetadata.Value.HasReleaseYear(parsedGameInfo.Year)))
             {
                 return new FindGameResult(game, GameMatchType.Id);
             }
@@ -401,7 +419,7 @@ namespace NzbDrone.Core.Parser
             var game = _gameService.FindByIgdbId(igdbId);
 
             // Should fix practically all problems, where indexer is shite at adding correct IDs to games.
-            if (game != null && (parsedGameInfo.Year < 1800 || game.GameMetadata.Value.Year == parsedGameInfo.Year || game.GameMetadata.Value.SecondaryYear == parsedGameInfo.Year))
+            if (game != null && (parsedGameInfo.Year < 1800 || game.GameMetadata.Value.HasReleaseYear(parsedGameInfo.Year)))
             {
                 return new FindGameResult(game, GameMatchType.Id);
             }
@@ -466,6 +484,79 @@ namespace NzbDrone.Core.Parser
                 .ToList();
         }
 
+        // The parsed titles with a trailing "<Edition> Edition" taken off, for the
+        // game the release is an edition OF: "Elden Ring Deluxe Edition" is Elden
+        // Ring. Empty when no title ends that way, so every caller can use it
+        // unconditionally.
+        //
+        // Two tiers, because over-matching a release is worse than missing it:
+        //
+        //  * An edition from the vocabulary of additive ones ("Deluxe",
+        //    "Premium", "Game of the Year", ...) is the same game with or without
+        //    a year - the caller's year check still applies when there is one.
+        //  * Any other "<Word> Edition" ("Tarnished Edition") only counts when
+        //    the release carries a year, because the caller then requires the
+        //    game to have come out in that year. A release with no year and an
+        //    edition name nobody listed is left unmatched.
+        //
+        // Add-on releases are left to the add-on rules, which know their own
+        // markers ("<Game> Deluxe Edition Update v1.2").
+        private static List<string> GameTitlesWithoutEditionSuffix(ParsedGameInfo parsedGameInfo)
+        {
+            var titles = new List<string>();
+
+            if (parsedGameInfo.ContentType.RequiresBaseGame())
+            {
+                return titles;
+            }
+
+            foreach (var title in parsedGameInfo.GameTitles.Where(t => t.IsNotNullOrWhiteSpace()))
+            {
+                var match = TrailingEditionRegex.Match(title.Trim());
+
+                if (match.Success && (match.Groups["known"].Success || parsedGameInfo.Year >= 1800))
+                {
+                    titles.Add(match.Groups["game"].Value);
+                }
+            }
+
+            return titles;
+        }
+
+        // The RSS counterpart of the edition rule in TryGetGameBySearchCriteria:
+        // the game whose title is the release's title less its edition. The
+        // game's year is checked the same way as for any title (the release's
+        // year, when it has one, has to be one the game came out in).
+        private FindGameResult TryGetGameByTitleWithoutEdition(ParsedGameInfo parsedGameInfo)
+        {
+            var titles = GameTitlesWithoutEditionSuffix(parsedGameInfo);
+
+            if (titles.Count == 0)
+            {
+                return null;
+            }
+
+            var candidates = _gameService.FindByTitleCandidates(titles, out var otherTitles);
+            var year = parsedGameInfo.Year >= 1800 ? parsedGameInfo.Year : (int?)null;
+            var game = FindByTitleForPlatform(titles, year, otherTitles, candidates, parsedGameInfo.Platform);
+
+            if (game == null)
+            {
+                return null;
+            }
+
+            var cleanTitle = titles.Select(t => t.CleanGameTitle()).OrderByDescending(t => t.Length).First();
+
+            if (AnotherGameIsACloserTitleMatch(parsedGameInfo, game, cleanTitle))
+            {
+                return null;
+            }
+
+            _logger.Debug("Matched release '{0}' to game '{1}': the release is an edition of it", parsedGameInfo.PrimaryGameTitle, game.Title);
+
+            return new FindGameResult(game, GameMatchType.Title);
+        }
+
         private FindGameResult TryGetGameByTitleAndOrYear(ParsedGameInfo parsedGameInfo)
         {
             var candidates = _gameService.FindByTitleCandidates(parsedGameInfo.GameTitles, out var otherTitles);
@@ -498,7 +589,7 @@ namespace NzbDrone.Core.Parser
                     return new FindGameResult(gameByTitleAndOrYear, GameMatchType.Title);
                 }
 
-                return null;
+                return TryGetGameByTitleWithoutEdition(parsedGameInfo);
             }
 
             gameByTitleAndOrYear = FindByTitleForPlatform(parsedGameInfo.GameTitles, null, otherTitles, candidates, parsedGameInfo.Platform);
@@ -507,7 +598,7 @@ namespace NzbDrone.Core.Parser
                 return new FindGameResult(gameByTitleAndOrYear, GameMatchType.Title);
             }
 
-            return null;
+            return TryGetGameByTitleWithoutEdition(parsedGameInfo);
         }
 
         private FindGameResult TryGetGameBySearchCriteria(ParsedGameInfo parsedGameInfo, int steamAppId, int igdbId, SearchCriteriaBase searchCriteria)
@@ -567,7 +658,7 @@ namespace NzbDrone.Core.Parser
 
             if (possibleGame != null)
             {
-                if (parsedGameInfo.Year < 1800 || possibleGame.GameMetadata.Value.Year == parsedGameInfo.Year || possibleGame.GameMetadata.Value.SecondaryYear == parsedGameInfo.Year)
+                if (parsedGameInfo.Year < 1800 || possibleGame.GameMetadata.Value.HasReleaseYear(parsedGameInfo.Year))
                 {
                     _logger.Debug("Matched release '{0}' to searched game '{1}' by exact title", parsedGameInfo.PrimaryGameTitle, possibleGame.Title);
 
@@ -605,6 +696,29 @@ namespace NzbDrone.Core.Parser
             if (possibleTitles.Any(pt => pt.IsNotNullOrWhiteSpace() && cleanTitlesIncludingYear.Contains(pt)))
             {
                 _logger.Debug("Matched release '{0}' to searched game '{1}': {2} is part of the game's own title, not the release year", parsedGameInfo.PrimaryGameTitle, searchCriteria.Game.Title, parsedGameInfo.Year);
+
+                return new FindGameResult(searchCriteria.Game, GameMatchType.Title);
+            }
+
+            // The searched game, in an edition: "<Game> Deluxe Edition" is the
+            // game itself in a bigger box, and an edition nobody listed
+            // ("<Game> Tarnished Edition") counts when the release's year says
+            // it is this game's. The title less its edition has to equal the
+            // searched game's WHOLE title, the year has to be one the game came
+            // out in, and no other library game may match more of the release's
+            // title - "<Game> Deluxe" is a game of its own, and a release named
+            // after it belongs to it.
+            var editionlessTitles = GameTitlesWithoutEditionSuffix(parsedGameInfo)
+                .Select(t => t.CleanGameTitle())
+                .ToArray();
+
+            var editionOfTitle = possibleTitles.FirstOrDefault(pt => pt.IsNotNullOrWhiteSpace() && editionlessTitles.Contains(pt));
+
+            if (editionOfTitle != null &&
+                (parsedGameInfo.Year < 1800 || searchCriteria.Game.GameMetadata.Value.HasReleaseYear(parsedGameInfo.Year)) &&
+                !AnotherGameIsACloserTitleMatch(parsedGameInfo, searchCriteria.Game, editionOfTitle))
+            {
+                _logger.Debug("Matched release '{0}' to searched game '{1}': the release is an edition of it", parsedGameInfo.PrimaryGameTitle, searchCriteria.Game.Title);
 
                 return new FindGameResult(searchCriteria.Game, GameMatchType.Title);
             }
@@ -692,7 +806,7 @@ namespace NzbDrone.Core.Parser
 
                 if (possibleGame != null)
                 {
-                    if (parsedGameInfo.Year < 1800 || possibleGame.GameMetadata.Value.Year == parsedGameInfo.Year || possibleGame.GameMetadata.Value.SecondaryYear == parsedGameInfo.Year)
+                    if (parsedGameInfo.Year < 1800 || possibleGame.GameMetadata.Value.HasReleaseYear(parsedGameInfo.Year))
                     {
                         _logger.Debug("Matched release '{0}' to searched game '{1}': every word of the game's title is in the release name", parsedGameInfo.PrimaryGameTitle, possibleGame.Title);
 
