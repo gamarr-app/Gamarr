@@ -16,17 +16,17 @@ namespace NzbDrone.Core.Test.JobTests
     public class SchedulerFixture : TestBase<Scheduler>
     {
         private static readonly FieldInfo CancellationTokenSourceField =
-            typeof(Scheduler).GetField("_cancellationTokenSource", BindingFlags.Static | BindingFlags.NonPublic);
+            typeof(Scheduler).GetField("_cancellationTokenSource", BindingFlags.Instance | BindingFlags.NonPublic);
 
         private static readonly FieldInfo ExecutingField =
-            typeof(Scheduler).GetField("_executing", BindingFlags.Static | BindingFlags.NonPublic);
+            typeof(Scheduler).GetField("_executing", BindingFlags.Instance | BindingFlags.NonPublic);
 
         [SetUp]
         public void Setup()
         {
             GivenCancellationTokenSource(null);
             GivenNotExecuting();
-            Scheduler.TimerEnabled = false;
+            Subject.TimerEnabled = false;
 
             GivenPendingTasks(new List<ScheduledTask>());
         }
@@ -34,19 +34,17 @@ namespace NzbDrone.Core.Test.JobTests
         [TearDown]
         public void TearDown()
         {
-            Scheduler.TimerEnabled = false;
-            GivenCancellationTokenSource(null);
-            GivenNotExecuting();
+            Subject.TimerEnabled = false;
         }
 
-        private static void GivenCancellationTokenSource(CancellationTokenSource source)
+        private void GivenCancellationTokenSource(CancellationTokenSource source)
         {
-            CancellationTokenSourceField.SetValue(null, source);
+            CancellationTokenSourceField.SetValue(Subject, source);
         }
 
-        private static void GivenNotExecuting()
+        private void GivenNotExecuting()
         {
-            ExecutingField.SetValue(null, 0);
+            ExecutingField.SetValue(Subject, 0);
         }
 
         private void GivenPendingTasks(List<ScheduledTask> tasks)
@@ -59,7 +57,7 @@ namespace NzbDrone.Core.Test.JobTests
         [Test]
         public void should_not_throw_when_token_source_has_not_been_assigned()
         {
-            // ApplicationStartedEvent has not been handled, so the static token
+            // ApplicationStartedEvent has not been handled, so the token
             // source is still null. Dereferencing it in the finally used to kill
             // the timer callback outright.
             Assert.DoesNotThrow(() => Subject.ExecuteCommands());
@@ -87,7 +85,7 @@ namespace NzbDrone.Core.Test.JobTests
             // the application is restarted.
             Subject.ExecuteCommands();
 
-            Scheduler.TimerEnabled.Should().BeTrue();
+            Subject.TimerEnabled.Should().BeTrue();
         }
 
         [Test]
@@ -111,7 +109,7 @@ namespace NzbDrone.Core.Test.JobTests
 
             Assert.Throws<InvalidOperationException>(() => Subject.ExecuteCommands());
 
-            Scheduler.TimerEnabled.Should().BeTrue();
+            Subject.TimerEnabled.Should().BeTrue();
         }
 
         [Test]
@@ -124,7 +122,7 @@ namespace NzbDrone.Core.Test.JobTests
 
             Subject.ExecuteCommands();
 
-            Scheduler.TimerEnabled.Should().BeFalse();
+            Subject.TimerEnabled.Should().BeFalse();
         }
 
         [Test]
@@ -155,7 +153,7 @@ namespace NzbDrone.Core.Test.JobTests
         public void should_not_throw_when_shutdown_is_requested_before_application_started()
         {
             // Mirror image of the same bug: the shutdown handler dereferenced the
-            // same static field, which is null until ApplicationStartedEvent runs.
+            // same field, which is null until ApplicationStartedEvent runs.
             Assert.DoesNotThrow(() => Subject.Handle(new ApplicationShutdownRequested()));
         }
 
@@ -169,6 +167,27 @@ namespace NzbDrone.Core.Test.JobTests
             Subject.Handle(new ApplicationShutdownRequested());
 
             tokenSource.IsCancellationRequested.Should().BeTrue();
+        }
+
+        [Test]
+        public void should_keep_the_restarted_scheduler_running_when_the_previous_one_shuts_down()
+        {
+            var restarted = new Scheduler(Mocker.GetMock<ITaskManager>().Object,
+                                          Mocker.GetMock<IManageCommandQueue>().Object,
+                                          TestLogger);
+
+            Subject.Handle(new ApplicationStartedEvent());
+            restarted.Handle(new ApplicationStartedEvent());
+            Subject.Handle(new ApplicationShutdownRequested());
+
+            try
+            {
+                restarted.TimerEnabled.Should().BeTrue();
+            }
+            finally
+            {
+                restarted.Handle(new ApplicationShutdownRequested());
+            }
         }
     }
 }

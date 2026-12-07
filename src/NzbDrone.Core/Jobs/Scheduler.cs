@@ -20,21 +20,23 @@ namespace NzbDrone.Core.Jobs
         private readonly IManageCommandQueue _commandQueueManager;
         private readonly Logger _logger;
 
-        private static readonly Timer Timer = new Timer();
+        // The timer, its token source and the in-flight guard belong to this
+        // instance. An in-process restart builds a new Scheduler, and shutting
+        // down the old one must not stop (or cancel) the timer of the new one.
+        private readonly Timer _timer = new Timer();
 
         // System.Timers.Timer is explicitly not thread-safe: its Enabled setter
         // disposes and nulls an internal System.Threading.Timer, so two threads
         // toggling it can dereference that field after it has been nulled. Every
-        // touch of Timer goes through this lock.
-        private static readonly object TimerLock = new object();
+        // touch of the timer goes through this lock.
+        private readonly object _timerLock = new object();
 
-        private static CancellationTokenSource _cancellationTokenSource;
-        private static ElapsedEventHandler _elapsedHandler;
+        private CancellationTokenSource _cancellationTokenSource;
 
         // Only one scheduling pass may be in flight. The timer keeps ticking
         // while a pass runs on the thread pool, so without this two passes could
         // overlap and fight over Timer.Enabled.
-        private static int _executing;
+        private int _executing;
 
         public Scheduler(ITaskManager taskManager, IManageCommandQueue commandQueueManager, Logger logger)
         {
@@ -43,21 +45,21 @@ namespace NzbDrone.Core.Jobs
             _logger = logger;
         }
 
-        internal static bool TimerEnabled
+        internal bool TimerEnabled
         {
             get
             {
-                lock (TimerLock)
+                lock (_timerLock)
                 {
-                    return Timer.Enabled;
+                    return _timer.Enabled;
                 }
             }
 
             set
             {
-                lock (TimerLock)
+                lock (_timerLock)
                 {
-                    Timer.Enabled = value;
+                    _timer.Enabled = value;
                 }
             }
         }
@@ -115,26 +117,19 @@ namespace NzbDrone.Core.Jobs
 
         public void Handle(ApplicationStartedEvent message)
         {
-            lock (TimerLock)
+            lock (_timerLock)
             {
                 _cancellationTokenSource = new CancellationTokenSource();
 
-                Timer.Interval = 1000 * 30;
+                _timer.Interval = 1000 * 30;
 
-                // The timer is static but this handler runs once per Scheduler
-                // instance, and an in-process restart publishes the event again.
-                // Replace the subscription instead of stacking a second one, so
-                // a tick cannot start two overlapping passes (and cannot call
-                // back into an instance from a disposed container).
-                if (_elapsedHandler != null)
-                {
-                    Timer.Elapsed -= _elapsedHandler;
-                }
+                // Unsubscribe first so that publishing the event again on this
+                // instance replaces the subscription instead of stacking a second
+                // one (two subscriptions would start overlapping passes).
+                _timer.Elapsed -= OnTimerElapsed;
+                _timer.Elapsed += OnTimerElapsed;
 
-                _elapsedHandler = OnTimerElapsed;
-                Timer.Elapsed += _elapsedHandler;
-
-                Timer.Start();
+                _timer.Start();
             }
         }
 
@@ -146,9 +141,9 @@ namespace NzbDrone.Core.Jobs
             // handled, which left this field null and threw out of the handler.
             _cancellationTokenSource?.Cancel(true);
 
-            lock (TimerLock)
+            lock (_timerLock)
             {
-                Timer.Stop();
+                _timer.Stop();
             }
         }
 
