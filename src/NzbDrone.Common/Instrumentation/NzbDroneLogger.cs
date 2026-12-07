@@ -19,6 +19,7 @@ namespace NzbDrone.Common.Instrumentation
         private static readonly CleansingClefLogLayout ClefLogLayout = new ();
 
         private static bool _isConfigured;
+        private static Target _sentryTarget;
 
         static NzbDroneLogger()
         {
@@ -72,11 +73,14 @@ namespace NzbDrone.Common.Instrumentation
 
             dsn = "https://8d0149a28ed7f4814e65445eda8b8bd2@o4511054324629504.ingest.us.sentry.io/4511054328758272";
 
-            var target = new SentryTarget(dsn, appFolderInfo)
+            // SentrySdk.Init is global, so reuse the target when the host restarts in the same process.
+            _sentryTarget ??= new SentryTarget(dsn, appFolderInfo)
             {
                 Name = "sentryTarget",
                 Layout = "${message}"
             };
+
+            var target = _sentryTarget;
 
             var loggingRule = new LoggingRule("*", updateClient ? LogLevel.Trace : LogLevel.Debug, target);
             LogManager.Configuration.AddTarget("sentryTarget", target);
