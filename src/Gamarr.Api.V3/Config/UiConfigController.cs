@@ -20,8 +20,8 @@ namespace Gamarr.Api.V3.Config
             _configFileProvider = configFileProvider;
 
             SharedValidator.RuleFor(c => c.GameInfoLanguage)
-                .GreaterThanOrEqualTo(1)
-                .WithMessage("The Game Info Language value cannot be less than 1");
+                .Must(value => value == Language.Original.Id || value > 0)
+                .WithMessage("The Game Info Language value must be -2 or greater than 0.");
 
             SharedValidator.RuleFor(c => c.GameInfoLanguage)
                 .Must(value => Language.All.Any(o => o.Id == value))

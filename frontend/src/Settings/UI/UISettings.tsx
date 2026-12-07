@@ -27,7 +27,7 @@ import translate from 'Utilities/String/translate';
 import styles from './UISettings.css';
 
 const SECTION = 'ui';
-const FILTER_LANGUAGES = ['Any', 'Unknown', 'Original'];
+const FILTER_LANGUAGES = ['Any', 'Unknown'];
 
 export const firstDayOfWeekOptions = [
   {
