@@ -21,7 +21,7 @@ namespace NzbDrone.Core.Messaging.Commands
         private readonly IManageCommandQueue _commandQueueManager;
         private readonly IEventAggregator _eventAggregator;
 
-        private static CancellationTokenSource _cancellationTokenSource;
+        private CancellationTokenSource _cancellationTokenSource;
 
         public CommandExecutor(IServiceFactory serviceFactory,
                                IManageCommandQueue commandQueueManager,
@@ -36,9 +36,11 @@ namespace NzbDrone.Core.Messaging.Commands
 
         private void ExecuteCommands()
         {
-            // Read the static once: Handle(ApplicationStartedEvent) can run
-            // again (in-process restart) and swap it out underneath us, and it
-            // is null if this thread somehow outlives/precedes that handler.
+            // Read the field once: Handle(ApplicationStartedEvent) can run again
+            // on this instance and swap it out underneath us, and it is null if
+            // this thread somehow precedes that handler. The source is per
+            // instance so that shutting down the executor of a previous host
+            // (in-process restart) cannot cancel the threads of the new one.
             var cancellationTokenSource = _cancellationTokenSource;
 
             try
