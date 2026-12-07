@@ -2,13 +2,13 @@
   "radarr": {
     "remote": "https://github.com/Radarr/Radarr.git",
     "branch": "develop",
-    "last_sha": "7e3f80c98d01481430ab356f6d7322fc5dc381ee",
-    "last_sha_note": "As of 2026-11-09: ported JSON error snippet, qBittorrent root_path (already present), ntfy icon (Gamarr logo) + custom headers, Happy Eyeballs IP/log/analyzer fixes, blank UI page, compact API JSON, NUnit-uncollected tests, Postgres password log redaction, folder-path Manual Import labels, full Transmission labels. Already present: 4c08c2cf Happy Eyeballs dispatcher, 35538cb5 expired cache values, f324ff88 System action labels. N/A: 4e4a8183 Kometa removal (gamarr has no Kometa consumer)."
+    "last_sha": "e8411014fa1719a9815b24efa1c18c3377abe2c8",
+    "last_sha_note": "As of 2026-12-07: ported Set-Cookie headers kept separate, HttpClient test retries, per-instance CommandExecutor token, Core update-client guard, Original game info language, year-inside-title regex, search worker keeps the game list, corejs 3.51. Already present: 8f018528 manual import ImportItem null (falls back to DownloadItem), 77ec5d54 delete reason env var, 34264435 single list validation, 38601671 ID matching (IGDB/Steam). N/A: f3dcc8fc/6f372979 H.266 (no video codec parsing, stub MediaInfoFormatter), d20831d7 (azure-pipelines.yml is dead; CI is GitHub Actions)."
   },
   "sonarr": {
     "remote": "https://github.com/Sonarr/Sonarr.git",
     "branch": "develop",
-    "last_sha": "c018578e4b79ee048575c02d7a8aa2b929e4b837",
-    "last_sha_note": "As of 2026-11-09: ported font ligatures off, edit-settings button a11y, custom filter button labels, typed HTTP responses from bytes, deletion confirmation file stats (as Game files). N/A: c7e87b16 delete-files progress typo (no such message in gamarr)."
+    "last_sha": "5c6c271fdabaf3f6dda17511672f1f2ad7596ec5",
+    "last_sha_note": "As of 2026-12-07: ported the in-app restart group (per-instance Scheduler timer and CommandExecutor token, global exception handlers once, Sentry target once, Windows tray icon close). Already present: ba73d9ed (InvalidNzb becomes ReleaseDownloadException, no client fallback loop), 4f265a1e (IgnoreDownload null-safe), d440551b (different grab design). N/A: 30bb9d91 (no OIDC), 740417ef (YearInTitleRegex unused), d557fe1c namedseason, bb39846e (no react-query tags), 18428130 (no ffprobe)."
   }
 }
