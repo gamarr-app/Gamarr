@@ -15,7 +15,10 @@ const fuseOptions = {
   keys: ['title', 'alternateTitles.title', 'igdbId', 'tags.label'],
 };
 
-function getSuggestions(games: SuggestedGame[], value: string) {
+let games: SuggestedGame[] = [];
+let fuse: Fuse<SuggestedGame> | null = null;
+
+function getSuggestions(value: string) {
   const limit = 10;
   let suggestions = [];
 
@@ -40,7 +43,7 @@ function getSuggestions(games: SuggestedGame[], value: string) {
       }
     }
   } else {
-    const fuse = new Fuse(games, fuseOptions);
+    fuse ??= new Fuse(games, fuseOptions);
     suggestions = fuse.search(value, { limit });
   }
 
@@ -54,9 +57,15 @@ onmessage = function (e: MessageEvent<FuseWorkerRequest>) {
     return;
   }
 
-  const { games, value } = e.data;
+  if ('games' in e.data) {
+    games = e.data.games;
+    fuse = null;
+    return;
+  }
 
-  const suggestions = getSuggestions(games, value);
+  const { value } = e.data;
+
+  const suggestions = getSuggestions(value);
 
   const results: FuseWorkerResponse = {
     value,

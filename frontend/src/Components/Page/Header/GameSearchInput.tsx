@@ -66,12 +66,13 @@ export interface GameSuggestion {
 
 // Message contracts for fuse.worker.ts. Typing both directions keeps the
 // main thread and the worker in sync: a payload that isn't a plain
-// { value: string; games } (e.g. accidentally passing a ref object) is now
-// a compile error rather than a runtime infinite loop.
-export interface FuseWorkerRequest {
-  value: string;
-  games: SuggestedGame[];
-}
+// { value: string } or { games } (e.g. accidentally passing a ref object) is
+// now a compile error rather than a runtime infinite loop.
+//
+// The game list is posted once whenever it changes, and the worker keeps it
+// (and the Fuse index built from it) between searches. Sending it with every
+// search structured-cloned the whole library on each keystroke.
+export type FuseWorkerRequest = { value: string } | { games: SuggestedGame[] };
 
 export interface FuseWorkerResponse {
   value: string;
@@ -196,12 +197,11 @@ function GameSearchInput() {
         if (pendingValue && pendingValue !== value) {
           worker.current?.postMessage({
             value: pendingValue,
-            games,
           } satisfies FuseWorkerRequest);
         }
       }
     },
-    [games]
+    []
   );
 
   const handleWorkerError = useCallback(
@@ -240,10 +240,7 @@ function GameSearchInput() {
     setRequestLoading(true);
 
     if (!requestLoading) {
-      worker.current?.postMessage({
-        value,
-        games,
-      } satisfies FuseWorkerRequest);
+      worker.current?.postMessage({ value } satisfies FuseWorkerRequest);
     }
   }, 250);
 
@@ -450,6 +447,12 @@ function GameSearchInput() {
       dispatch(hideMessage({ id: WORKER_ERROR_MESSAGE_ID }));
     };
   }, [dispatch]);
+
+  // Declared after the effect that creates the worker so that the first run
+  // (and the re-run after a StrictMode remount) posts to the live worker.
+  useEffect(() => {
+    worker.current?.postMessage({ games } satisfies FuseWorkerRequest);
+  }, [games]);
 
   useEffect(() => {
     worker.current?.addEventListener(
