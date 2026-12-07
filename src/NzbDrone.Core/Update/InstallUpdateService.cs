@@ -305,6 +305,12 @@ namespace NzbDrone.Core.Update
 
         public void Execute(ApplicationUpdateCommand message)
         {
+            if (_processProvider.Exists(ProcessProvider.GAMARR_UPDATE_PROCESS_NAME))
+            {
+                _logger.Warn("An update is already being installed, Gamarr will restart when it is done.");
+                throw new CommandFailedException("An update is already being installed, Gamarr will restart when it is done");
+            }
+
             var latestAvailable = GetUpdatePackage(message.Trigger, message.InstallMajorUpdate);
 
             if (latestAvailable != null)

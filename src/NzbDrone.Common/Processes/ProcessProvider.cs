@@ -37,6 +37,7 @@ namespace NzbDrone.Common.Processes
 
         public const string GAMARR_PROCESS_NAME = "Gamarr";
         public const string GAMARR_CONSOLE_PROCESS_NAME = "Gamarr.Console";
+        public const string GAMARR_UPDATE_PROCESS_NAME = "Gamarr.Update";
 
         public ProcessProvider(Logger logger)
         {
