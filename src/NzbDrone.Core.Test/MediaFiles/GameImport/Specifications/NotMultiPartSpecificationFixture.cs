@@ -3,6 +3,7 @@ using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
+using NzbDrone.Core.MediaFiles.Archives;
 using NzbDrone.Core.MediaFiles.GameImport.Specifications;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Test.Framework;
@@ -86,6 +87,27 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Specifications
                   .Returns(filePaths);
 
             Subject.IsSatisfiedBy(_localGame, null).Accepted.Should().BeFalse();
+        }
+
+        [Test]
+        public void should_not_take_the_volumes_of_one_archive_for_a_multi_part_game()
+        {
+            // Game.part01.rar and Game.part02.rar are one archive, extracted
+            // together; they are not disc 1 and disc 2.
+            var paths = new[]
+            {
+                @"C:\Test\Downloaded\Lingo (2021)\Lingo.part01.rar".AsOsAgnostic(),
+                @"C:\Test\Downloaded\Lingo (2021)\Lingo.part02.rar".AsOsAgnostic()
+            };
+
+            _localGame.Path = paths.First();
+            _localGame.ArchiveInspection = new GameArchiveInspection { ArchivePath = paths.First(), Volumes = paths.ToList(), ExtractWholeArchive = true };
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.GetFiles(_localGame.Path.GetParentPath(), false))
+                  .Returns(paths);
+
+            Subject.IsSatisfiedBy(_localGame, null).Accepted.Should().BeTrue();
         }
 
         [TestCase(new object[]

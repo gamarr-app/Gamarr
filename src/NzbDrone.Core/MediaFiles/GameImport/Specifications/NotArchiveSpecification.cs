@@ -1,5 +1,6 @@
 using System.IO;
 using NLog;
+using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.MediaFiles.Archives;
 using NzbDrone.Core.Parser.Model;
@@ -13,8 +14,8 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
     /// removing them would stop the parser stripping ".7z" from release titles
     /// and would make archive-wrapped releases invisible in the manual import
     /// modal. So instead: an archive that reached this point without a successful
-    /// inspection (unsupported container, split volume set, zero or several game
-    /// files inside) is rejected rather than copied across as-is, where no
+    /// inspection (unsupported container, zero or several game files inside, a
+    /// multi-volume set that is incomplete, protected or damaged) is rejected rather than copied across as-is, where no
     /// library scanner could read it.
     ///
     /// A successful inspection is accepted in either mode — one ROM entry to
@@ -31,12 +32,24 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
 
         public ImportSpecDecision IsSatisfiedBy(LocalGame localGame, DownloadClientItem downloadClientItem)
         {
+            // The release is an archive (a multi-volume set whose volume is
+            // missing, a password protected or damaged one) that the peek could
+            // not turn into an import. The message already names the file.
+            if (localGame.ArchiveProblem.IsNotNullOrWhiteSpace())
+            {
+                _logger.Debug("Rejected archive release {0}: {1}", localGame.Path, localGame.ArchiveProblem);
+
+                return ImportSpecDecision.Reject(ImportRejectionReason.ArchiveFile, localGame.ArchiveProblem);
+            }
+
             if (localGame.ArchiveInspection != null)
             {
                 return ImportSpecDecision.Accept();
             }
 
-            if (!GameArchiveService.IsContainer(localGame.Path))
+            // A volume of a multi-volume set counts too: copied across on its
+            // own it is a fragment nothing can read.
+            if (!GameArchiveService.IsArchiveFile(localGame.Path))
             {
                 return ImportSpecDecision.Accept();
             }

@@ -9,30 +9,15 @@ namespace NzbDrone.Core.MediaFiles
     public static class FileExtensions
     {
         /// <summary>
-        /// Parse the user's comma separated "ignored extensions" setting into a
-        /// case-insensitive set of dotted extensions. Tolerates a leading dot or
-        /// none, stray whitespace, empty segments and ";" or newline separators.
+        /// The literal entries of the user's comma separated "ignored extensions"
+        /// setting as a case-insensitive set of dotted extensions. Wildcard
+        /// entries are not literals and are not in the set; see
+        /// <see cref="IgnoredExtensionMatcher"/>, which is what answers whether a
+        /// file is ignored.
         /// </summary>
         public static HashSet<string> ParseIgnoredExtensions(string setting)
         {
-            var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            if (string.IsNullOrWhiteSpace(setting))
-            {
-                return result;
-            }
-
-            foreach (var raw in setting.Split(new[] { ',', ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries))
-            {
-                var extension = raw.Trim().TrimStart('.').Trim();
-
-                if (extension.Length > 0)
-                {
-                    result.Add("." + extension.ToLowerInvariant());
-                }
-            }
-
-            return result;
+            return new HashSet<string>(IgnoredExtensionMatcher.Parse(setting).Literals, StringComparer.OrdinalIgnoreCase);
         }
 
         private static readonly Regex FileExtensionRegex = new (@"\.[a-z0-9]{2,4}$",

@@ -56,6 +56,12 @@ namespace NzbDrone.Core.Parser.Model
         // transferring.
         public GameArchiveInspection ArchiveInspection { get; set; }
 
+        // Transient: set instead of ArchiveInspection when the release IS an
+        // archive (typically a multi-volume set) that cannot be imported, with
+        // the reason, naming the file: a volume is missing, it is password
+        // protected or damaged. NotArchiveSpecification rejects with it.
+        public string ArchiveProblem { get; set; }
+
         // Best parsed release content type across the available sources
         // (same precedence as GameVersion above).
         public ReleaseContentType ContentType

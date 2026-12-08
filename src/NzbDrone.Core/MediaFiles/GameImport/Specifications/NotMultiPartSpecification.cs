@@ -27,6 +27,14 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
 
         public ImportSpecDecision IsSatisfiedBy(LocalGame localGame, DownloadClientItem downloadClientItem)
         {
+            // The volumes of one archive (Game.part01.rar, Game.part02.rar) are
+            // not separate parts of a game; they are extracted together as one
+            // release, so their names say nothing about a multi-disc game.
+            if (localGame.ArchiveInspection != null)
+            {
+                return ImportSpecDecision.Accept();
+            }
+
             if (GameMultiPartRegex.Any(v => v.IsMatch(localGame.Path)))
             {
                 var filesInDirectory = _diskProvider.GetFiles(localGame.Path.GetParentPath(), false).ToList();

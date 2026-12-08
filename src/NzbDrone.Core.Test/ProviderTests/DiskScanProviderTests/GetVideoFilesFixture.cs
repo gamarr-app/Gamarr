@@ -102,6 +102,53 @@ namespace NzbDrone.Core.Test.ProviderTests.DiskScanProviderTests
             Subject.GetVideoFiles(path).Should().HaveCount(6);
         }
 
+        [Test]
+        public void should_return_the_first_volume_of_a_multi_volume_archive_only()
+        {
+            var path = @"C:\Test\";
+            var names = new[]
+            {
+                "Game.part01.rar", "Game.part02.rar", "Game.part03.rar",
+                "Old.rar", "Old.r00", "Old.r01",
+                "Split.7z.001", "Split.7z.002",
+                "Span.zip", "Span.z01",
+                "Lone.rar", "Game1.iso", "Game.sfv", "Game.nfo"
+            };
+
+            GivenFiles(names.Select(n => Path.Combine(path, n)));
+
+            Subject.GetVideoFiles(path).Select(Path.GetFileName)
+                   .Should().BeEquivalentTo("Game.part01.rar", "Old.rar", "Split.7z.001", "Span.zip", "Lone.rar", "Game1.iso");
+        }
+
+        [Test]
+        public void should_not_offer_the_later_volumes_of_a_multi_volume_archive_as_extras()
+        {
+            var path = @"C:\Test\";
+            var names = new[]
+            {
+                "Game.part01.rar", "Game.part02.rar",
+                "Old.rar", "Old.r00", "Old.s00",
+                "Span.zip", "Span.z01",
+                "Game.sfv", "Game.nfo"
+            };
+
+            GivenFiles(names.Select(n => Path.Combine(path, n)));
+
+            Subject.GetNonVideoFiles(path).Select(Path.GetFileName).Should().BeEquivalentTo("Game.sfv", "Game.nfo");
+        }
+
+        [Test]
+        public void should_keep_a_lone_numbered_file_that_is_no_volume_of_anything()
+        {
+            // Game.bin.001 is a split disc image, an ordinary game file.
+            var path = @"C:\Test\";
+
+            GivenFiles(new[] { Path.Combine(path, "Game.bin.001"), Path.Combine(path, "Game.bin.002") });
+
+            Subject.GetVideoFiles(path).Should().HaveCount(2);
+        }
+
         [TestCase("Extras")]
         [TestCase("@eadir")]
         [TestCase("extrafanart")]

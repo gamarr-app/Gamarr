@@ -123,7 +123,23 @@ namespace NzbDrone.Core.MediaFiles.GameImport
         {
             var allowWholeArchive = AllowsWholeArchiveExtraction(localGame.Game);
 
-            var inspection = _archiveService.InspectImportUnit(localGame.Path, allowWholeArchive);
+            GameArchiveInspection inspection;
+
+            try
+            {
+                inspection = _archiveService.InspectImportUnit(localGame.Path, allowWholeArchive);
+            }
+            catch (GameArchiveExtractionException ex)
+            {
+                // The release is an archive that cannot be imported. Importing
+                // what is left of it would put fragments in the library, so say
+                // which file and why, and let NotArchiveSpecification reject it.
+                _logger.Warn(ex, "Unable to import archive release {0}: {1}", localGame.Path, ex.Message);
+
+                localGame.ArchiveProblem = ex.Message;
+
+                return;
+            }
 
             if (inspection == null)
             {

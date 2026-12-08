@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using NzbDrone.Core.Configuration;
 
@@ -11,7 +12,8 @@ namespace NzbDrone.Core.MediaFiles
     ///
     /// The setting wins over built-in game extensions: listing .zip means a
     /// .zip is never treated as a game payload, is never inspected or extracted,
-    /// and is left out of folder copies.
+    /// and is left out of folder copies. Entries may be literal extensions or
+    /// simple wildcards such as "[0-9][0-9][0-9]"; see <see cref="IgnoredExtensionMatcher"/>.
     /// </summary>
     public interface IIgnoredExtensionService
     {
@@ -21,6 +23,10 @@ namespace NzbDrone.Core.MediaFiles
     public class IgnoredExtensionService : IIgnoredExtensionService
     {
         private readonly IConfigService _configService;
+
+        // The setting is read for every file of every scan, so parse it once
+        // per distinct value. Replaced as a whole, never mutated.
+        private volatile CachedMatcher _cached;
 
         public IgnoredExtensionService(IConfigService configService)
         {
@@ -48,7 +54,27 @@ namespace NzbDrone.Core.MediaFiles
                 return false;
             }
 
-            return FileExtensions.ParseIgnoredExtensions(setting).Contains(extension);
+            var cached = _cached;
+
+            if (cached == null || !string.Equals(cached.Setting, setting, StringComparison.Ordinal))
+            {
+                cached = new CachedMatcher(setting, IgnoredExtensionMatcher.Parse(setting));
+                _cached = cached;
+            }
+
+            return cached.Matcher.IsMatch(extension);
+        }
+
+        private class CachedMatcher
+        {
+            public CachedMatcher(string setting, IgnoredExtensionMatcher matcher)
+            {
+                Setting = setting;
+                Matcher = matcher;
+            }
+
+            public string Setting { get; }
+            public IgnoredExtensionMatcher Matcher { get; }
         }
     }
 }

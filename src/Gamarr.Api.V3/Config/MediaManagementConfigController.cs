@@ -1,6 +1,7 @@
 using FluentValidation;
 using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.VirusScanning;
 using NzbDrone.Core.Validation;
 using NzbDrone.Core.Validation.Paths;
@@ -44,6 +45,14 @@ namespace Gamarr.Api.V3.Config
             SharedValidator.RuleFor(c => c.ScriptImportPath).IsValidPath().When(c => c.UseScriptImport);
 
             SharedValidator.RuleFor(c => c.MinimumFreeSpaceWhenImporting).GreaterThanOrEqualTo(100);
+
+            SharedValidator.RuleFor(c => c.UserIgnoredExtensions).Custom((setting, context) =>
+            {
+                foreach (var error in IgnoredExtensionMatcher.Parse(setting).Errors)
+                {
+                    context.AddFailure($"Invalid ignored extension {error}");
+                }
+            });
         }
 
         protected override MediaManagementConfigResource ToResource(IConfigService model)

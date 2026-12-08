@@ -249,6 +249,61 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport
             decision.LocalGame.Size.Should().Be(34275328);
         }
 
+        [Test]
+        public void should_carry_a_multi_volume_inspection_onto_the_local_game()
+        {
+            // The import unit is the set, keyed on its first volume.
+            var first = @"C:\Test\Unsorted\Lingo (2021)\Lingo.part01.rar".AsOsAgnostic();
+            var second = @"C:\Test\Unsorted\Lingo (2021)\Lingo.part02.rar".AsOsAgnostic();
+
+            _game.Platform = PlatformFamily.PC;
+
+            GivenArchiveRelease(first);
+
+            Mocker.GetMock<IGameArchiveService>()
+                  .Setup(s => s.InspectImportUnit(first, true))
+                  .Returns(new GameArchiveInspection
+                  {
+                      ArchivePath = first,
+                      Volumes = new List<string> { first, second },
+                      EntrySize = 34275328,
+                      ExtractWholeArchive = true
+                  });
+
+            var decision = Subject.GetImportDecisions(_videoFiles, _game).Single();
+
+            decision.LocalGame.Path.Should().Be(first);
+            decision.LocalGame.ArchiveInspection.Volumes.Should().Equal(first, second);
+            decision.LocalGame.ArchiveProblem.Should().BeNull();
+        }
+
+        [Test]
+        public void should_keep_the_archive_problem_for_the_rejection_and_the_path_as_it_was()
+        {
+            var folder = @"C:\Test\Unsorted\Lingo (2021)".AsOsAgnostic();
+
+            GivenAugmentationSuccess();
+            GivenSpecifications(_pass1);
+            GivenVideoFiles(new List<string> { folder });
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.FolderExists(folder))
+                  .Returns(true);
+
+            Mocker.GetMock<IGameArchiveService>()
+                  .Setup(s => s.InspectImportUnit(folder, It.IsAny<bool>()))
+                  .Throws(new GameArchiveExtractionException("Archive set 'Lingo.part01.rar' is incomplete, missing Lingo.part02.rar"));
+
+            var decision = Subject.GetImportDecisions(_videoFiles, _game).Single();
+
+            decision.LocalGame.ArchiveProblem.Should().Be("Archive set 'Lingo.part01.rar' is incomplete, missing Lingo.part02.rar");
+            decision.LocalGame.ArchiveInspection.Should().BeNull();
+            decision.LocalGame.Path.Should().Be(folder);
+
+            // Logged, with the file and the reason, for whoever reads the log.
+            ExceptionVerification.ExpectedWarns(1);
+        }
+
         private void GivenArchiveRelease(string archive)
         {
             GivenAugmentationSuccess();

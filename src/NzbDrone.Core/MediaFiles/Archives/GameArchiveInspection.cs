@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Linq;
+
 namespace NzbDrone.Core.MediaFiles.Archives
 {
     /// <summary>
@@ -13,6 +16,14 @@ namespace NzbDrone.Core.MediaFiles.Archives
         /// found inside the release folder, not the folder itself.
         /// </summary>
         public string ArchivePath { get; set; }
+
+        /// <summary>
+        /// Every file of the archive, in the order the archive reader opens them,
+        /// starting with <see cref="ArchivePath"/>. More than one for a
+        /// multi-volume set (name.part01.rar, name.7z.001, name.rar + name.r00);
+        /// null or empty means <see cref="ArchivePath"/> alone.
+        /// </summary>
+        public List<string> Volumes { get; set; }
 
         /// <summary>
         /// The entry key of the game file inside the archive, e.g.
@@ -42,6 +53,14 @@ namespace NzbDrone.Core.MediaFiles.Archives
         /// one ROM/disc image to pull out, and that file is the game file.
         /// </summary>
         public bool ExtractWholeArchive { get; set; }
+
+        /// <summary>
+        /// The files to open: <see cref="Volumes"/>, or the archive alone.
+        /// </summary>
+        public List<string> GetVolumes()
+        {
+            return Volumes != null && Volumes.Any() ? Volumes : new List<string> { ArchivePath };
+        }
 
         public override string ToString()
         {

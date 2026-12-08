@@ -47,14 +47,22 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Aggregation
                 }
             }
 
-            // Handle folder size for game folders
-            if (isFolder)
+            // An archive-wrapped release already carries the size that matters,
+            // worked out from the archive headers: the uncompressed size of what
+            // will be written to the library. The bytes on disk are the
+            // compressed archive (only the first volume, for a multi-volume
+            // set), which understates the free space the import needs.
+            if (localGame.ArchiveInspection == null)
             {
-                localGame.Size = _diskProvider.GetFolderSize(localGame.Path);
-            }
-            else
-            {
-                localGame.Size = _diskProvider.GetFileSize(localGame.Path);
+                // Handle folder size for game folders
+                if (isFolder)
+                {
+                    localGame.Size = _diskProvider.GetFolderSize(localGame.Path);
+                }
+                else
+                {
+                    localGame.Size = _diskProvider.GetFileSize(localGame.Path);
+                }
             }
 
             localGame.SceneName = localGame.SceneSource ? SceneNameCalculator.GetSceneName(localGame) : null;

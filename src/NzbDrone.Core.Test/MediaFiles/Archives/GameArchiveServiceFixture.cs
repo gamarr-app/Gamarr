@@ -1,4 +1,7 @@
+using System;
 using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
 using FluentAssertions;
 using Moq;
 using NUnit.Framework;
@@ -164,18 +167,35 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             Subject.InspectImportUnit(GetTestPath("Files/TestArchive.zip")).Should().BeNull();
         }
 
-        [TestCase("Game.7z.001")]
-        [TestCase("Game.zip.002")]
-        [TestCase("Game.part1.rar")]
-        [TestCase("Game.r00")]
-        [TestCase("Game.z01")]
-        public void should_refuse_split_archive_volumes(string fileName)
+        [Test]
+        public void should_treat_a_lone_first_volume_as_the_whole_archive()
         {
-            // v1 refuses these rather than half-handling a multi-volume extract.
+            // A 7z that fits in one piece still arrives as name.7z.001 when the
+            // uploader asked for volumes; there is nothing else to wait for.
+            var path = Path.Combine(TempFolder, "Game.7z.001");
+            File.Copy(_archivePath, path);
+
+            var inspection = Subject.InspectImportUnit(path);
+
+            inspection.Should().NotBeNull();
+            inspection.ArchivePath.Should().Be(path);
+            inspection.EntryName.Should().Be(EntryName);
+        }
+
+        [TestCase("Game.7z.002", "Game.7z.001")]
+        [TestCase("Game.zip.002", "Game.zip.001")]
+        [TestCase("Game.part2.rar", "Game.part1.rar")]
+        [TestCase("Game.r00", "Game.rar")]
+        [TestCase("Game.z01", "Game.zip")]
+        public void should_say_which_first_volume_is_missing(string fileName, string missing)
+        {
             var path = Path.Combine(TempFolder, fileName);
             File.Copy(_archivePath, path);
 
-            Subject.InspectImportUnit(path).Should().BeNull();
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.InspectImportUnit(path));
+
+            ex.Message.Should().Contain(missing);
+            ex.Message.Should().Contain("incomplete");
         }
 
         [TestCase("Game.xci")]
@@ -200,12 +220,26 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
         }
 
         [Test]
-        public void should_not_throw_on_a_corrupt_archive()
+        public void should_say_which_loose_archive_cannot_be_read()
         {
             var path = Path.Combine(TempFolder, "Corrupt.7z");
             File.WriteAllText(path, "this is not a 7z file");
 
-            Subject.InspectImportUnit(path).Should().BeNull();
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.InspectImportUnit(path));
+
+            ex.Message.Should().Contain("Corrupt.7z");
+        }
+
+        [Test]
+        public void should_leave_a_folder_whose_only_archive_cannot_be_read_to_the_folder_transfer()
+        {
+            // As it always was: such an archive may be an asset of an installed
+            // game, and the folder still imports as it is.
+            var folder = Path.Combine(TempFolder, "Some Game (BlueRoms)");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "assets.zip"), "this is not a zip file");
+
+            Subject.InspectImportUnit(folder).Should().BeNull();
         }
 
         [Test]
@@ -297,17 +331,6 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             var path = GetTestPath("Files/TestMultiRomGameArchive.7z");
 
             Subject.InspectImportUnit(path).Should().BeNull();
-            Subject.InspectImportUnit(path, true).Should().BeNull();
-        }
-
-        [TestCase("Lingo.7z.001")]
-        [TestCase("Lingo.part1.rar")]
-        [TestCase("Lingo.r00")]
-        public void should_refuse_split_volumes_even_in_whole_archive_mode(string fileName)
-        {
-            var path = Path.Combine(TempFolder, fileName);
-            File.Copy(GetTestPath(PcArchive), path);
-
             Subject.InspectImportUnit(path, true).Should().BeNull();
         }
 
@@ -454,6 +477,348 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             // One per skipped entry. Without this the fixture teardown fails the
             // test for logging warnings, even though skipping them is the point.
             ExceptionVerification.ExpectedWarns(3);
+        }
+
+        // The multi-volume sets are the committed files in Files/Volumes (see the
+        // README there for how each was made). The 7z and zip sets are built with
+        // the real 7-Zip and Info-ZIP tools; the RAR sets are the SharpCompress
+        // project's own test archives, since there is no RAR compressor to build
+        // them with. Their payload hashes were checked against an independent
+        // extractor (unar).
+        private const string RarExeSha256 = "8557928804f57ecc340b3bb38b095a3607474ec8deb0076f316fcfe02b562106";
+        private const string RarJpgSha256 = "b251c7501fb0f55dd4a92feabe0a6f5733bc40a02679498155fae9b30138fc53";
+        private const string SevenZipResourceSha256 = "ef1e092fbbac44cd238ac9d7b9e9c098e1ffcb1c3a4bedb3dcf529663d5147d5";
+        private const string SplitZipResourceSha256 = "dc6e8b0d84237ac4bcef0b57b0776b1b5fe190a64c5d3c90be66dd651f100630";
+        private const long SevenZipPayloadSize = 26714;
+        private const long SplitZipPayloadSize = 92714;
+        private const int LingoFileCount = 4;
+
+        private string GivenVolumeSet(string prefix, string folderName = "Release")
+        {
+            var folder = Path.Combine(TempFolder, folderName);
+
+            Directory.CreateDirectory(folder);
+
+            foreach (var file in Directory.GetFiles(GetTestPath("Files/Volumes"), prefix + "*"))
+            {
+                File.Copy(file, Path.Combine(folder, Path.GetFileName(file)));
+            }
+
+            return folder;
+        }
+
+        private GameArchiveInspection GivenWholeArchiveInspection(string folder)
+        {
+            // What the peek hands over for a set, built here from the real volume
+            // finder so the extraction is tested on its own.
+            var set = ArchiveVolumes.Find(Directory.GetFiles(folder)).Single();
+
+            return new GameArchiveInspection
+            {
+                ArchivePath = set.FirstVolume,
+                Volumes = set.Volumes,
+                ExtractWholeArchive = true
+            };
+        }
+
+        private static string Sha256(string path)
+        {
+            using (var stream = File.OpenRead(path))
+            {
+                return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+            }
+        }
+
+        private static string FindExtracted(string destination, string fileName)
+        {
+            return Directory.GetFiles(destination, fileName, SearchOption.AllDirectories).Single();
+        }
+
+        [TestCase("Lingo.7z.001")]
+        [TestCase("Lingo.7z.003")]
+        public void should_inspect_a_split_7z_from_any_of_its_volumes(string handedVolume)
+        {
+            var folder = GivenVolumeSet("Lingo.7z.");
+
+            var inspection = Subject.InspectImportUnit(Path.Combine(folder, handedVolume), true);
+
+            inspection.Should().NotBeNull();
+            inspection.ExtractWholeArchive.Should().BeTrue();
+            inspection.ArchivePath.Should().Be(Path.Combine(folder, "Lingo.7z.001"));
+            inspection.Volumes.Select(Path.GetFileName).Should().Equal("Lingo.7z.001", "Lingo.7z.002", "Lingo.7z.003", "Lingo.7z.004");
+            inspection.EntrySize.Should().Be(SevenZipPayloadSize);
+        }
+
+        [Test]
+        public void should_extract_a_split_7z_through_all_its_volumes()
+        {
+            var folder = GivenVolumeSet("Lingo.7z.");
+            var inspection = Subject.InspectImportUnit(Path.Combine(folder, "Lingo.7z.001"), true);
+            var destination = Path.Combine(TempFolder, "Lingo (2021)");
+
+            Subject.ExtractArchive(inspection, destination);
+
+            Directory.GetFiles(destination, "*", SearchOption.AllDirectories).Should().HaveCount(LingoFileCount);
+            new FileInfo(FindExtracted(destination, "Lingo.exe")).Length.Should().Be(2048);
+            new FileInfo(FindExtracted(destination, "strings.bin")).Length.Should().Be(600);
+            Sha256(FindExtracted(destination, "resource.dat")).Should().Be(SevenZipResourceSha256);
+
+            // The download is never touched, and nothing half-written is left.
+            Directory.GetFiles(folder).Should().HaveCount(4);
+            Directory.Exists(destination + ".partial~").Should().BeFalse();
+        }
+
+        [Test]
+        public void should_extract_a_raw_split_zip()
+        {
+            var folder = GivenVolumeSet("LingoZip.zip.");
+            var inspection = Subject.InspectImportUnit(Path.Combine(folder, "LingoZip.zip.001"), true);
+            var destination = Path.Combine(TempFolder, "Lingo (2021)");
+
+            inspection.Should().NotBeNull();
+            inspection.Volumes.Should().HaveCount(4);
+            inspection.EntrySize.Should().Be(SevenZipPayloadSize);
+
+            Subject.ExtractArchive(inspection, destination);
+
+            Directory.GetFiles(destination, "*", SearchOption.AllDirectories).Should().HaveCount(LingoFileCount);
+            Sha256(FindExtracted(destination, "resource.dat")).Should().Be(SevenZipResourceSha256);
+        }
+
+        [TestCase("LingoSplit.zip")]
+        [TestCase("LingoSplit.z01")]
+        public void should_extract_a_spanned_zip_from_either_end(string handedVolume)
+        {
+            // name.zip holds the end of the archive and name.z01 the start, but
+            // the set is one unit whichever file the import is pointed at.
+            var folder = GivenVolumeSet("LingoSplit.");
+            var inspection = Subject.InspectImportUnit(Path.Combine(folder, handedVolume), true);
+            var destination = Path.Combine(TempFolder, "Lingo (2021)");
+
+            inspection.Should().NotBeNull();
+            inspection.ArchivePath.Should().Be(Path.Combine(folder, "LingoSplit.zip"));
+            inspection.Volumes.Should().HaveCount(2);
+            inspection.EntrySize.Should().Be(SplitZipPayloadSize);
+
+            Subject.ExtractArchive(inspection, destination);
+
+            Directory.GetFiles(destination, "*", SearchOption.AllDirectories).Should().HaveCount(LingoFileCount);
+            new FileInfo(FindExtracted(destination, "resource.dat")).Length.Should().Be(90000);
+            Sha256(FindExtracted(destination, "resource.dat")).Should().Be(SplitZipResourceSha256);
+        }
+
+        [Test]
+        public void should_find_a_split_set_inside_a_scene_release_folder()
+        {
+            // Volumes, checksum, nfo and a Sample folder with an archive of its
+            // own: the shape of an ordinary scene release.
+            var folder = GivenVolumeSet("Lingo.7z.", "Lingo.2021-GROUP");
+
+            File.WriteAllText(Path.Combine(folder, "lingo.sfv"), "Lingo.7z.001 00000000");
+            File.WriteAllText(Path.Combine(folder, "lingo.nfo"), "info");
+            Directory.CreateDirectory(Path.Combine(folder, "Sample"));
+            File.WriteAllText(Path.Combine(folder, "Sample", "sample.zip"), "not a real sample");
+
+            var inspection = Subject.InspectImportUnit(folder, true);
+
+            inspection.Should().NotBeNull();
+            inspection.ArchivePath.Should().Be(Path.Combine(folder, "Lingo.7z.001"));
+            inspection.Volumes.Should().HaveCount(4);
+            inspection.EntrySize.Should().Be(SevenZipPayloadSize);
+        }
+
+        [Test]
+        public void should_not_pick_between_two_archives_when_one_is_a_set()
+        {
+            var folder = GivenVolumeSet("Lingo.7z.");
+
+            File.Copy(_archivePath, Path.Combine(folder, "Other.7z"));
+
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.InspectImportUnit(folder, true));
+
+            ex.Message.Should().Contain("Lingo.7z.001");
+            ex.Message.Should().Contain("Other.7z");
+        }
+
+        [Test]
+        public void should_leave_a_folder_with_a_game_file_next_to_a_set_to_the_folder_transfer()
+        {
+            var folder = GivenVolumeSet("Lingo.7z.");
+
+            File.WriteAllText(Path.Combine(folder, "Game.nsp"), "nsp");
+
+            Subject.InspectImportUnit(folder, true).Should().BeNull();
+        }
+
+        [Test]
+        public void should_leave_out_a_set_whose_first_volume_is_ignored()
+        {
+            var folder = GivenVolumeSet("Lingo.7z.");
+
+            Mocker.GetMock<IIgnoredExtensionService>()
+                  .Setup(s => s.IsIgnored(It.IsAny<string>()))
+                  .Returns<string>(p => Path.GetExtension(p) == ".001");
+
+            Subject.InspectImportUnit(folder, true).Should().BeNull();
+        }
+
+        [TestCase("Rar5.multi.", "Rar5.multi.part01.rar")]
+        [TestCase("Rar2.multi.", "Rar2.multi.rar")]
+        [TestCase("Rar.multi.solid.", "Rar.multi.solid.part01.rar")]
+        public void should_refuse_a_rar_set_holding_only_an_installer_and_say_which(string prefix, string firstVolume)
+        {
+            var folder = GivenVolumeSet(prefix);
+
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.InspectImportUnit(Path.Combine(folder, firstVolume), true));
+
+            ex.Message.Should().Contain(firstVolume);
+            ex.Message.Should().Contain("Windows installers");
+        }
+
+        [Test]
+        public void should_refuse_a_rar_set_with_no_rom_for_a_console_platform()
+        {
+            var folder = GivenVolumeSet("Rar5.multi.");
+
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.InspectImportUnit(Path.Combine(folder, "Rar5.multi.part01.rar")));
+
+            ex.Message.Should().Contain("Rar5.multi.part01.rar");
+            ex.Message.Should().Contain("holds no game file that can be extracted for this platform");
+        }
+
+        [TestCase("Rar5.multi.")]
+        [TestCase("Rar2.multi.")]
+        [TestCase("Rar.multi.solid.")]
+        public void should_extract_a_rar_set_through_every_volume(string prefix)
+        {
+            var folder = GivenVolumeSet(prefix);
+            var volumeCount = Directory.GetFiles(folder).Length;
+            var destination = Path.Combine(TempFolder, "Out");
+
+            Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination);
+
+            var files = Directory.GetFiles(destination, "*", SearchOption.AllDirectories);
+
+            files.Should().HaveCount(3);
+            new FileInfo(FindExtracted(destination, "test.exe")).Length.Should().Be(45056);
+            new FileInfo(FindExtracted(destination, "test.jpg")).Length.Should().Be(40372);
+            Sha256(FindExtracted(destination, "test.exe")).Should().Be(RarExeSha256);
+            Sha256(FindExtracted(destination, "test.jpg")).Should().Be(RarJpgSha256);
+
+            Directory.GetFiles(folder).Should().HaveCount(volumeCount);
+            Directory.Exists(destination + ".partial~").Should().BeFalse();
+        }
+
+        [Test]
+        public void should_read_through_an_ignored_entry_of_a_solid_rar_so_the_rest_stays_intact()
+        {
+            // In a solid archive every entry is decoded from the state the one
+            // before left. The .exe is the middle entry: skipping it unread
+            // would turn the .jpg after it into garbage.
+            var folder = GivenVolumeSet("Rar.multi.solid.");
+            var destination = Path.Combine(TempFolder, "Out");
+
+            Mocker.GetMock<IIgnoredExtensionService>()
+                  .Setup(s => s.IsIgnored(It.IsAny<string>()))
+                  .Returns<string>(p => Path.GetExtension(p) == ".exe");
+
+            Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination);
+
+            Directory.GetFiles(destination, "*", SearchOption.AllDirectories).Should().HaveCount(2);
+            Directory.GetFiles(destination, "test.exe", SearchOption.AllDirectories).Should().BeEmpty();
+            Sha256(FindExtracted(destination, "test.jpg")).Should().Be(RarJpgSha256);
+        }
+
+        [Test]
+        public void should_name_the_volume_missing_from_the_middle_of_a_rar_set()
+        {
+            var folder = GivenVolumeSet("Rar5.multi.");
+
+            File.Delete(Path.Combine(folder, "Rar5.multi.part03.rar"));
+
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.InspectImportUnit(Path.Combine(folder, "Rar5.multi.part01.rar"), true));
+
+            ex.Message.Should().Contain("Rar5.multi.part01.rar");
+            ex.Message.Should().Contain("incomplete");
+            ex.Message.Should().Contain("Rar5.multi.part03.rar");
+        }
+
+        [Test]
+        public void should_name_the_volume_missing_from_the_middle_of_a_split_7z()
+        {
+            var folder = GivenVolumeSet("Lingo.7z.");
+
+            File.Delete(Path.Combine(folder, "Lingo.7z.002"));
+
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.InspectImportUnit(folder, true));
+
+            ex.Message.Should().Contain("Lingo.7z.001");
+            ex.Message.Should().Contain("Lingo.7z.002");
+        }
+
+        [Test]
+        public void should_notice_that_the_last_volume_of_a_rar_set_is_missing()
+        {
+            // No gap in the names, so only the archive itself can say it stops
+            // short: the last file it holds continues in a volume that is not there.
+            var folder = GivenVolumeSet("Rar5.multi.");
+
+            File.Delete(Path.Combine(folder, "Rar5.multi.part06.rar"));
+
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.InspectImportUnit(Path.Combine(folder, "Rar5.multi.part01.rar"), true));
+
+            ex.Message.Should().Contain("Rar5.multi.part01.rar");
+            ex.Message.Should().Contain("incomplete");
+        }
+
+        [Test]
+        public void should_say_a_rar_set_is_password_protected()
+        {
+            var folder = GivenVolumeSet("Rar.EncryptedParts.");
+
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.InspectImportUnit(Path.Combine(folder, "Rar.EncryptedParts.part01.rar"), true));
+
+            ex.Message.Should().Contain("Rar.EncryptedParts.part01.rar");
+            ex.Message.Should().Contain("password");
+        }
+
+        [Test]
+        public void should_say_which_archive_is_damaged_and_leave_nothing_behind()
+        {
+            var folder = GivenVolumeSet("Rar5.multi.");
+            var damaged = Path.Combine(folder, "Rar5.multi.part03.rar");
+            var bytes = File.ReadAllBytes(damaged);
+
+            for (var i = 4000; i < 4400; i++)
+            {
+                bytes[i] ^= 0xFF;
+            }
+
+            File.WriteAllBytes(damaged, bytes);
+
+            var inspection = GivenWholeArchiveInspection(folder);
+            var destination = Path.Combine(TempFolder, "Out");
+
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.ExtractArchive(inspection, destination));
+
+            ex.Message.Should().Contain("Rar5.multi.part01.rar");
+            Directory.Exists(destination + ".partial~").Should().BeFalse();
+            Directory.Exists(destination).Should().BeFalse();
+        }
+
+        [Test]
+        public void should_say_which_volume_went_missing_after_the_release_was_checked()
+        {
+            var folder = GivenVolumeSet("Lingo.7z.");
+            var inspection = Subject.InspectImportUnit(folder, true);
+            var destination = Path.Combine(TempFolder, "Lingo (2021)");
+
+            File.Delete(Path.Combine(folder, "Lingo.7z.003"));
+
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.ExtractArchive(inspection, destination));
+
+            ex.Message.Should().Contain("Lingo.7z.003");
+            Directory.Exists(destination + ".partial~").Should().BeFalse();
         }
     }
 }

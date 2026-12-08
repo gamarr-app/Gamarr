@@ -11,6 +11,7 @@ using NzbDrone.Common.Instrumentation;
 using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Languages;
+using NzbDrone.Core.MediaFiles.Archives;
 using NzbDrone.Core.MediaFiles.Commands;
 using NzbDrone.Core.MediaFiles.Events;
 using NzbDrone.Core.MediaFiles.GameImport;
@@ -684,7 +685,11 @@ namespace NzbDrone.Core.MediaFiles
 
             var filesOnDisk = _diskProvider.GetFiles(path, allDirectories).ToList();
 
-            var mediaFileList = filesOnDisk.Where(file => MediaFileExtensions.IsGameFileExtension(Path.GetExtension(file)) && !_ignoredExtensionService.IsIgnored(file))
+            // The later volumes of a multi-volume archive are fragments of the
+            // set the first volume stands for, never game files of their own.
+            var fragments = ArchiveVolumes.GetNonFirstVolumes(filesOnDisk);
+
+            var mediaFileList = filesOnDisk.Where(file => MediaFileExtensions.IsGameFileExtension(Path.GetExtension(file)) && !fragments.Contains(file) && !_ignoredExtensionService.IsIgnored(file))
                                            .ToList();
 
             _logger.Trace("{0} files were found in {1}", filesOnDisk.Count, CleanseLogMessage.SanitizeLogParam(path));
@@ -699,7 +704,10 @@ namespace NzbDrone.Core.MediaFiles
 
             var filesOnDisk = _diskProvider.GetFiles(path, allDirectories).ToList();
 
-            var mediaFileList = filesOnDisk.Where(file => !MediaFileExtensions.IsGameFileExtension(Path.GetExtension(file)) && !_ignoredExtensionService.IsIgnored(file))
+            // Fragments of a multi-volume archive are not extras either.
+            var fragments = ArchiveVolumes.GetNonFirstVolumes(filesOnDisk);
+
+            var mediaFileList = filesOnDisk.Where(file => !MediaFileExtensions.IsGameFileExtension(Path.GetExtension(file)) && !fragments.Contains(file) && !_ignoredExtensionService.IsIgnored(file))
                                            .ToList();
 
             _logger.Trace("{0} files were found in {1}", filesOnDisk.Count, CleanseLogMessage.SanitizeLogParam(path));
