@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using FluentValidation;
+using FluentValidation.Results;
 using NzbDrone.Common.Reflection;
 using NzbDrone.Core.ThingiProvider;
 using Gamarr.Http.ClientSchema;
@@ -64,6 +66,12 @@ namespace Gamarr.Api.V3
             };
 
             var configContract = ReflectionExtensions.CoreAssembly.FindTypeByName(definition.ConfigContract);
+
+            if (configContract == null)
+            {
+                throw new ValidationException(new List<ValidationFailure> { new ("ConfigContract", "Unknown config contract") });
+            }
+
             definition.Settings = (IProviderConfig)SchemaBuilder.ReadFromSchema(resource.Fields, configContract, existingDefinition?.Settings);
 
             return definition;

@@ -174,6 +174,8 @@ namespace Gamarr.Api.V3
 
         private TProviderDefinition GetDefinition(TProviderResource providerResource, TProviderDefinition existingDefinition, bool validate, bool includeWarnings, bool forceValidate)
         {
+            ValidateImplementation(providerResource);
+
             var definition = _resourceMapper.ToModel(providerResource, existingDefinition);
 
             if (validate && (definition.Enable || forceValidate))
@@ -182,6 +184,34 @@ namespace Gamarr.Api.V3
             }
 
             return definition;
+        }
+
+        // Every route that builds a definition from a request body comes through here, including the
+        // [SkipValidation] ones, so this is the one place that rejects a body naming an implementation or
+        // contract this build does not have (or pairs them wrongly) before it can reach the schema reader.
+        private void ValidateImplementation(TProviderResource providerResource)
+        {
+            var failures = new List<ValidationFailure>();
+            var contract = _providerFactory.GetConfigContract(providerResource.Implementation);
+
+            if (contract == null)
+            {
+                failures.Add(new ValidationFailure("Implementation", "Unknown implementation"));
+            }
+            else if (!contract.Name.EqualsIgnoreCase(providerResource.ConfigContract))
+            {
+                failures.Add(new ValidationFailure("ConfigContract", $"Should be {contract.Name} for {providerResource.Implementation}"));
+            }
+
+            if (providerResource.Fields == null)
+            {
+                failures.Add(new ValidationFailure("Fields", "'Fields' must not be empty."));
+            }
+
+            if (failures.Any())
+            {
+                throw new ValidationException(failures);
+            }
         }
 
         [RestDeleteById]

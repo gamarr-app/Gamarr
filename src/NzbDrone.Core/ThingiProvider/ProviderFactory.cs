@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using FluentValidation.Results;
 using Microsoft.Extensions.DependencyInjection;
 using NLog;
+using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Lifecycle;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.ThingiProvider.Events;
@@ -161,6 +162,16 @@ namespace NzbDrone.Core.ThingiProvider
             instance.Definition = definition;
             SetProviderCharacteristics(instance, definition);
             return instance;
+        }
+
+        public Type GetConfigContract(string implementation)
+        {
+            if (implementation.IsNullOrWhiteSpace())
+            {
+                return null;
+            }
+
+            return _providers.SingleOrDefault(c => c.GetType().Name.Equals(implementation, StringComparison.InvariantCultureIgnoreCase))?.ConfigContract;
         }
 
         private Type GetImplementation(TProviderDefinition definition)

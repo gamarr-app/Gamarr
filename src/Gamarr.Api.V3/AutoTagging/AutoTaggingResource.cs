@@ -1,7 +1,8 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Serialization;
+using FluentValidation;
+using FluentValidation.Results;
 using NzbDrone.Core.AutoTagging;
 using NzbDrone.Core.AutoTagging.Specifications;
 using Gamarr.Http.ClientSchema;
@@ -46,7 +47,7 @@ namespace Gamarr.Api.V3.AutoTagging
                 Name = resource.Name,
                 RemoveTagsAutomatically = resource.RemoveTagsAutomatically,
                 Tags = resource.Tags,
-                Specifications = resource.Specifications.Select(x => MapSpecification(x, specifications)).ToList()
+                Specifications = resource.Specifications?.Select(x => MapSpecification(x, specifications)).ToList() ?? new List<IAutoTaggingSpecification>()
             };
         }
 
@@ -57,8 +58,12 @@ namespace Gamarr.Api.V3.AutoTagging
 
             if (matchingSpec is null)
             {
-                throw new ArgumentException(
-                    $"{resource.Implementation} is not a valid specification implementation");
+                throw new ValidationException(new List<ValidationFailure> { new ("Implementation", $"{resource.Implementation} is not a valid specification implementation") });
+            }
+
+            if (resource.Fields == null)
+            {
+                throw new ValidationException(new List<ValidationFailure> { new ("Fields", "'Fields' must not be empty.") });
             }
 
             var type = matchingSpec.GetType();

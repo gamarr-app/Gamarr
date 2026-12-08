@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using FluentValidation.Results;
 
@@ -22,6 +23,7 @@ namespace NzbDrone.Core.ThingiProvider
         IEnumerable<TProviderDefinition> GetPresetDefinitions(TProviderDefinition providerDefinition);
         void SetProviderCharacteristics(TProviderDefinition definition);
         void SetProviderCharacteristics(TProvider provider, TProviderDefinition definition);
+        Type GetConfigContract(string implementation);
         TProvider GetInstance(TProviderDefinition definition);
         ValidationResult Test(TProviderDefinition definition);
         object RequestAction(TProviderDefinition definition, string action, IDictionary<string, string> query);
