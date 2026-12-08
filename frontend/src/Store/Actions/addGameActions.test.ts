@@ -1,4 +1,5 @@
 import { applyMiddleware, combineReducers, createStore } from 'redux';
+import { enableBatching } from 'redux-batched-actions';
 import { thunk } from 'redux-thunk';
 import createAjaxRequest from 'Utilities/createAjaxRequest';
 import { addGame, lookupGame, reducers } from './addGameActions';
@@ -53,11 +54,14 @@ interface LibraryGame {
 
 function createTestStore(library: LibraryGame[] = []) {
   return createStore(
-    combineReducers({
-      addGame: reducers,
-      games: () => ({ items: library }),
-      gameCollections: () => ({ items: [] }),
-    }) as never,
+    // The app's root reducer unpacks batched actions, so must this one
+    enableBatching(
+      combineReducers({
+        addGame: reducers,
+        games: () => ({ items: library }),
+        gameCollections: () => ({ items: [] }),
+      }) as never
+    ) as never,
     applyMiddleware(thunk as never)
   );
 }

@@ -62,8 +62,9 @@ interface OwnProps {
   [key: string]: unknown;
 }
 
-// StateProps matches the shape returned by mapStateToProps
-interface StateProps extends Partial<DiscoverGame> {
+// StateProps matches the shape returned by mapStateToProps. The id comes from
+// the parent: it is always set there, even when no game is found.
+interface StateProps extends Partial<Omit<DiscoverGame, 'id'>> {
   hasGame: boolean;
 }
 
