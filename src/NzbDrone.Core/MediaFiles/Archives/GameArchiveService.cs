@@ -728,7 +728,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
                 return false;
             }
 
-            return ReleaseExtraFolderRegex.IsMatch(directory.Substring(root.Length));
+            return ReleaseExtraFolderRegex.IsMatch(directory.AsSpan(root.Length));
         }
 
         private GameArchiveInspection Inspect(ArchiveVolumeSet unit, bool allowWholeArchive)

@@ -216,10 +216,16 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
         public void should_list_every_volume_but_the_first_as_a_fragment()
         {
             var fragments = ArchiveVolumes.GetNonFirstVolumes(InFolder(
-                "Game.part01.rar", "Game.part02.rar", "Game.part03.rar",
-                "Other.rar", "Other.r00", "Other.r01",
-                "Zip.zip", "Zip.z01",
-                "Plain.rar", "Game.nfo"));
+                "Game.part01.rar",
+                "Game.part02.rar",
+                "Game.part03.rar",
+                "Other.rar",
+                "Other.r00",
+                "Other.r01",
+                "Zip.zip",
+                "Zip.z01",
+                "Plain.rar",
+                "Game.nfo"));
 
             Names(fragments.OrderBy(f => f)).Should().Be("Game.part02.rar Game.part03.rar Other.r00 Other.r01 Zip.z01");
         }

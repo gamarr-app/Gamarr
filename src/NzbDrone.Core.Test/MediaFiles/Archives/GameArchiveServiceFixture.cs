@@ -34,6 +34,20 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
         // group token anywhere to catch it on).
         private const string InstallerOnlyArchive = "Files/TestInstallerOnlyArchive.zip";
 
+        // The multi-volume sets are the committed files in Files/Volumes (see the
+        // README there for how each was made). The 7z and zip sets are built with
+        // the real 7-Zip and Info-ZIP tools; the RAR sets are the SharpCompress
+        // project's own test archives, since there is no RAR compressor to build
+        // them with. Their payload hashes were checked against an independent
+        // extractor (unar).
+        private const string RarExeSha256 = "8557928804f57ecc340b3bb38b095a3607474ec8deb0076f316fcfe02b562106";
+        private const string RarJpgSha256 = "b251c7501fb0f55dd4a92feabe0a6f5733bc40a02679498155fae9b30138fc53";
+        private const string SevenZipResourceSha256 = "ef1e092fbbac44cd238ac9d7b9e9c098e1ffcb1c3a4bedb3dcf529663d5147d5";
+        private const string SplitZipResourceSha256 = "dc6e8b0d84237ac4bcef0b57b0776b1b5fe190a64c5d3c90be66dd651f100630";
+        private const long SevenZipPayloadSize = 26714;
+        private const long SplitZipPayloadSize = 92714;
+        private const int LingoFileCount = 4;
+
         private string _archivePath;
 
         [SetUp]
@@ -419,8 +433,11 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
         [Test]
         public void should_not_leave_a_partial_folder_behind_when_a_whole_archive_extract_fails()
         {
-            var inspection = Subject.InspectImportUnit(GetTestPath(PcArchive), true);
-            inspection.ArchivePath = Path.Combine(TempFolder, "GoneMissing.7z");
+            var archivePath = Path.Combine(TempFolder, "GoneMissing.7z");
+            File.Copy(GetTestPath(PcArchive), archivePath);
+
+            var inspection = Subject.InspectImportUnit(archivePath, true);
+            File.Delete(archivePath);
 
             var destination = Path.Combine(TempFolder, "Lingo (2021)");
 
@@ -478,20 +495,6 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             // test for logging warnings, even though skipping them is the point.
             ExceptionVerification.ExpectedWarns(3);
         }
-
-        // The multi-volume sets are the committed files in Files/Volumes (see the
-        // README there for how each was made). The 7z and zip sets are built with
-        // the real 7-Zip and Info-ZIP tools; the RAR sets are the SharpCompress
-        // project's own test archives, since there is no RAR compressor to build
-        // them with. Their payload hashes were checked against an independent
-        // extractor (unar).
-        private const string RarExeSha256 = "8557928804f57ecc340b3bb38b095a3607474ec8deb0076f316fcfe02b562106";
-        private const string RarJpgSha256 = "b251c7501fb0f55dd4a92feabe0a6f5733bc40a02679498155fae9b30138fc53";
-        private const string SevenZipResourceSha256 = "ef1e092fbbac44cd238ac9d7b9e9c098e1ffcb1c3a4bedb3dcf529663d5147d5";
-        private const string SplitZipResourceSha256 = "dc6e8b0d84237ac4bcef0b57b0776b1b5fe190a64c5d3c90be66dd651f100630";
-        private const long SevenZipPayloadSize = 26714;
-        private const long SplitZipPayloadSize = 92714;
-        private const int LingoFileCount = 4;
 
         private string GivenVolumeSet(string prefix, string folderName = "Release")
         {
