@@ -57,7 +57,7 @@ RUN \
   echo "**** install gamarr ****" && \
   mkdir -p /app/gamarr/bin && \
   if [ -z ${GAMARR_RELEASE+x} ]; then \
-    GAMARR_RELEASE=$(curl -sL "https://api.github.com/repos/gamarr-app/Gamarr/releases/latest" \
+    GAMARR_RELEASE=$(curl -fsSL --retry 5 --retry-all-errors "https://api.github.com/repos/gamarr-app/Gamarr/releases/latest" \
     | jq -r '.tag_name' | sed 's/^v//'); \
   fi && \
   ARCH=$(uname -m) && \
@@ -68,8 +68,8 @@ RUN \
     *) echo "Unsupported architecture: $ARCH" && exit 1 ;; \
   esac && \
   echo "Downloading Gamarr ${GAMARR_RELEASE} for ${RUNTIME}" && \
-  curl -o \
-    /tmp/gamarr.tar.gz -L \
+  curl -fsSL --retry 5 --retry-all-errors -o \
+    /tmp/gamarr.tar.gz \
     "https://github.com/gamarr-app/Gamarr/releases/download/v${GAMARR_RELEASE}/Gamarr.${GAMARR_RELEASE}.${RUNTIME}.tar.gz" && \
   tar xzf \
     /tmp/gamarr.tar.gz -C \
@@ -82,7 +82,7 @@ RUN \
     echo "ERROR: could not read <RuntimeFrameworkVersion> from Directory.Build.props" && exit 1; \
   fi && \
   echo "Pinned ASP.NET Core runtime version: ${ASPNETCORE_VERSION}" && \
-  curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh && \
+  curl -fsSL --retry 5 --retry-all-errors https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh && \
   chmod +x /tmp/dotnet-install.sh && \
   TMPDIR=/tmp /tmp/dotnet-install.sh \
     --runtime aspnetcore \
