@@ -23,6 +23,7 @@ export interface AddNewGameSearchResultProps {
   igdbId: number;
   igdbSlug?: string;
   steamAppId?: number;
+  rawgId?: number;
   youTubeTrailerId?: string;
   title: string;
   titleSlug: string;
@@ -56,6 +57,7 @@ function AddNewGameSearchResult(props: AddNewGameSearchResultProps) {
     igdbId,
     igdbSlug,
     steamAppId,
+    rawgId,
     youTubeTrailerId,
     title,
     titleSlug,
@@ -268,6 +270,7 @@ function AddNewGameSearchResult(props: AddNewGameSearchResultProps) {
         isOpen={isNewAddGameModalOpen && !isExistingGame}
         igdbId={igdbId}
         steamAppId={steamAppId}
+        rawgId={rawgId}
         title={title}
         year={year}
         overview={overview}

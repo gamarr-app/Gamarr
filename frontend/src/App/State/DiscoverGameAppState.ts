@@ -6,6 +6,8 @@ import { Filter, FilterBuilderProp } from './AppState';
 export interface DiscoverGameItem {
   id: number;
   igdbId: number;
+  steamAppId?: number;
+  rawgId?: number;
   title: string;
   sortTitle: string;
   year?: number;

@@ -90,6 +90,8 @@ interface Game extends ModelBase {
   steamAppId: number;
   /** Secondary identifier - IGDB ID */
   igdbId: number;
+  /** RAWG ID, the only identifier of a game found only on RAWG */
+  rawgId?: number;
   /** IGDB slug for URL generation */
   igdbSlug?: string;
   sortTitle: string;

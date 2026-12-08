@@ -10,6 +10,7 @@ import LoadingIndicator from 'Components/Loading/LoadingIndicator';
 import PageContent from 'Components/Page/PageContent';
 import PageContentBody from 'Components/Page/PageContentBody';
 import { icons, kinds } from 'Helpers/Props';
+import { getGameRowId } from 'Utilities/Game/isExistingGame';
 import getErrorMessage from 'Utilities/Object/getErrorMessage';
 import translate from 'Utilities/String/translate';
 import { AddNewGameSearchResultProps } from './AddNewGameSearchResult';
@@ -151,7 +152,7 @@ function AddNewGame(props: AddNewGameProps) {
             {items.map((item) => {
               return (
                 <AddNewGameSearchResultConnector
-                  key={item.titleSlug || item.igdbId}
+                  key={getGameRowId(item) ?? item.titleSlug}
                   {...item}
                 />
               );

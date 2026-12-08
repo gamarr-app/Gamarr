@@ -15,6 +15,12 @@ function identityKey(item: GameIndexItem): string {
     return `igdb:${item.igdbId}`;
   }
 
+  // A game found only on RAWG has neither id above. Without this every
+  // RAWG-only game of the same title and year would collapse into one card.
+  if (item.rawgId) {
+    return `rawg:${item.rawgId}`;
+  }
+
   return `title:${item.sortTitle}:${item.year ?? 0}`;
 }
 

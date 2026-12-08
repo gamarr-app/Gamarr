@@ -16,6 +16,7 @@ export interface GameIndexItem {
   // these change.
   steamAppId?: number;
   igdbId?: number;
+  rawgId?: number;
   year?: number;
   platform?: string;
 }
@@ -46,6 +47,7 @@ function createUnoptimizedSelector(uiSection: string) {
           collection,
           steamAppId,
           igdbId,
+          rawgId,
           year,
           platform,
         } = s;
@@ -56,6 +58,7 @@ function createUnoptimizedSelector(uiSection: string) {
           collectionId: collection?.igdbId,
           steamAppId,
           igdbId,
+          rawgId,
           year,
           platform,
         };

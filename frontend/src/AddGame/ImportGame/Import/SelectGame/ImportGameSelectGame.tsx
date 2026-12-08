@@ -16,6 +16,7 @@ import styles from './ImportGameSelectGame.css';
 interface SelectedGame {
   igdbId: number;
   steamAppId?: number;
+  rawgId?: number;
   title: string;
   year: number;
   studio?: string;
@@ -25,6 +26,7 @@ interface SelectedGame {
 interface GameItem {
   igdbId: number;
   steamAppId?: number;
+  rawgId?: number;
   title: string;
   year: number;
   studio?: string;
@@ -285,11 +287,12 @@ function ImportGameSelectGame(props: ImportGameSelectGameProps) {
                 {items.map((item, index) => {
                   return (
                     <ImportGameSearchResultConnector
-                      // Steam results share `igdbId: 0`, so the id alone is not
-                      // a unique React key.
-                      key={`${item.steamAppId ?? 0}_${item.igdbId}_${index}`}
+                      // Steam and RAWG results share `igdbId: 0`, so the id alone
+                      // is not a unique React key.
+                      key={`${item.steamAppId ?? 0}_${item.igdbId}_${item.rawgId ?? 0}_${index}`}
                       igdbId={item.igdbId}
                       steamAppId={item.steamAppId}
+                      rawgId={item.rawgId}
                       game={item}
                       platform={platform}
                       platforms={item.platforms}

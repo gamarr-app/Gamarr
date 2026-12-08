@@ -116,6 +116,12 @@ namespace NzbDrone.Core.MetadataSource.IGDB
             return null;
         }
 
+        public GameMetadata GetGameInfoByRawgId(int rawgId)
+        {
+            // IGDB doesn't know RAWG IDs
+            return null;
+        }
+
         public GameMetadata GetGameInfoByIgdbId(int igdbId)
         {
             var query = $"{GameFields} where id = {igdbId};";

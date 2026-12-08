@@ -49,6 +49,19 @@ namespace NzbDrone.Core.Validation.Paths
                 .Any(g => g.SteamAppId == steamAppId && PlatformsCollide(g.Platform, platform));
         }
 
+        // A game found only on RAWG is identified by its RAWG id (it has no
+        // Steam or IGDB id). Same per-platform rule as above.
+        public bool ValidateRawgId(int rawgId, PlatformFamily platform)
+        {
+            if (rawgId <= 0)
+            {
+                return true;
+            }
+
+            return !_gameService.GetAllGames()
+                .Any(g => g.RawgId == rawgId && PlatformsCollide(g.Platform, platform));
+        }
+
         private static bool PlatformsCollide(PlatformFamily existing, PlatformFamily added)
         {
             return added == PlatformFamily.Unknown || existing == added;

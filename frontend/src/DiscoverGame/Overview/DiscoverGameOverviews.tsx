@@ -29,6 +29,7 @@ interface OverviewOptions {
 }
 
 interface DiscoverGameItem {
+  id: number;
   igdbId: number;
   sortTitle: string;
   [key: string]: unknown;
@@ -117,10 +118,10 @@ function Row({
   return (
     <div className={styles.container} style={style}>
       <DiscoverGameItemConnector
-        key={game.igdbId}
+        key={game.id}
         component={DiscoverGameOverviewConnector}
-        igdbId={game.igdbId}
-        isSelected={selectedState[game.igdbId]}
+        id={game.id}
+        isSelected={selectedState[game.id]}
         {...otherData}
       />
     </div>

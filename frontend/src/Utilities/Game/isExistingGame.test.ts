@@ -1,4 +1,7 @@
 import isExistingGame, {
+  findGameByIdentity,
+  getGameRowId,
+  getGameTitleSlug,
   getImportPlatform,
   getPlatformForPath,
   getUncoveredPlatforms,
@@ -277,5 +280,128 @@ describe('getImportPlatform', () => {
       })
     ).toBeUndefined();
     expect(getImportPlatform(mappings, '/other/x', null)).toBeUndefined();
+  });
+});
+
+describe('a game found only on RAWG', () => {
+  const rollcage = { igdbId: 0, steamAppId: 0, rawgId: 777 };
+
+  it('should have an identity', () => {
+    expect(hasGameIdentity(rollcage)).toBe(true);
+  });
+
+  it('should match itself and nothing else that has no igdb or steam id', () => {
+    expect(isSameGame(rollcage, { ...rollcage })).toBe(true);
+    expect(
+      isSameGame(rollcage, { igdbId: 0, steamAppId: 0, rawgId: 778 })
+    ).toBe(false);
+  });
+
+  it('should not match an unidentified game', () => {
+    expect(isSameGame(rollcage, { igdbId: 0, steamAppId: 0 })).toBe(false);
+    expect(isSameGame({ igdbId: 0 }, { igdbId: 0 })).toBe(false);
+  });
+
+  it('should match a Steam game that carries the same RAWG id', () => {
+    expect(isSameGame(rollcage, { steamAppId: 5, rawgId: 777 })).toBe(true);
+  });
+
+  it('should not let a shared RAWG id override a different Steam or IGDB id', () => {
+    expect(
+      isSameGame({ steamAppId: 5, rawgId: 777 }, { steamAppId: 6, rawgId: 777 })
+    ).toBe(false);
+    expect(
+      isSameGame({ igdbId: 5, rawgId: 777 }, { igdbId: 6, rawgId: 777 })
+    ).toBe(false);
+  });
+
+  it('should not match two games that each have another id on RAWG id alone', () => {
+    expect(
+      isSameGame({ steamAppId: 5, rawgId: 777 }, { igdbId: 9, rawgId: 777 })
+    ).toBe(false);
+  });
+
+  it('should be in the library when its rawg id is', () => {
+    expect(isExistingGame([{ rawgId: 777 }], rollcage)).toBe(true);
+    expect(isExistingGame([{ rawgId: 778 }], rollcage)).toBe(false);
+  });
+
+  it('should not read as in the library because another game has no ids', () => {
+    expect(isExistingGame([{ igdbId: 0, steamAppId: 0 }], rollcage)).toBe(
+      false
+    );
+  });
+
+  it('should be addable on a platform the library does not cover', () => {
+    const library = [{ rawgId: 777, platform: 'pc' }];
+
+    expect(isExistingGameOnPlatform(library, rollcage, 'pc')).toBe(true);
+    expect(isExistingGameOnPlatform(library, rollcage, 'playStation')).toBe(
+      false
+    );
+    expect(getUncoveredPlatforms(library, rollcage)).not.toContain('pc');
+    expect(getUncoveredPlatforms(library, rollcage)).toContain('playStation');
+  });
+});
+
+describe('getGameRowId', () => {
+  it('should keep an igdb id as it is', () => {
+    expect(getGameRowId({ igdbId: 1234, steamAppId: 5, rawgId: 9 })).toBe(1234);
+  });
+
+  it('should be a distinct value per game when igdbId is 0', () => {
+    const ids = [
+      getGameRowId({ igdbId: 0, steamAppId: 5 }),
+      getGameRowId({ igdbId: 0, steamAppId: 6 }),
+      getGameRowId({ igdbId: 0, rawgId: 5 }),
+      getGameRowId({ igdbId: 0, rawgId: 6 }),
+      getGameRowId({ igdbId: 5 }),
+    ];
+
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('should be null without any id', () => {
+    expect(getGameRowId({ igdbId: 0, steamAppId: 0, rawgId: 0 })).toBeNull();
+    expect(getGameRowId(null)).toBeNull();
+  });
+});
+
+describe('findGameByIdentity', () => {
+  const items = [
+    { igdbId: 0, steamAppId: 0, rawgId: 1, title: 'one' },
+    { igdbId: 0, steamAppId: 0, rawgId: 2, title: 'two' },
+    { igdbId: 0, steamAppId: 40, rawgId: 0, title: 'steam' },
+    { igdbId: 9, steamAppId: 0, rawgId: 0, title: 'igdb' },
+  ];
+
+  it('should find a RAWG-only game by its RAWG id, not the first with igdbId 0', () => {
+    expect(findGameByIdentity(items, { igdbId: 0, rawgId: 2 })?.title).toBe(
+      'two'
+    );
+  });
+
+  it('should find by steam app id and igdb id', () => {
+    expect(findGameByIdentity(items, { steamAppId: 40 })?.title).toBe('steam');
+    expect(findGameByIdentity(items, { igdbId: 9 })?.title).toBe('igdb');
+  });
+
+  it('should find nothing for an unidentified game', () => {
+    expect(
+      findGameByIdentity(items, { igdbId: 0, steamAppId: 0, rawgId: 0 })
+    ).toBeUndefined();
+  });
+
+  it('should find nothing for an unknown id', () => {
+    expect(findGameByIdentity(items, { rawgId: 99 })).toBeUndefined();
+  });
+});
+
+describe('getGameTitleSlug', () => {
+  it('should follow the backend order', () => {
+    expect(getGameTitleSlug({ steamAppId: 5, igdbId: 9, rawgId: 7 })).toBe('5');
+    expect(getGameTitleSlug({ igdbId: 9, rawgId: 7 })).toBe('9');
+    expect(getGameTitleSlug({ rawgId: 7 })).toBe('rawg-7');
+    expect(getGameTitleSlug({})).toBe('');
   });
 });

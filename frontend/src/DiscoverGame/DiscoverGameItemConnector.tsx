@@ -3,7 +3,10 @@ import { connect, ConnectedProps } from 'react-redux';
 import { createSelector } from 'reselect';
 
 interface DiscoverGame {
+  id: number;
   igdbId: number;
+  steamAppId?: number;
+  rawgId?: number;
   title: string;
   sortTitle: string;
   year?: number;
@@ -34,7 +37,7 @@ interface RootState {
 }
 
 export interface DiscoverGameProps {
-  igdbId: number;
+  id: number;
   isSelected?: boolean;
   onSelectedChange?: (options: {
     id: number | string;
@@ -44,8 +47,10 @@ export interface DiscoverGameProps {
   [key: string]: unknown;
 }
 
+// `id` is the row id (see getGameRowId): igdbId is 0 for every Steam-only and
+// RAWG-only game, so it can't be used to find the row.
 interface OwnProps {
-  igdbId: number;
+  id: number;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Component receives merged props from Redux and parent
   component: ComponentType<any>;
   isSelected?: boolean;
@@ -58,17 +63,16 @@ interface OwnProps {
 }
 
 // StateProps matches the shape returned by mapStateToProps
-// Note: gameIgdbId is used to avoid conflict with OwnProps.igdbId
-interface StateProps extends Partial<Omit<DiscoverGame, 'igdbId'>> {
-  gameIgdbId?: number;
+interface StateProps extends Partial<DiscoverGame> {
+  hasGame: boolean;
 }
 
 function createMapStateToProps() {
   return createSelector(
-    (_state: RootState, { igdbId }: OwnProps) => igdbId,
+    (_state: RootState, { id }: OwnProps) => id,
     (state: RootState) => state.discoverGame,
-    (igdbId, discoverGame): StateProps => {
-      const game = discoverGame.items.find((g) => g.igdbId === igdbId);
+    (id, discoverGame): StateProps => {
+      const game = discoverGame.items.find((g) => g.id === id);
 
       // If a game is deleted this selector may fire before the parent
       // selectors, which will result in an undefined game, if that happens
@@ -76,13 +80,12 @@ function createMapStateToProps() {
       // trying to show a game that has no information available.
 
       if (!game) {
-        return { gameIgdbId: undefined };
+        return { hasGame: false };
       }
 
-      const { igdbId: foundIgdbId, ...rest } = game;
       return {
-        ...rest,
-        gameIgdbId: foundIgdbId,
+        ...game,
+        hasGame: true,
       };
     }
   );
@@ -93,13 +96,13 @@ const connector = connect(createMapStateToProps);
 type PropsFromRedux = ConnectedProps<typeof connector>;
 
 function DiscoverGameItemConnectorWrapper(props: OwnProps & PropsFromRedux) {
-  const { gameIgdbId, component: ItemComponent, ...otherProps } = props;
+  const { hasGame, component: ItemComponent, ...otherProps } = props;
 
-  if (!gameIgdbId) {
+  if (!hasGame) {
     return null;
   }
 
-  return <ItemComponent {...otherProps} igdbId={gameIgdbId} />;
+  return <ItemComponent {...otherProps} />;
 }
 
 export default connector(

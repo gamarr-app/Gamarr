@@ -8,16 +8,18 @@ import styles from './ImportGameSearchResult.css';
 export interface ImportGameSearchResultGame {
   igdbId: number;
   steamAppId?: number;
+  rawgId?: number;
   title: string;
   year: number;
   studio?: string;
 }
 
 interface ImportGameSearchResultProps {
-  // `igdbId`/`steamAppId` are also read as ownProps by the connector's
-  // existing-game selector.
+  // `igdbId`/`steamAppId`/`rawgId` are also read as ownProps by the
+  // connector's existing-game selector.
   igdbId: number;
   steamAppId?: number;
+  rawgId?: number;
   game: ImportGameSearchResultGame;
   // Read as an ownProp by the connector's existing-game selector.
   platform?: string;

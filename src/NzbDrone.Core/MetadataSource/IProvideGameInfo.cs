@@ -14,6 +14,11 @@ namespace NzbDrone.Core.MetadataSource
         // Secondary identifiers
         GameMetadata GetGameInfoByIgdbId(int igdbId);
 
+        // A game found only on RAWG has neither of the ids above. Returns null
+        // (never means "deleted") when RAWG has no key, is down or does not
+        // know the id.
+        GameMetadata GetGameInfoByRawgId(int rawgId);
+
         // Bulk lookups by specific ID type
         List<GameMetadata> GetBulkGameInfoByIgdbIds(List<int> igdbIds);
         List<GameMetadata> GetBulkGameInfoBySteamAppIds(List<int> steamAppIds);

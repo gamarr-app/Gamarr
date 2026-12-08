@@ -9,11 +9,18 @@ import platformOptions from 'Game/platformOptions';
  * are configured *and* the titles match. Comparing games on `igdbId` alone
  * therefore makes every unidentified game look like every other unidentified
  * game. Always go through these helpers instead.
+ *
+ * A game found only on RAWG has neither of those ids and is identified by its
+ * `rawgId`. RAWG is the weakest id: it is only compared when no stronger id
+ * can be (see `isSameGame`).
+ *
+ * The same rules exist on the backend in `GameIdentity` (C#).
  */
 
 export interface GameIdentity {
   steamAppId?: number;
   igdbId?: number;
+  rawgId?: number;
 }
 
 export interface PlatformIdentity extends GameIdentity {
@@ -38,14 +45,114 @@ export function hasGameIdentity(game?: GameIdentity | null): boolean {
 
   return (
     (!!game.steamAppId && game.steamAppId > 0) ||
-    (!!game.igdbId && game.igdbId > 0)
+    (!!game.igdbId && game.igdbId > 0) ||
+    (!!game.rawgId && game.rawgId > 0)
+  );
+}
+
+// RAWG ids are offset so they can never meet a Steam app id (all below this)
+const RAWG_ROW_ID_OFFSET = 1_000_000_000;
+
+/**
+ * A number identifying the game, built from whichever id it has, or `null` for
+ * an unidentified game. Use it wherever `igdbId` used to serve as the identity
+ * of a row (React keys, selection maps, redux item ids): `igdbId` is `0` for
+ * every Steam-only and RAWG-only game, so rows keyed on it collide.
+ *
+ * IGDB ids keep their own value, so rows that had an IGDB id are unchanged.
+ * Steam and RAWG rows are negative, which keeps the three id spaces apart:
+ * `-steamAppId`, and `-(RAWG_ROW_ID_OFFSET + rawgId)`.
+ */
+export function getGameRowId(game?: GameIdentity | null): number | null {
+  if (!game) {
+    return null;
+  }
+
+  if (game.igdbId && game.igdbId > 0) {
+    return game.igdbId;
+  }
+
+  if (game.steamAppId && game.steamAppId > 0) {
+    return -game.steamAppId;
+  }
+
+  if (game.rawgId && game.rawgId > 0) {
+    return -(RAWG_ROW_ID_OFFSET + game.rawgId);
+  }
+
+  return null;
+}
+
+/**
+ * The slug of the game's page, as the backend builds it (GameResource
+ * TitleSlug): the Steam app id, else the IGDB id, else `rawg-<id>`. For results
+ * that don't come with a `titleSlug` of their own (Discover).
+ */
+export function getGameTitleSlug(game?: GameIdentity | null): string {
+  if (game?.steamAppId && game.steamAppId > 0) {
+    return String(game.steamAppId);
+  }
+
+  if (game?.igdbId && game.igdbId > 0) {
+    return String(game.igdbId);
+  }
+
+  if (game?.rawgId && game.rawgId > 0) {
+    return `rawg-${game.rawgId}`;
+  }
+
+  return '';
+}
+
+/**
+ * The item carrying the same id as `identity`. Ids are tried IGDB, Steam,
+ * RAWG; an id of 0 is "unknown" and never matches.
+ */
+export function findGameByIdentity<T extends GameIdentity>(
+  items: T[],
+  identity?: GameIdentity | null
+): T | undefined {
+  if (!identity) {
+    return undefined;
+  }
+
+  const { igdbId, steamAppId, rawgId } = identity;
+
+  if (igdbId && igdbId > 0) {
+    const found = items.find((i) => i.igdbId === igdbId);
+
+    if (found) {
+      return found;
+    }
+  }
+
+  if (steamAppId && steamAppId > 0) {
+    const found = items.find((i) => i.steamAppId === steamAppId);
+
+    if (found) {
+      return found;
+    }
+  }
+
+  if (rawgId && rawgId > 0) {
+    return items.find((i) => i.rawgId === rawgId);
+  }
+
+  return undefined;
+}
+
+function isRawgOnly(game: GameIdentity) {
+  return (
+    !(game.steamAppId && game.steamAppId > 0) &&
+    !(game.igdbId && game.igdbId > 0)
   );
 }
 
 /**
  * True when both games carry the same id. Steam app id is the primary
  * identifier; IGDB id is only consulted when neither side has a Steam app id,
- * so a Steam match is never second-guessed by a zeroed IGDB id.
+ * so a Steam match is never second-guessed by a zeroed IGDB id. RAWG id is
+ * only consulted when at least one side has neither of those.
  */
 export function isSameGame(a?: GameIdentity | null, b?: GameIdentity | null) {
   if (!a || !b) {
@@ -58,6 +165,18 @@ export function isSameGame(a?: GameIdentity | null, b?: GameIdentity | null) {
 
   if (a.igdbId && a.igdbId > 0 && b.igdbId && b.igdbId > 0) {
     return a.igdbId === b.igdbId;
+  }
+
+  // RAWG only identifies a game that has no Steam or IGDB id of its own: two
+  // games that each have one are told apart by it
+  if (
+    a.rawgId &&
+    a.rawgId > 0 &&
+    b.rawgId &&
+    b.rawgId > 0 &&
+    (isRawgOnly(a) || isRawgOnly(b))
+  ) {
+    return a.rawgId === b.rawgId;
   }
 
   return false;

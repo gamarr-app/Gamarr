@@ -69,6 +69,7 @@ namespace Gamarr.Api.V3.ImportLists
                 var listExclusions = _importListExclusionService.All();
                 var existingIgdbIds = _gameService.AllGameIgdbIds();
                 var existingSteamAppIds = _gameService.AllGameSteamAppIds();
+                var existingRawgIds = _gameService.AllGameRawgIds();
 
                 if (includeRecommendations)
                 {
@@ -150,11 +151,10 @@ namespace Gamarr.Api.V3.ImportLists
                 // Group by whichever external id the item actually has. Grouping
                 // on IgdbId alone collapsed every Steam/GOG item without an IGDB
                 // match (IgdbId == 0) into a single arbitrary row, and one
-                // Steam-only library game marked all of them as existing.
+                // Steam-only library game marked all of them as existing. A game
+                // found only on RAWG is keyed by its RAWG id for the same reason.
                 var groupedListGames = realResults.GroupBy(x =>
-                    x.IgdbId > 0 ? $"igdb-{x.IgdbId}"
-                    : x.SteamAppId > 0 ? $"steam-{x.SteamAppId}"
-                    : $"title-{x.Title}-{x.Year}");
+                    GameIdentity.Key(x.IgdbId, x.SteamAppId, x.RawgId) ?? $"title-{x.Title}-{x.Year}");
 
                 // Distinct Games
                 realResults = groupedListGames.Select(x =>
@@ -167,7 +167,8 @@ namespace Gamarr.Api.V3.ImportLists
                         (game.SteamAppId > 0 && e.SteamAppId == game.SteamAppId));
                     game.IsExisting =
                         (game.IgdbId > 0 && existingIgdbIds.Contains(game.IgdbId)) ||
-                        (game.SteamAppId > 0 && existingSteamAppIds.Contains(game.SteamAppId));
+                        (game.SteamAppId > 0 && existingSteamAppIds.Contains(game.SteamAppId)) ||
+                        (GameIdentity.IsRawgOnly(game.IgdbId, game.SteamAppId, game.RawgId) && existingRawgIds.Contains(game.RawgId));
                     game.IsRecommendation = x.Any(m => m.IsRecommendation);
                     game.IsPopular = x.Any(m => m.IsPopular);
                     game.IsTrending = x.Any(m => m.IsTrending);

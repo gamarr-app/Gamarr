@@ -1,14 +1,17 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { createSelector } from 'reselect';
 import AddNewGameModalContent from 'AddGame/AddNewGame/AddNewGameModalContent';
 import { Error } from 'App/State/AppSectionState';
 import { Image } from 'Game/Game';
+import usePrevious from 'Helpers/Hooks/usePrevious';
+import { set } from 'Store/Actions/baseActions';
 import { addGame, setAddGameDefault } from 'Store/Actions/discoverGameActions';
 import createDimensionsSelector from 'Store/Selectors/createDimensionsSelector';
 import createSystemStatusSelector from 'Store/Selectors/createSystemStatusSelector';
 import selectSettings from 'Store/Selectors/selectSettings';
 import { InputChanged } from 'typings/inputs';
+import getAddGameErrorMessages from 'Utilities/Game/getAddGameErrorMessages';
 
 interface DiscoverGameDefaults {
   rootFolderPath: string;
@@ -33,6 +36,8 @@ interface AppState {
 
 interface AddNewDiscoverGameModalContentConnectorProps {
   igdbId: number;
+  steamAppId?: number;
+  rawgId?: number;
   title: string;
   year?: number;
   overview?: string;
@@ -43,6 +48,8 @@ interface AddNewDiscoverGameModalContentConnectorProps {
 
 function AddNewDiscoverGameModalContentConnector({
   igdbId,
+  steamAppId,
+  rawgId,
   title,
   year,
   overview,
@@ -61,11 +68,19 @@ function AddNewDiscoverGameModalContentConnector({
         (discoverGameState, dimensions, systemStatus) => {
           const { isAdding, addError, defaults } = discoverGameState;
 
-          const { settings } = selectSettings(defaults, {}, addError);
+          const { settings, validationErrors } = selectSettings(
+            defaults,
+            {},
+            addError
+          );
 
           return {
             isAdding,
             addError,
+            addErrorMessages: getAddGameErrorMessages(
+              addError,
+              validationErrors
+            ),
             isSmallScreen: dimensions.isSmallScreen,
             isWindows: systemStatus.isWindows,
             settings,
@@ -77,7 +92,29 @@ function AddNewDiscoverGameModalContentConnector({
 
   const selectorResult = useSelector(mapStateSelector);
 
-  const { isAdding, isSmallScreen, isWindows, settings } = selectorResult;
+  const {
+    isAdding,
+    addError,
+    addErrorMessages,
+    isSmallScreen,
+    isWindows,
+    settings,
+  } = selectorResult;
+
+  // The error of an earlier failed add belongs to that game, not this one.
+  useEffect(() => {
+    dispatch(set({ section: 'discoverGame', addError: null }));
+  }, [dispatch]);
+
+  // Close once the add worked, rather than on press: a failed add keeps the
+  // dialog open and says why.
+  const wasAdding = usePrevious(isAdding);
+
+  useEffect(() => {
+    if (wasAdding && !isAdding && !addError) {
+      onModalClose(true);
+    }
+  }, [wasAdding, isAdding, addError, onModalClose]);
 
   // selectSettings returns PendingSection<DiscoverGameDefaults> which has the same
   // shape as FormValue (value, errors, warnings) for each property
@@ -103,6 +140,8 @@ function AddNewDiscoverGameModalContentConnector({
     dispatch(
       addGame({
         igdbId,
+        steamAppId,
+        rawgId,
         rootFolderPath: rootFolderPath.value,
         monitor: monitor.value,
         monitorUpdates: monitorUpdates.value,
@@ -113,11 +152,11 @@ function AddNewDiscoverGameModalContentConnector({
         tags: tags.value,
       })
     );
-
-    onModalClose(true);
   }, [
     dispatch,
     igdbId,
+    steamAppId,
+    rawgId,
     rootFolderPath,
     monitor,
     monitorUpdates,
@@ -126,7 +165,6 @@ function AddNewDiscoverGameModalContentConnector({
     searchForGame,
     platform,
     tags,
-    onModalClose,
   ]);
 
   return (
@@ -136,6 +174,7 @@ function AddNewDiscoverGameModalContentConnector({
       overview={overview}
       images={images || []}
       isAdding={isAdding}
+      addErrorMessages={addErrorMessages}
       isSmallScreen={isSmallScreen}
       isWindows={isWindows}
       rootFolderPath={rootFolderPath}

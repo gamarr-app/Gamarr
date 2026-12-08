@@ -5,6 +5,7 @@ interface DiscoverGameProps {
 }
 
 interface DiscoverGame {
+  id: number;
   igdbId: number;
   [key: string]: unknown;
 }
@@ -27,7 +28,7 @@ function createDiscoverGameSelector(): Selector<
     (_state: RootState, { gameId }: DiscoverGameProps) => gameId,
     (state: RootState) => state.discoverGame,
     (gameId, allGames) => {
-      return allGames.items.find((game) => game.igdbId === gameId);
+      return allGames.items.find((game) => game.id === gameId);
     }
   );
 }

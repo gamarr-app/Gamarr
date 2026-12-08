@@ -57,6 +57,11 @@ namespace NzbDrone.Core.MetadataSource.RAWG
             return null;
         }
 
+        public GameMetadata GetGameInfoByRawgId(int rawgId)
+        {
+            return GetGameInfo(rawgId);
+        }
+
         public GameMetadata GetGameInfo(int rawgId)
         {
             var apiKey = _configService.RawgApiKey;
@@ -349,7 +354,7 @@ namespace NzbDrone.Core.MetadataSource.RAWG
                 RawgId = resource.Id,
                 Title = resource.Name,
                 CleanTitle = resource.Name.CleanGameTitle(),
-                SortTitle = GameTitleNormalizer.Normalize(resource.Name, resource.Id),
+                SortTitle = GameTitleNormalizer.Normalize(resource.Name, 0),
                 OriginalTitle = resource.Name_Original,
                 Overview = resource.Description_Raw ?? StripHtml(resource.Description),
                 Website = resource.Website,
@@ -446,7 +451,7 @@ namespace NzbDrone.Core.MetadataSource.RAWG
                 RawgId = resource.Id,
                 Title = resource.Name,
                 CleanTitle = resource.Name.CleanGameTitle(),
-                SortTitle = GameTitleNormalizer.Normalize(resource.Name, resource.Id),
+                SortTitle = GameTitleNormalizer.Normalize(resource.Name, 0),
                 Year = ParseYear(resource.Released),
                 Genres = resource.Genres?.Select(g => g.Name).ToList() ?? new List<string>(),
                 Platforms = MapPlatforms(resource.Platforms),

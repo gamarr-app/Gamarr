@@ -28,12 +28,16 @@ namespace NzbDrone.Core.Games
         {
             var igdbId = game.IgdbId;
             var steamAppId = game.SteamAppId;
+            var rawgId = game.RawgId;
 
             var candidates = new List<Game>();
 
-            if (igdbId > 0 || steamAppId > 0)
+            // A game found only on RAWG is identified by its RAWG id; an id of
+            // 0 is unknown and never matches another unknown.
+            if (GameIdentity.HasIdentity(igdbId, steamAppId, rawgId))
             {
-                candidates.AddRange(_gameService.FindByIgdbIdOrSteamAppId(igdbId, steamAppId));
+                candidates.AddRange(_gameService.FindByExternalIds(igdbId, steamAppId, rawgId)
+                    .Where(g => GameIdentity.IsSame(g, game)));
             }
 
             // The same game added once from IGDB (Steam 0) and once from Steam

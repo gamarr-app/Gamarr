@@ -39,11 +39,12 @@ function createMapStateToProps() {
     // A title already in the library comes back from the lookup as its library
     // entry, with that entry's platform. That isn't the platform being added,
     // so only the platforms the title ships on count here.
-    (state: AppState, { igdbId, steamAppId, platforms }: OwnProps) =>
-      existingGameSelector(state, { igdbId, steamAppId, platforms }),
+    (state: AppState, { igdbId, steamAppId, rawgId, platforms }: OwnProps) =>
+      existingGameSelector(state, { igdbId, steamAppId, rawgId, platforms }),
     createAllGamesSelector(),
     (_state: AppState, { igdbId }: OwnProps) => igdbId,
     (_state: AppState, { steamAppId }: OwnProps) => steamAppId,
+    (_state: AppState, { rawgId }: OwnProps) => rawgId,
     createDimensionsSelector(),
     (state: AppState) => state.gameFiles.items,
     (_state: AppState, { internalId }: OwnProps) => internalId,
@@ -53,6 +54,7 @@ function createMapStateToProps() {
       allGames,
       igdbId,
       steamAppId,
+      rawgId,
       dimensions,
       gameFiles,
       internalId,
@@ -65,7 +67,7 @@ function createMapStateToProps() {
       return {
         existingGameId: internalId,
         isExistingGame: isFullyAdded,
-        isInLibrary: isExistingGame(allGames, { igdbId, steamAppId }),
+        isInLibrary: isExistingGame(allGames, { igdbId, steamAppId, rawgId }),
         isSmallScreen: dimensions.isSmallScreen,
         gameFile,
         gameRuntimeFormat,

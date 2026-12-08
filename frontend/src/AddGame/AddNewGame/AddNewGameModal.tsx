@@ -6,6 +6,7 @@ interface AddNewGameModalProps {
   isOpen: boolean;
   igdbId: number;
   steamAppId?: number;
+  rawgId?: number;
   title: string;
   year: number;
   overview?: string;

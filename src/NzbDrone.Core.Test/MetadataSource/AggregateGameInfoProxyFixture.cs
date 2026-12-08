@@ -834,6 +834,39 @@ namespace NzbDrone.Core.Test.MetadataSource
         }
 
         [Test]
+        public void get_game_info_by_rawg_id_should_return_null_when_no_credentials()
+        {
+            // Not "deleted": the key was removed, so RAWG can't be asked
+            var result = _subject.GetGameInfoByRawgId(777);
+
+            result.Should().BeNull();
+
+            ExceptionVerification.ExpectedWarns(1);
+        }
+
+        [Test]
+        public void get_game_info_by_rawg_id_should_return_null_and_not_throw_when_rawg_fails()
+        {
+            GivenRawgCredentials();
+
+            GameMetadata result = null;
+            Action act = () => result = _subject.GetGameInfoByRawgId(777);
+
+            act.Should().NotThrow();
+            result.Should().BeNull();
+
+            ExceptionVerification.IgnoreWarns();
+        }
+
+        [Test]
+        public void get_game_info_by_rawg_id_should_return_null_for_an_unknown_id()
+        {
+            GivenRawgCredentials();
+
+            _subject.GetGameInfoByRawgId(0).Should().BeNull();
+        }
+
+        [Test]
         public void get_bulk_game_info_by_rawg_ids_should_return_empty_when_no_credentials()
         {
             var ids = new List<int> { 100, 200, 300 };

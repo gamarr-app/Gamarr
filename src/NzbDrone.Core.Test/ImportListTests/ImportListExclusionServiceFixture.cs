@@ -165,6 +165,25 @@ namespace NzbDrone.Core.Test.ImportListTests
         }
 
         [Test]
+        public void should_not_add_an_exclusion_without_an_igdb_or_steam_id_on_delete()
+        {
+            // A game found only on RAWG has neither id, an exclusion row of
+            // 0/0 would match nothing
+            var games = new List<Game>
+            {
+                new Game { Id = 1, RawgId = 300, Title = "RAWG Game", Year = 1999 },
+                new Game { Id = 2, IgdbId = 200, Title = "Game 2", Year = 2024 }
+            };
+
+            var deleteEvent = new GamesDeletedEvent(games, false, true);
+
+            Subject.HandleAsync(deleteEvent);
+
+            Mocker.GetMock<IImportListExclusionRepository>()
+                  .Verify(s => s.InsertMany(It.Is<List<ImportListExclusion>>(l => l.Count == 1 && l.First().IgdbId == 200)), Times.Once());
+        }
+
+        [Test]
         public void should_not_add_existing_exclusions_on_delete()
         {
             Mocker.GetMock<IImportListExclusionRepository>()

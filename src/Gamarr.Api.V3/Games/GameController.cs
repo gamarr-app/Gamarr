@@ -147,7 +147,7 @@ namespace Gamarr.Api.V3.Games
                 .ValidId()
                 .SetValidator(qualityProfileExistsValidator);
 
-            PostValidator.RuleFor(s => s.Title).NotEmpty().When(s => s.IgdbId <= 0 && s.SteamAppId <= 0);
+            PostValidator.RuleFor(s => s.Title).NotEmpty().When(s => !GameIdentity.HasIdentity(s.IgdbId, s.SteamAppId, s.RawgId));
 
             // The platform the add will end up with for the duplicate check:
             // the one supplied, else the platform root folder the supplied
@@ -159,20 +159,24 @@ namespace Gamarr.Api.V3.Games
                     ? s.Platform
                     : platformRootFolderService.GetPlatformForPath(s.Path);
 
-            // Allow either IgdbId or SteamAppId (for Steam-only games). The
-            // exists check is platform-aware: the same title may be added once
-            // per platform (#150).
+            // Allow IgdbId, SteamAppId (for Steam-only games) or RawgId (for
+            // games found only on RAWG). The exists check is platform-aware:
+            // the same title may be added once per platform (#150).
             PostValidator.RuleFor(s => s.IgdbId)
                 .NotNull()
                 .NotEmpty()
                 .Must((resource, igdbId) => gamesExistsValidator.Validate(igdbId, EffectivePlatform(resource)))
                 .WithMessage("Game already exists")
-                .When(s => s.SteamAppId <= 0);
+                .When(s => s.SteamAppId <= 0 && !GameIdentity.IsRawgOnly(s.IgdbId, s.SteamAppId, s.RawgId));
             PostValidator.RuleFor(s => s.SteamAppId)
                 .GreaterThan(0)
                 .Must((resource, steamAppId) => gamesExistsValidator.ValidateSteamAppId(steamAppId, EffectivePlatform(resource)))
-                .When(s => s.IgdbId <= 0)
-                .WithMessage("Either IgdbId or SteamAppId must be provided");
+                .When(s => s.IgdbId <= 0 && !GameIdentity.IsRawgOnly(s.IgdbId, s.SteamAppId, s.RawgId))
+                .WithMessage("Either IgdbId, SteamAppId or RawgId must be provided");
+            PostValidator.RuleFor(s => s.RawgId)
+                .Must((resource, rawgId) => gamesExistsValidator.ValidateRawgId(rawgId, EffectivePlatform(resource)))
+                .When(s => GameIdentity.IsRawgOnly(s.IgdbId, s.SteamAppId, s.RawgId))
+                .WithMessage("Game already exists");
         }
 
         [HttpGet]

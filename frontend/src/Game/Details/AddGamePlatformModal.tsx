@@ -46,6 +46,7 @@ function AddGamePlatformModal({
       isOpen={isOpen}
       igdbId={game.igdbId}
       steamAppId={game.steamAppId}
+      rawgId={game.rawgId}
       title={game.title}
       year={game.year}
       overview={game.overview}

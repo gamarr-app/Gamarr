@@ -15,13 +15,16 @@ import GamePoster from 'Game/GamePoster';
 import { icons } from 'Helpers/Props';
 import { CheckInputChanged } from 'typings/inputs';
 import { SelectStateInputProps } from 'typings/props';
+import { getGameTitleSlug } from 'Utilities/Game/isExistingGame';
 import translate from 'Utilities/String/translate';
 import DiscoverGamePosterInfo from './DiscoverGamePosterInfo';
 import styles from './DiscoverGamePoster.css';
 
 interface DiscoverGamePosterProps {
+  id: number;
   igdbId: number;
   steamAppId?: number;
+  rawgId?: number;
   youTubeTrailerId?: string;
   title: string;
   year: number;
@@ -48,8 +51,10 @@ interface DiscoverGamePosterProps {
 
 function DiscoverGamePoster(props: DiscoverGamePosterProps) {
   const {
+    id,
     igdbId,
     steamAppId,
+    rawgId,
     youTubeTrailerId,
     title,
     year,
@@ -113,13 +118,12 @@ function DiscoverGamePoster(props: DiscoverGamePosterProps) {
 
   const onChange = useCallback(
     ({ value, shiftKey }: CheckInputChanged) => {
-      onSelectedChange({ id: igdbId, value, shiftKey });
+      onSelectedChange({ id, value, shiftKey });
     },
-    [igdbId, onSelectedChange]
+    [id, onSelectedChange]
   );
 
-  // Use steamAppId for slug if available, otherwise igdbId
-  const titleSlug = steamAppId && steamAppId > 0 ? steamAppId : igdbId;
+  const titleSlug = getGameTitleSlug({ igdbId, steamAppId, rawgId });
   const linkProps = isExisting ? { to: `/game/${titleSlug}` } : { onPress };
 
   const elementStyle = {
@@ -133,7 +137,7 @@ function DiscoverGamePoster(props: DiscoverGamePosterProps) {
         <div className={styles.editorSelect}>
           <CheckInput
             className={styles.checkInput}
-            name={igdbId.toString()}
+            name={id.toString()}
             value={isSelected}
             onChange={onChange}
           />
@@ -148,7 +152,7 @@ function DiscoverGamePoster(props: DiscoverGamePosterProps) {
                 ? translate('GameAlreadyExcluded')
                 : translate('ExcludeGame')
             }
-            isDisabled={isExcluded}
+            isDisabled={isExcluded || igdbId <= 0}
             onPress={onExcludeGamePress}
           />
           <span className={styles.externalLinks}>
@@ -222,6 +226,8 @@ function DiscoverGamePoster(props: DiscoverGamePosterProps) {
       <AddNewDiscoverGameModal
         isOpen={isNewAddGameModalOpen && !isExisting}
         igdbId={igdbId}
+        steamAppId={steamAppId}
+        rawgId={rawgId}
         title={title}
         year={year}
         overview={overview}

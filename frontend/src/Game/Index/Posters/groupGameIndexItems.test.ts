@@ -73,6 +73,19 @@ describe('groupGameIndexItems', () => {
     expect(result).toHaveLength(2);
   });
 
+  it('should group by rawg id for a game found only on RAWG', () => {
+    const items = [
+      item({ id: 1, rawgId: 777, sortTitle: 'rollcage', year: 1999 }),
+      item({ id: 2, rawgId: 777, sortTitle: 'rollcage', year: 1999 }),
+      item({ id: 3, rawgId: 778, sortTitle: 'rollcage', year: 1999 }),
+    ];
+
+    const result = groupGameIndexItems(items);
+
+    expect(result.map((r) => r.id)).toEqual([1, 3]);
+    expect(result[0].platformSiblingIds).toEqual([1, 2]);
+  });
+
   it('should group three or more entries', () => {
     const items = [
       item({ id: 1, steamAppId: 100 }),

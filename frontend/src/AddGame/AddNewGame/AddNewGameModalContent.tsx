@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import GameMinimumAvailabilityPopoverContent from 'AddGame/GameMinimumAvailabilityPopoverContent';
+import Alert from 'Components/Alert';
 import CheckInput from 'Components/Form/CheckInput';
 import Form from 'Components/Form/Form';
 import FormGroup from 'Components/Form/FormGroup';
@@ -34,6 +35,8 @@ interface AddNewGameModalContentProps {
   images: Image[];
   isAdding: boolean;
   addError?: object;
+  // Why the add failed, when no form field already says so.
+  addErrorMessages?: string[];
   rootFolderPath?: FormValue<string>;
   monitor: FormValue<string>;
   monitorUpdates: FormValue<boolean>;
@@ -59,6 +62,7 @@ function AddNewGameModalContent(props: AddNewGameModalContentProps) {
     overview,
     images,
     isAdding,
+    addErrorMessages = [],
     rootFolderPath,
     monitor,
     monitorUpdates,
@@ -101,6 +105,12 @@ function AddNewGameModalContent(props: AddNewGameModalContentProps) {
       </ModalHeader>
 
       <ModalBody>
+        {addErrorMessages.map((message) => (
+          <Alert key={message} kind={kinds.DANGER}>
+            {message}
+          </Alert>
+        ))}
+
         <div className={styles.container}>
           {!isSmallScreen && (
             <div className={styles.poster}>

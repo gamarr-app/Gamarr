@@ -19,6 +19,7 @@ import ImportGameSelectGame from './ImportGameSelectGame';
 interface SelectedGame {
   igdbId: number;
   steamAppId?: number;
+  rawgId?: number;
   title: string;
   year: number;
   studio?: string;
@@ -28,6 +29,7 @@ interface SelectedGame {
 interface GameItem {
   igdbId: number;
   steamAppId?: number;
+  rawgId?: number;
   title: string;
   year: number;
   studio?: string;

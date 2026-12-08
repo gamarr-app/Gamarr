@@ -47,11 +47,11 @@ function Row({
   return (
     <VirtualTableRow style={style} className={styles.tableContainer}>
       <DiscoverGameItemConnector
-        key={game.igdbId}
+        key={game.id}
         component={TypedDiscoverGameRowConnector}
         columns={columns}
-        igdbId={game.igdbId}
-        isSelected={selectedState[game.igdbId]}
+        id={game.id}
+        isSelected={selectedState[game.id]}
         onSelectedChange={onSelectedChange}
       />
     </VirtualTableRow>

@@ -218,11 +218,7 @@ namespace NzbDrone.Core.Games
 
         private static bool SameGame(Game a, Game b)
         {
-            var am = a.GameMetadata.Value;
-            var bm = b.GameMetadata.Value;
-
-            return (am.IgdbId > 0 && am.IgdbId == bm.IgdbId) ||
-                   (am.SteamAppId > 0 && am.SteamAppId == bm.SteamAppId);
+            return GameIdentity.IsSame(a.GameMetadata.Value, b.GameMetadata.Value);
         }
 
         // Same title in the same batch is only allowed once per platform. An
@@ -267,6 +263,31 @@ namespace NzbDrone.Core.Games
                 EnsureNotDlc(metadata);
 
                 game.GameMetadata = metadata;
+                game.ApplyChanges(newGame);
+                return ApplyMetadataPlatform(game);
+            }
+
+            // A game found only on RAWG (no Steam page, not on IGDB or IGDB
+            // isn't configured) has neither id; asking IGDB for id 0 would
+            // always answer "not found".
+            var rawgId = newGame.GameMetadata?.Value?.RawgId ?? 0;
+
+            if (GameIdentity.IsRawgOnly(newGame.IgdbId, steamAppId, rawgId))
+            {
+                _logger.Debug("Adding RAWG-only game. RawgId: {0}", rawgId);
+                var rawgMetadata = _gameInfo.GetGameInfoByRawgId(rawgId);
+
+                if (rawgMetadata == null)
+                {
+                    throw new ValidationException(new List<ValidationFailure>
+                    {
+                        new ValidationFailure("RawgId", $"A game with RAWG ID {rawgId} was not found. Check that the RAWG API key is set in Settings -> General and that RAWG is reachable.", rawgId)
+                    });
+                }
+
+                EnsureNotDlc(rawgMetadata);
+
+                game.GameMetadata = rawgMetadata;
                 game.ApplyChanges(newGame);
                 return ApplyMetadataPlatform(game);
             }

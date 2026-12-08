@@ -296,6 +296,7 @@ export const actionHandlers = handleThunks({
       const candidate: PlatformIdentity = {
         steamAppId: selectedGame.steamAppId,
         igdbId: selectedGame.igdbId,
+        rawgId: selectedGame.rawgId,
         platform: getImportPlatform(
           platformRootFolders,
           item.path,

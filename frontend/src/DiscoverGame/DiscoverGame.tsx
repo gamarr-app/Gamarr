@@ -161,12 +161,12 @@ function DiscoverGame({
     const newSelectedState: SelectedState = {};
 
     items.forEach((game) => {
-      const isItemSelected = selectedState[game.igdbId];
+      const isItemSelected = selectedState[game.id];
 
       if (isItemSelected) {
-        newSelectedState[game.igdbId] = isItemSelected;
+        newSelectedState[game.id] = isItemSelected;
       } else {
-        newSelectedState[game.igdbId] = false;
+        newSelectedState[game.id] = false;
       }
     });
 
@@ -257,7 +257,7 @@ function DiscoverGame({
     if (
       sortKey !== prevSortKey.current ||
       sortDirection !== prevSortDirection.current ||
-      hasDifferentItemsOrOrder(prevItems.current, items, 'igdbId')
+      hasDifferentItemsOrOrder(prevItems.current, items, 'id')
     ) {
       setJumpBarItemsFromItems();
       setSelectedStateFromItems();

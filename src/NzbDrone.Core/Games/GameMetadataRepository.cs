@@ -60,7 +60,7 @@ namespace NzbDrone.Core.Games
             {
                 if (string.IsNullOrWhiteSpace(metadata.Title))
                 {
-                    _logger.Warn("Skipping game metadata with no title (IgdbId: {0}, SteamAppId: {1})", metadata.IgdbId, metadata.SteamAppId);
+                    _logger.Warn("Skipping game metadata with no title (IgdbId: {0}, SteamAppId: {1}, RawgId: {2})", metadata.IgdbId, metadata.SteamAppId, metadata.RawgId);
                     continue;
                 }
 
@@ -73,22 +73,37 @@ namespace NzbDrone.Core.Games
             var addList = new List<GameMetadata>();
             var upToDateCount = 0;
 
-            // Get existing metadata - use SteamAppId for Steam games, IgdbId for others
+            // Get existing metadata - the row's own Id for rows already stored
+            // (a refresh), then SteamAppId, IgdbId, and for a game found only
+            // on RAWG its RawgId
+            var rowIds = metadatas.Where(x => x.Id > 0).Select(x => x.Id).ToList();
             var steamAppIds = metadatas.Where(x => x.SteamAppId > 0).Select(x => x.SteamAppId).ToList();
             var igdbIds = metadatas.Where(x => x.IgdbId > 0).Select(x => x.IgdbId).ToList();
+            var rawgIds = metadatas.Where(x => GameIdentity.IsRawgOnly(x)).Select(x => x.RawgId).ToList();
 
+            var existingByRowId = rowIds.Any() ? FindByRowIds(rowIds) : new List<GameMetadata>();
             var existingBySteamId = steamAppIds.Any() ? FindBySteamAppIds(steamAppIds) : new List<GameMetadata>();
             var existingByIgdbId = igdbIds.Any() ? FindById(igdbIds) : new List<GameMetadata>();
+            var existingByRawgId = rawgIds.Any() ? FindByRawgIds(rawgIds) : new List<GameMetadata>();
 
             foreach (var metadata in metadatas)
             {
                 GameMetadata existingMetadata = null;
 
+                // A row that is already stored is updated in place. Matching
+                // it by external id instead would pick another row of the same
+                // title (one per platform, #150) or, once an id changes, miss
+                // it and insert a second copy.
+                if (metadata.Id > 0)
+                {
+                    existingMetadata = existingByRowId.FirstOrDefault(x => x.Id == metadata.Id);
+                }
+
                 // Try to find by SteamAppId first (primary identifier).
                 // FirstOrDefault: if duplicate rows ever share an id, matching
                 // the first is recoverable; SingleOrDefault threw and wedged
                 // every subsequent refresh permanently.
-                if (metadata.SteamAppId > 0)
+                if (existingMetadata == null && metadata.SteamAppId > 0)
                 {
                     existingMetadata = existingBySteamId.FirstOrDefault(x => x.SteamAppId == metadata.SteamAppId);
                 }
@@ -97,6 +112,14 @@ namespace NzbDrone.Core.Games
                 if (existingMetadata == null && metadata.IgdbId > 0)
                 {
                     existingMetadata = existingByIgdbId.FirstOrDefault(x => x.IgdbId == metadata.IgdbId);
+                }
+
+                // A game found only on RAWG has neither id. It only matches
+                // another RAWG-only row: a row that has a Steam or IGDB id is
+                // a different record and would lose those ids if overwritten.
+                if (existingMetadata == null && GameIdentity.IsRawgOnly(metadata))
+                {
+                    existingMetadata = existingByRawgId.FirstOrDefault(x => x.RawgId == metadata.RawgId && GameIdentity.IsRawgOnly(x));
                 }
 
                 if (existingMetadata != null)
@@ -129,6 +152,16 @@ namespace NzbDrone.Core.Games
         public List<GameMetadata> FindBySteamAppIds(List<int> steamAppIds)
         {
             return Query(x => Enumerable.Contains(steamAppIds, x.SteamAppId));
+        }
+
+        private List<GameMetadata> FindByRowIds(List<int> ids)
+        {
+            return Query(x => Enumerable.Contains(ids, x.Id));
+        }
+
+        private List<GameMetadata> FindByRawgIds(List<int> rawgIds)
+        {
+            return Query(x => Enumerable.Contains(rawgIds, x.RawgId));
         }
     }
 }

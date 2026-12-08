@@ -10,6 +10,7 @@ import {
   AddGameState,
   setAddGameDefault,
 } from 'Store/Actions/addGameActions';
+import { set } from 'Store/Actions/baseActions';
 import {
   fetchPlatformRootFolders,
   PlatformRootFolderItem,
@@ -20,6 +21,7 @@ import createSystemStatusSelector from 'Store/Selectors/createSystemStatusSelect
 import selectSettings from 'Store/Selectors/selectSettings';
 import { InputChanged } from 'typings/inputs';
 import { Failure } from 'typings/pending';
+import getAddGameErrorMessages from 'Utilities/Game/getAddGameErrorMessages';
 import { getUncoveredPlatforms } from 'Utilities/Game/isExistingGame';
 import AddNewGameModalContent from './AddNewGameModalContent';
 
@@ -40,7 +42,7 @@ const addNewGameModalContentSelector = createSelector(
   (addGameState, dimensions, systemStatus) => {
     const { isAdding, addError, defaults } = addGameState;
 
-    const { settings } = selectSettings(
+    const { settings, validationErrors } = selectSettings(
       defaults,
       {},
       addError as Error | undefined
@@ -49,6 +51,7 @@ const addNewGameModalContentSelector = createSelector(
     return {
       isAdding,
       addError: addError as Error | undefined,
+      addErrorMessages: getAddGameErrorMessages(addError, validationErrors),
       isSmallScreen: dimensions.isSmallScreen,
       isWindows: systemStatus.isWindows,
       ...settings,
@@ -59,6 +62,7 @@ const addNewGameModalContentSelector = createSelector(
 interface AddNewGameModalContentConnectorProps {
   igdbId: number;
   steamAppId?: number;
+  rawgId?: number;
   title: string;
   year: number;
   overview?: string;
@@ -74,6 +78,7 @@ function AddNewGameModalContentConnector(
   const {
     igdbId,
     steamAppId,
+    rawgId,
     title,
     year,
     overview,
@@ -88,6 +93,7 @@ function AddNewGameModalContentConnector(
   const {
     isAdding,
     addError,
+    addErrorMessages,
     isSmallScreen,
     isWindows,
     rootFolderPath,
@@ -101,6 +107,7 @@ function AddNewGameModalContentConnector(
   } = useSelector(addNewGameModalContentSelector) as {
     isAdding: boolean;
     addError?: Error;
+    addErrorMessages: string[];
     isSmallScreen: boolean;
     isWindows: boolean;
     rootFolderPath?: FormValue<string>;
@@ -128,14 +135,24 @@ function AddNewGameModalContentConnector(
     dispatch(fetchPlatformRootFolders());
   }, [dispatch]);
 
+  // The error of an earlier failed add belongs to that game, not this one.
+  useEffect(() => {
+    dispatch(set({ section: 'addGame', addError: null }));
+  }, [dispatch]);
+
   // A title already in the library for some of its platforms can only be added
   // for the others (the same title is allowed once per platform), so offer just
   // those and move the selection onto the first one. Otherwise the dialog
   // would open on "Any", which collides with every existing row.
   const allGames = useSelector(createAllGamesSelector());
   const uncoveredPlatforms = useMemo(
-    () => getUncoveredPlatforms(allGames, { igdbId, steamAppId }, platforms),
-    [allGames, igdbId, steamAppId, platforms]
+    () =>
+      getUncoveredPlatforms(
+        allGames,
+        { igdbId, steamAppId, rawgId },
+        platforms
+      ),
+    [allGames, igdbId, steamAppId, rawgId, platforms]
   );
   const availablePlatformOptions = useMemo(
     () =>
@@ -236,6 +253,7 @@ function AddNewGameModalContentConnector(
       addGame({
         igdbId,
         steamAppId,
+        rawgId,
         rootFolderPath: rootFolderPath?.value || '',
         monitor: monitor.value,
         monitorUpdates: monitorUpdates.value,
@@ -250,6 +268,7 @@ function AddNewGameModalContentConnector(
     dispatch,
     igdbId,
     steamAppId,
+    rawgId,
     rootFolderPath,
     monitor,
     monitorUpdates,
@@ -268,6 +287,7 @@ function AddNewGameModalContentConnector(
       images={images}
       isAdding={isAdding}
       addError={addError}
+      addErrorMessages={addErrorMessages}
       rootFolderPath={rootFolderPath}
       monitor={monitor}
       monitorUpdates={monitorUpdates}

@@ -39,6 +39,7 @@ interface PosterOptions {
 }
 
 interface DiscoverGameItem {
+  id: number;
   igdbId: number;
   sortTitle: string;
   [key: string]: unknown;
@@ -190,7 +191,7 @@ function Cell({
       }}
     >
       <DiscoverGameItemConnector
-        key={game.igdbId}
+        key={game.id}
         component={DiscoverGamePosterConnector}
         sortKey={sortKey}
         posterWidth={posterWidth}
@@ -201,8 +202,8 @@ function Cell({
         showRelativeDates={showRelativeDates}
         shortDateFormat={shortDateFormat}
         timeFormat={timeFormat}
-        igdbId={game.igdbId}
-        isSelected={selectedState[game.igdbId]}
+        id={game.id}
+        isSelected={selectedState[game.id]}
         onSelectedChange={onSelectedChange}
       />
     </div>

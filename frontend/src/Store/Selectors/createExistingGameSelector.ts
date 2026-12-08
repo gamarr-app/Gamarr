@@ -6,6 +6,7 @@ import createAllGamesSelector from './createAllGamesSelector';
 interface ExistingGameProps {
   igdbId: number;
   steamAppId?: number;
+  rawgId?: number;
   // The platform being added, when the caller knows it (Library Import infers
   // it from the platform root folder).
   platform?: string;
@@ -19,13 +20,14 @@ function createExistingGameSelector() {
   return createSelector(
     (_: AppState, { igdbId }: ExistingGameProps) => igdbId,
     (_: AppState, { steamAppId }: ExistingGameProps) => steamAppId,
+    (_: AppState, { rawgId }: ExistingGameProps) => rawgId,
     (_: AppState, { platform }: ExistingGameProps) => platform,
     (_: AppState, { platforms }: ExistingGameProps) => platforms,
     createAllGamesSelector(),
-    (igdbId, steamAppId, platform, platforms, games) =>
+    (igdbId, steamAppId, rawgId, platform, platforms, games) =>
       isExistingGameOnPlatform(
         games,
-        { igdbId, steamAppId },
+        { igdbId, steamAppId, rawgId },
         platform,
         platforms
       )

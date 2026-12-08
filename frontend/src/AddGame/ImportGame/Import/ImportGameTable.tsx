@@ -21,6 +21,7 @@ interface UnmappedFolder {
 interface SelectedGame {
   igdbId: number;
   steamAppId?: number;
+  rawgId?: number;
 }
 
 interface ImportGameItem {

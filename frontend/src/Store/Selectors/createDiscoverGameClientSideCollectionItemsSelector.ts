@@ -4,6 +4,7 @@ import createClientSideCollectionSelector from './createClientSideCollectionSele
 import createDeepEqualSelector from './createDeepEqualSelector';
 
 interface DiscoverGameItem {
+  id: number;
   igdbId: number;
   sortTitle: string;
 }
@@ -14,6 +15,7 @@ interface DiscoverGameResult {
 }
 
 interface GameWithIgdbId {
+  id: number;
   igdbId: number;
   sortTitle: string;
   [key: string]: unknown;
@@ -24,9 +26,10 @@ function createUnoptimizedSelector(uiSection: string) {
     createClientSideCollectionSelector('games', uiSection),
     (games): DiscoverGameResult => {
       const items = (games.items as GameWithIgdbId[]).map((s) => {
-        const { igdbId, sortTitle } = s;
+        const { id, igdbId, sortTitle } = s;
 
         return {
+          id,
           igdbId,
           sortTitle,
         };

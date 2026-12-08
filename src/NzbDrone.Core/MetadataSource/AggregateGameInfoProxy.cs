@@ -89,6 +89,43 @@ namespace NzbDrone.Core.MetadataSource
         }
 
         /// <summary>
+        /// Get game info by RAWG ID, for games found only on RAWG (no IGDB or
+        /// Steam id). Returns null, and never throws, when the RAWG key is not
+        /// set or RAWG fails or doesn't know the id: callers treat null as
+        /// "could not look it up", not as "the game was removed".
+        /// </summary>
+        public GameMetadata GetGameInfoByRawgId(int rawgId)
+        {
+            if (rawgId <= 0)
+            {
+                return null;
+            }
+
+            if (!HasRawgCredentials)
+            {
+                _logger.Warn("RAWG API key not configured, cannot fetch game info for RAWG ID {0}", rawgId);
+                return null;
+            }
+
+            try
+            {
+                var result = _rawgProxy.GetGameInfo(rawgId);
+
+                if (result != null)
+                {
+                    _logger.Debug("Got game info from RAWG for RAWG ID {0}", rawgId);
+                    return result;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn(ex, "Failed to get game info from RAWG for RAWG ID {0}", rawgId);
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// Get game info by Steam App ID (no API key required).
         /// Queries all available sources (Steam, IGDB, RAWG) and merges results.
         /// </summary>

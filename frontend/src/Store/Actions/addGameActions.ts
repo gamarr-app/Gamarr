@@ -6,9 +6,14 @@ import AppState from 'App/State/AppState';
 import { createThunk, handleThunks } from 'Store/thunks';
 import createAjaxRequest from 'Utilities/createAjaxRequest';
 import getNewGame, { NewGamePayload } from 'Utilities/Game/getNewGame';
-import isExistingGame from 'Utilities/Game/isExistingGame';
+import isExistingGame, {
+  findGameByIdentity,
+  getGameRowId,
+  hasGameIdentity,
+} from 'Utilities/Game/isExistingGame';
 import getSectionState from 'Utilities/State/getSectionState';
 import updateSectionState from 'Utilities/State/updateSectionState';
+import translate from 'Utilities/String/translate';
 import { set, update, updateItem } from './baseActions';
 import createHandleActions from './Creators/createHandleActions';
 import createSetSettingValueReducer from './Creators/Reducers/createSetSettingValueReducer';
@@ -86,11 +91,14 @@ interface LookupGamePayload {
 interface AddGamePayload extends NewGamePayload {
   igdbId: number;
   steamAppId?: number;
+  rawgId?: number;
 }
 
 interface AddableGame {
+  id?: number;
   igdbId: number;
   steamAppId?: number;
+  rawgId?: number;
   collection?: { igdbId: number };
 }
 
@@ -139,11 +147,22 @@ export const actionHandlers = handleThunks({
     abortCurrentRequest = abortRequest;
 
     request.done(
-      (data: Array<{ id: number; igdbId: number; [key: string]: unknown }>) => {
+      (
+        data: Array<{
+          id: number;
+          igdbId: number;
+          steamAppId?: number;
+          rawgId?: number;
+          [key: string]: unknown;
+        }>
+      ) => {
+        // Rows are identified by whichever id they carry: igdbId is 0 for
+        // every Steam-only and RAWG-only result, and rows sharing an id would
+        // overwrite each other in the store.
         const mappedData = data.map((game) => ({
           ...game,
           internalId: game.id,
-          id: game.igdbId,
+          id: getGameRowId(game) ?? game.id,
         }));
 
         dispatch(
@@ -178,35 +197,49 @@ export const actionHandlers = handleThunks({
     payload: AddGamePayload,
     dispatch: Dispatch
   ) {
-    dispatch(set({ section, isAdding: true }));
+    dispatch(set({ section, isAdding: true, addError: null }));
 
-    const igdbId = payload.igdbId;
-    const steamAppId = payload.steamAppId;
     const libraryGames = getState().games.items;
 
     // Adding another platform from a game's own page has no search result, the
     // library entry identifies the title just as well.
-    const items: AddableGame[] = [...getState().addGame.items, ...libraryGames];
+    const searchResults = getState().addGame.items as AddableGame[];
+    const items: AddableGame[] = [...searchResults, ...libraryGames];
 
-    // Find by igdbId if available, otherwise by steamAppId
-    let foundGame =
-      igdbId > 0 ? items.find((i) => i.igdbId === igdbId) : undefined;
-
-    if (!foundGame && steamAppId && steamAppId > 0) {
-      foundGame = items.find((item) => item.steamAppId === steamAppId);
-    }
-
-    if (!foundGame) {
+    // Pressing Add must never do nothing: a result that can't be found, or
+    // that carries no id to add it by, is an error the user sees.
+    const failWith = (message: string) => {
       dispatch(
         set({
           section,
           isAdding: false,
           isAdded: false,
-          addError: { message: 'Game not found' },
+          addError: { message },
         })
       );
+    };
+
+    if (!hasGameIdentity(payload)) {
+      failWith(translate('AddGameNoId'));
       return;
     }
+
+    // Find by IGDB id, Steam app id or RAWG id, whichever the game has
+    const foundGame = findGameByIdentity(items, payload);
+
+    if (!foundGame) {
+      failWith(translate('AddGameNotFound'));
+      return;
+    }
+
+    if (!hasGameIdentity(foundGame)) {
+      failWith(translate('AddGameNoId'));
+      return;
+    }
+
+    // The id the search result is stored under, to flip it to "existing"
+    // once added
+    const searchResultId = findGameByIdentity(searchResults, payload)?.id;
 
     const isInLibrary = isExistingGame(libraryGames, foundGame);
 
@@ -231,6 +264,8 @@ export const actionHandlers = handleThunks({
       (data: {
         id: number;
         igdbId: number;
+        steamAppId?: number;
+        rawgId?: number;
         images?: unknown;
         [key: string]: unknown;
       }) => {
@@ -243,7 +278,7 @@ export const actionHandlers = handleThunks({
         } = {
           ...clonedData,
           internalId: clonedData.id,
-          id: data.igdbId,
+          id: searchResultId ?? getGameRowId(data) ?? data.id,
         };
         delete updatedItem.images;
 

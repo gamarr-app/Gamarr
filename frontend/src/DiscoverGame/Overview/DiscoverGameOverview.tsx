@@ -17,6 +17,7 @@ import dimensions from 'Styles/Variables/dimensions';
 import fonts from 'Styles/Variables/fonts';
 import { CheckInputChanged } from 'typings/inputs';
 import { SelectStateInputProps } from 'typings/props';
+import { getGameTitleSlug } from 'Utilities/Game/isExistingGame';
 import translate from 'Utilities/String/translate';
 import DiscoverGameOverviewInfo from './DiscoverGameOverviewInfo';
 import styles from './DiscoverGameOverview.css';
@@ -49,8 +50,10 @@ interface OverviewOptions {
 }
 
 interface DiscoverGameOverviewProps {
+  id: number;
   igdbId: number;
   steamAppId?: number;
+  rawgId?: number;
   youTubeTrailerId?: string;
   title: string;
   folder: string;
@@ -84,8 +87,10 @@ interface DiscoverGameOverviewProps {
 
 function DiscoverGameOverview(props: DiscoverGameOverviewProps) {
   const {
+    id,
     igdbId,
     steamAppId,
+    rawgId,
     youTubeTrailerId,
     title,
     folder,
@@ -129,9 +134,9 @@ function DiscoverGameOverview(props: DiscoverGameOverviewProps) {
 
   const onChange = useCallback(
     ({ value, shiftKey }: CheckInputChanged) => {
-      onSelectedChange({ id: igdbId, value, shiftKey });
+      onSelectedChange({ id, value, shiftKey });
     },
-    [igdbId, onSelectedChange]
+    [id, onSelectedChange]
   );
 
   const elementStyle = {
@@ -139,8 +144,7 @@ function DiscoverGameOverview(props: DiscoverGameOverviewProps) {
     height: `${posterHeight}px`,
   };
 
-  // Use steamAppId for slug if available, otherwise igdbId
-  const titleSlug = steamAppId && steamAppId > 0 ? steamAppId : igdbId;
+  const titleSlug = getGameTitleSlug({ igdbId, steamAppId, rawgId });
   const linkProps = isExisting ? { to: `/game/${titleSlug}` } : { onPress };
 
   const contentHeight = getContentHeight(rowHeight, isSmallScreen);
@@ -154,7 +158,7 @@ function DiscoverGameOverview(props: DiscoverGameOverviewProps) {
             <div className={styles.editorSelect}>
               <CheckInput
                 className={styles.checkInput}
-                name={igdbId.toString()}
+                name={id.toString()}
                 value={isSelected}
                 onChange={onChange}
               />
@@ -271,6 +275,8 @@ function DiscoverGameOverview(props: DiscoverGameOverviewProps) {
       <AddNewDiscoverGameModal
         isOpen={isNewAddGameModalOpen && !isExisting}
         igdbId={igdbId}
+        steamAppId={steamAppId}
+        rawgId={rawgId}
         title={title}
         year={year}
         overview={overview}

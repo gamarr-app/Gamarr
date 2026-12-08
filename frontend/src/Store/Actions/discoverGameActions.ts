@@ -14,6 +14,12 @@ import { createThunk, handleThunks } from 'Store/thunks';
 import sortByProp from 'Utilities/Array/sortByProp';
 import createAjaxRequest from 'Utilities/createAjaxRequest';
 import getNewGame, { NewGamePayload } from 'Utilities/Game/getNewGame';
+import {
+  findGameByIdentity,
+  getGameRowId,
+  hasGameIdentity,
+  isSameGame,
+} from 'Utilities/Game/isExistingGame';
 import getSectionState from 'Utilities/State/getSectionState';
 import updateSectionState from 'Utilities/State/updateSectionState';
 import translate from 'Utilities/String/translate';
@@ -102,6 +108,8 @@ interface FilterBuilderProp {
 interface DiscoverGameItem {
   id: number;
   igdbId: number;
+  steamAppId?: number;
+  rawgId?: number;
   title: string;
   sortTitle: string;
   year?: number;
@@ -679,6 +687,15 @@ export const ADD_IMPORT_LIST_EXCLUSIONS =
 
 interface AddGamePayload extends NewGamePayload {
   igdbId: number;
+  steamAppId?: number;
+  rawgId?: number;
+}
+
+interface ListGame {
+  igdbId: number;
+  steamAppId?: number;
+  rawgId?: number;
+  [key: string]: unknown;
 }
 
 interface AddGamesPayload {
@@ -758,9 +775,14 @@ export const actionHandlers = handleThunks({
       traditional: true,
     }).request;
 
-    promise.done((data: Array<{ igdbId: number; [key: string]: unknown }>) => {
-      // set an ID so the selectors and updaters done blow up.
-      const mappedData = data.map((game) => ({ ...game, id: game.igdbId }));
+    promise.done((data: ListGame[]) => {
+      // set an ID so the selectors and updaters done blow up. igdbId is 0 for
+      // every Steam-only and RAWG-only game, so the row is identified by
+      // whichever id it has.
+      const mappedData = data.map((game) => ({
+        ...game,
+        id: getGameRowId(game) ?? 0,
+      }));
 
       dispatch(
         batchActions([
@@ -793,15 +815,32 @@ export const actionHandlers = handleThunks({
     payload: AddGamePayload,
     dispatch: Dispatch
   ) {
-    dispatch(set({ section, isAdding: true }));
+    dispatch(set({ section, isAdding: true, addError: null }));
 
-    const igdbId = payload.igdbId;
     const state = getState();
     const items = state.discoverGame.items;
-    const itemToUpdate = _.find(items, { igdbId });
 
-    if (!itemToUpdate) {
-      dispatch(set({ section, isAdding: false }));
+    // Pressing Add must never do nothing: a game that can't be found, or has
+    // no id to add it by, is an error the user sees.
+    const itemToUpdate = hasGameIdentity(payload)
+      ? findGameByIdentity(items, payload)
+      : undefined;
+
+    if (!itemToUpdate || !hasGameIdentity(itemToUpdate)) {
+      dispatch(
+        set({
+          section,
+          isAdding: false,
+          isAdded: false,
+          addError: {
+            message: translate(
+              itemToUpdate || !hasGameIdentity(payload)
+                ? 'AddGameNoId'
+                : 'AddGameNotFound'
+            ),
+          },
+        })
+      );
       return;
     }
 
@@ -866,30 +905,24 @@ export const actionHandlers = handleThunks({
     const items = state.discoverGame.items;
     const addedIds: number[] = [];
 
-    const allNewGames = ids.reduce(
-      (acc: Array<{ id: number; igdbId: number }>, id) => {
-        const item = items.find((i) => i.id === id);
-        const selectedGame = item;
+    const allNewGames = ids.reduce((acc: Array<(typeof items)[number]>, id) => {
+      const item = items.find((i) => i.id === id);
+      const selectedGame = item;
 
-        // Make sure we have a selected game and
-        // the same game hasn't been added yet.
-        if (
-          selectedGame &&
-          !acc.some((a) => a.igdbId === selectedGame.igdbId)
-        ) {
-          if (!selectedGame.isExisting) {
-            const newGame = getNewGame(_.cloneDeep(selectedGame), addOptions);
-            (newGame as { id: number }).id = 0;
+      // Make sure we have a selected game and
+      // the same game hasn't been added yet.
+      if (selectedGame && !acc.some((a) => isSameGame(a, selectedGame))) {
+        if (!selectedGame.isExisting) {
+          const newGame = getNewGame(_.cloneDeep(selectedGame), addOptions);
+          (newGame as { id: number }).id = 0;
 
-            addedIds.push(id);
-            acc.push(newGame);
-          }
+          addedIds.push(id);
+          acc.push(newGame);
         }
+      }
 
-        return acc;
-      },
-      []
-    );
+      return acc;
+    }, []);
 
     const promise = createAjaxRequest({
       url: '/importlist/game',
@@ -948,11 +981,13 @@ export const actionHandlers = handleThunks({
         acc: Array<{ igdbId: number; gameTitle: string; gameYear?: number }>,
         id
       ) => {
-        const item = items.find((i) => i.igdbId === id);
+        const item = items.find((i) => i.id === id);
 
-        if (item) {
+        // Exclusions are keyed by IGDB id, so a game without one can't be
+        // excluded.
+        if (item && item.igdbId > 0) {
           const newExclusion = {
-            igdbId: id,
+            igdbId: item.igdbId,
             gameTitle: item.title,
             gameYear: item.year,
           };

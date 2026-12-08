@@ -25,9 +25,10 @@ namespace NzbDrone.Core.Games
         // Secondary identifiers
         Game FindByIgdbId(int igdbid);
         List<Game> FindByIgdbId(List<int> igdbids);
-        List<Game> FindAllByIgdbIdOrSteamAppId(int igdbId, int steamAppId);
+        List<Game> FindAllByExternalIds(int igdbId, int steamAppId, int rawgId);
         List<int> AllGameIgdbIds();
         Game FindByRawgId(int rawgId);
+        List<int> AllGameRawgIds();
 
         List<Game> GamesBetweenDates(DateTime start, DateTime end, bool includeUnmonitored);
         PagingSpec<Game> GamesWithoutFiles(PagingSpec<Game> pagingSpec);
@@ -237,7 +238,7 @@ namespace NzbDrone.Core.Games
             return Query(x => x.GameMetadata.Value.IgdbId == igdbid).FirstOrDefault();
         }
 
-        public List<Game> FindAllByIgdbIdOrSteamAppId(int igdbId, int steamAppId)
+        public List<Game> FindAllByExternalIds(int igdbId, int steamAppId, int rawgId)
         {
             var results = new List<Game>();
 
@@ -249,6 +250,11 @@ namespace NzbDrone.Core.Games
             if (steamAppId > 0)
             {
                 results.AddRange(Query(x => x.GameMetadata.Value.SteamAppId == steamAppId));
+            }
+
+            if (rawgId > 0)
+            {
+                results.AddRange(Query(x => x.GameMetadata.Value.RawgId == rawgId));
             }
 
             return results.DistinctBy(x => x.Id).ToList();
@@ -278,9 +284,24 @@ namespace NzbDrone.Core.Games
             }
         }
 
+        public List<int> AllGameRawgIds()
+        {
+            using (var conn = _database.OpenConnection())
+            {
+                return conn.Query<int>("SELECT \"RawgId\" FROM \"GameMetadata\" JOIN \"Games\" ON (\"Games\".\"GameMetadataId\" = \"GameMetadata\".\"Id\") WHERE \"RawgId\" > 0").ToList();
+            }
+        }
+
         // Secondary identifier - RAWG ID
         public Game FindByRawgId(int rawgId)
         {
+            // Every Steam and IGDB game stores RawgId 0, so 0 would match the
+            // first of them
+            if (rawgId <= 0)
+            {
+                return null;
+            }
+
             return Query(x => x.GameMetadata.Value.RawgId == rawgId).FirstOrDefault();
         }
 

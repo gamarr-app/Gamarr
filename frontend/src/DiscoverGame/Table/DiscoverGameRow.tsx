@@ -19,13 +19,16 @@ import { icons } from 'Helpers/Props';
 import Language from 'Language/Language';
 import { SelectStateInputProps } from 'typings/props';
 import formatRuntime from 'Utilities/Date/formatRuntime';
+import { getGameTitleSlug } from 'Utilities/Game/isExistingGame';
 import translate from 'Utilities/String/translate';
 import ListGameStatusCell from './ListGameStatusCell';
 import styles from './DiscoverGameRow.css';
 
 interface DiscoverGameRowProps {
+  id: number;
   igdbId: number;
   steamAppId?: number;
+  rawgId?: number;
   youTubeTrailerId?: string;
   status: string;
   title: string;
@@ -57,8 +60,10 @@ interface DiscoverGameRowProps {
 
 function DiscoverGameRow({
   status,
+  id,
   igdbId,
   steamAppId,
+  rawgId,
   youTubeTrailerId,
   title,
   originalLanguage,
@@ -104,8 +109,7 @@ function DiscoverGameRow({
     setIsExcludeGameModalOpen(false);
   }, []);
 
-  // Use steamAppId for slug if available, otherwise igdbId
-  const titleSlug = steamAppId && steamAppId > 0 ? steamAppId : igdbId;
+  const titleSlug = getGameTitleSlug({ igdbId, steamAppId, rawgId });
   const linkProps = isExisting
     ? { to: `/game/${titleSlug}` }
     : { onPress: handleAddGamePress };
@@ -114,7 +118,7 @@ function DiscoverGameRow({
     <>
       <VirtualTableSelectCell
         inputClassName={styles.checkInput}
-        id={igdbId}
+        id={id}
         isSelected={isSelected}
         isDisabled={false}
         onSelectedChange={onSelectedChange}
@@ -383,7 +387,7 @@ function DiscoverGameRow({
                   body={
                     <GameDetailsLinks
                       steamAppId={steamAppId ?? 0}
-                      igdbSlug={String(igdbId)}
+                      igdbSlug={igdbId > 0 ? String(igdbId) : undefined}
                       youTubeTrailerId={youTubeTrailerId}
                     />
                   }
@@ -397,7 +401,7 @@ function DiscoverGameRow({
                     ? translate('GameAlreadyExcluded')
                     : translate('ExcludeGame')
                 }
-                isDisabled={isExcluded}
+                isDisabled={isExcluded || igdbId <= 0}
                 onPress={handleExcludeGamePress}
               />
             </VirtualTableRowCell>
@@ -410,6 +414,8 @@ function DiscoverGameRow({
       <AddNewDiscoverGameModal
         isOpen={isNewAddGameModalOpen && !isExisting}
         igdbId={igdbId}
+        steamAppId={steamAppId}
+        rawgId={rawgId}
         title={title}
         year={year}
         overview={overview}

@@ -76,9 +76,25 @@ namespace NzbDrone.Core.Games
 
             try
             {
-                // Use SteamAppId if IgdbId is not available (Steam-only games)
-                if (game.IgdbId <= 0 && gameMetadata.SteamAppId > 0)
+                if (GameIdentity.IsRawgOnly(gameMetadata))
                 {
+                    // A game found only on RAWG (no Steam or IGDB id)
+                    // refreshes through RAWG; asking IGDB for id 0 can only
+                    // come back empty. The aggregate proxy answers null,
+                    // never "not found", when the key was removed or RAWG is
+                    // down, so the game is left alone (not marked deleted)
+                    // until RAWG answers again.
+                    gameInfo = _gameInfo.GetGameInfoByRawgId(gameMetadata.RawgId);
+
+                    if (gameInfo == null)
+                    {
+                        _logger.Warn("Could not refresh RAWG game {0} (RawgId: {1}); RAWG returned nothing", game.Title, gameMetadata.RawgId);
+                        return game;
+                    }
+                }
+                else if (game.IgdbId <= 0 && gameMetadata.SteamAppId > 0)
+                {
+                    // Use SteamAppId if IgdbId is not available (Steam-only games)
                     gameInfo = _gameInfo.GetGameInfoBySteamAppId(gameMetadata.SteamAppId);
 
                     if (gameInfo == null)

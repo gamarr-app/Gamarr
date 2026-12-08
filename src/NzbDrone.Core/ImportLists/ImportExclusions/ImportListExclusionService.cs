@@ -110,7 +110,10 @@ namespace NzbDrone.Core.ImportLists.ImportExclusions
 
             _logger.Debug("Adding {0} deleted games to import list exclusions.", message.Games.Count);
 
-            var exclusionsToAdd = DeDupeExclusions(message.Games.Select(m => new ImportListExclusion
+            // Exclusions are keyed by Steam or IGDB id. A game found only on
+            // RAWG has neither, and a row with both at 0 would be junk that
+            // matches nothing, so there is nothing to exclude it by.
+            var exclusionsToAdd = DeDupeExclusions(message.Games.Where(m => m.IgdbId > 0 || m.SteamAppId > 0).Select(m => new ImportListExclusion
             {
                 IgdbId = m.IgdbId,
                 SteamAppId = m.SteamAppId,

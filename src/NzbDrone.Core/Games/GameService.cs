@@ -32,9 +32,10 @@ namespace NzbDrone.Core.Games
 
         // Secondary identifiers
         Game FindByIgdbId(int igdbid);
-        List<Game> FindByIgdbIdOrSteamAppId(int igdbId, int steamAppId);
+        List<Game> FindByExternalIds(int igdbId, int steamAppId, int rawgId);
         List<int> AllGameIgdbIds();
         Game FindByRawgId(int rawgId);
+        List<int> AllGameRawgIds();
 
         Game FindByTitle(string title);
         Game FindByTitle(string title, int year);
@@ -230,10 +231,10 @@ namespace NzbDrone.Core.Games
         }
 
         // Every entry for the title, one per platform (#150); FindByIgdbId
-        // returns only the first.
-        public List<Game> FindByIgdbIdOrSteamAppId(int igdbId, int steamAppId)
+        // returns only the first. An id of 0 is unknown and matches nothing.
+        public List<Game> FindByExternalIds(int igdbId, int steamAppId, int rawgId)
         {
-            return _gameRepository.FindAllByIgdbIdOrSteamAppId(igdbId, steamAppId);
+            return _gameRepository.FindAllByExternalIds(igdbId, steamAppId, rawgId);
         }
 
         // Primary identifier - Steam App ID
@@ -251,6 +252,11 @@ namespace NzbDrone.Core.Games
         public Game FindByRawgId(int rawgId)
         {
             return _gameRepository.FindByRawgId(rawgId);
+        }
+
+        public List<int> AllGameRawgIds()
+        {
+            return _gameRepository.AllGameRawgIds();
         }
 
         public Game FindByPath(string path)

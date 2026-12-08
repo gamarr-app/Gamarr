@@ -6,6 +6,8 @@ interface AddNewDiscoverGameModalProps {
   isOpen: boolean;
   onModalClose: (didAdd?: boolean) => void;
   igdbId: number;
+  steamAppId?: number;
+  rawgId?: number;
   title: string;
   year?: number;
   overview?: string;
