@@ -1,6 +1,8 @@
+using NzbDrone.Common.Exceptions;
+
 namespace NzbDrone.Core.Update
 {
-    public class UpdateFolderNotWritableException : UpdateFailedException
+    public class UpdateFolderNotWritableException : UpdateFailedException, IEnvironmentalException
     {
         public UpdateFolderNotWritableException(string message, params object[] args)
             : base(message, args)

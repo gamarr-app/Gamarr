@@ -323,7 +323,7 @@ namespace NzbDrone.Core.Update
                 catch (UpdateFolderNotWritableException ex)
                 {
                     _logger.Error(ex, "Update process failed");
-                    throw new CommandFailedException("Startup folder not writable by user '{0}'", ex, Environment.UserName);
+                    throw new CommandFailedException(ex.Message, ex);
                 }
                 catch (UpdateVerificationFailedException ex)
                 {
@@ -333,7 +333,7 @@ namespace NzbDrone.Core.Update
                 catch (UpdateFailedException ex)
                 {
                     _logger.Error(ex, "Update process failed");
-                    throw new CommandFailedException(ex);
+                    throw new CommandFailedException(ex.Message, ex);
                 }
             }
         }

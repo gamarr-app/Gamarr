@@ -7,6 +7,7 @@ using NUnit.Framework;
 using NzbDrone.Common;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.EnvironmentInfo;
+using NzbDrone.Common.Exceptions;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Http;
 using NzbDrone.Common.Model;
@@ -331,7 +332,10 @@ namespace NzbDrone.Core.Test.UpdateTests
 
             var updateArchive = Path.Combine(_sandboxFolder, _updatePackage.FileName);
 
-            Assert.Throws<CommandFailedException>(() => Subject.Execute(new ApplicationUpdateCommand()));
+            var exception = Assert.Throws<CommandFailedException>(() => Subject.Execute(new ApplicationUpdateCommand()));
+
+            exception.Message.Should().Contain(Mocker.GetMock<IAppFolderInfo>().Object.StartUpFolder);
+            exception.InnerException.Should().BeAssignableTo<IEnvironmentalException>();
 
             Mocker.GetMock<IHttpClient>().Verify(c => c.DownloadFile(_updatePackage.Url, updateArchive), Times.Never());
             ExceptionVerification.ExpectedErrors(1);
