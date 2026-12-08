@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using NLog;
 using NzbDrone.Common.Disk;
+using NzbDrone.Common.Exceptions;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.CustomFormats;
@@ -389,6 +390,17 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
             return items;
         }
 
+        // A failed import whose cause is the user's own setup rather than a Gamarr
+        // bug: a marked environmental exception (root folder gone, recycle bin
+        // missing), an existing destination, or a disk the OS refused (read-only,
+        // full, permissions). Classified by type and errno, never by message.
+        private static bool IsEnvironmentalImportFailure(Exception exception)
+        {
+            return exception is IEnvironmentalException ||
+                   exception is DestinationAlreadyExistsException ||
+                   DiskErrors.IsEnvironmental(exception);
+        }
+
         private ImportRejection GetGuardRejection(LocalGame localGame)
         {
             var guards = new IImportDecisionEngineSpecification[]
@@ -638,10 +650,24 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                     .Distinct()
                     .ToList();
 
-                throw new CommandFailedException(
+                var failureMessage = string.Format(
                     "Manual import failed for {0} file(s): {1}",
                     imported.Count,
                     reasons.Any() ? string.Join("; ", reasons) : "see the log for details");
+
+                // Hand Sentry the first cause that points at a Gamarr bug so it
+                // gets a real stack. When every cause is the user's environment
+                // or a deliberate refusal, there is nothing for us to fix.
+                var bug = imported
+                    .Select(i => i.Exception)
+                    .FirstOrDefault(e => e != null && !IsEnvironmentalImportFailure(e));
+
+                if (bug != null)
+                {
+                    throw new CommandFailedException(failureMessage, bug);
+                }
+
+                throw new ManualImportRefusedException(failureMessage);
             }
 
             foreach (var groupedTrackedDownload in importedTrackedDownload.GroupBy(i => i.TrackedDownload.DownloadItem.DownloadId).ToList())

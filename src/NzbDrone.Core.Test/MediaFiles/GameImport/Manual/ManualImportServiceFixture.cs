@@ -7,6 +7,7 @@ using FluentAssertions;
 using Moq;
 using NUnit.Framework;
 using NzbDrone.Common.Disk;
+using NzbDrone.Common.Exceptions;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.TrackedDownloads;
 using NzbDrone.Core.Games;
@@ -78,6 +79,26 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Manual
                   .Returns(new List<ImportResult> { new ImportResult(new ImportDecision(new LocalGame { Path = path, Game = game }), errors) });
         }
 
+        private void GivenFailedImport(string path, Game game, Exception exception)
+        {
+            GivenImportResult(path, game);
+
+            Mocker.GetMock<IImportApprovedGame>()
+                  .Setup(s => s.Import(It.IsAny<List<ImportDecision>>(), It.IsAny<bool>(), It.IsAny<DownloadClientItem>(), It.IsAny<ImportMode>()))
+                  .Returns(new List<ImportResult>
+                  {
+                      new ImportResult(new ImportDecision(new LocalGame { Path = path, Game = game }), exception, "Failed to import game", exception.Message)
+                  });
+        }
+
+        private static IOException ReadOnlyFileSystem()
+        {
+            // EROFS is errno 30 on Unix; Windows reports ERROR_WRITE_PROTECT (19) as an HRESULT.
+            var hResult = OperatingSystem.IsWindows() ? unchecked((int)0x80070013) : 30;
+
+            return new IOException("Read-only file system", hResult);
+        }
+
         private static ManualImportCommand CommandFor(string path)
         {
             return new ManualImportCommand
@@ -100,6 +121,71 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Manual
             FluentActions.Invoking(() => Subject.Execute(CommandFor(path)))
                          .Should().Throw<CommandFailedException>()
                          .WithMessage("*boom*");
+        }
+
+        [Test]
+        public void should_not_report_a_read_only_file_system_failure()
+        {
+            var path = @"C:\DropFolder\Game.nup".AsOsAgnostic();
+            var game = new Game { Id = 1, Path = @"C:\Games\Game".AsOsAgnostic() };
+
+            GivenFailedImport(path, game, ReadOnlyFileSystem());
+
+            var ex = FluentActions.Invoking(() => Subject.Execute(CommandFor(path)))
+                                  .Should().Throw<CommandFailedException>()
+                                  .WithMessage("Manual import failed for 1 file(s): Failed to import game; Read-only file system")
+                                  .Which;
+
+            ex.Should().BeAssignableTo<IEnvironmentalException>();
+        }
+
+        [Test]
+        public void should_not_report_an_existing_destination()
+        {
+            var path = @"C:\DropFolder\Game.nup".AsOsAgnostic();
+            var game = new Game { Id = 1, Path = @"C:\Games\Game".AsOsAgnostic() };
+
+            GivenFailedImport(path, game, new DestinationAlreadyExistsException("Destination already exists."));
+
+            FluentActions.Invoking(() => Subject.Execute(CommandFor(path)))
+                         .Should().Throw<CommandFailedException>()
+                         .Which.Should().BeAssignableTo<IEnvironmentalException>();
+        }
+
+        [Test]
+        public void should_not_report_a_guard_rejection()
+        {
+            var path = @"C:\DropFolder\Metroid.Prime.4.Beyond.NSW2-GRP.nsp".AsOsAgnostic();
+            var game = new Game { Id = 1, Path = @"C:\Games\Metroid".AsOsAgnostic(), Platform = PlatformFamily.NintendoSwitch };
+
+            GivenImportResult(path, game);
+
+            var ex = FluentActions.Invoking(() => Subject.Execute(CommandFor(path)))
+                                  .Should().Throw<CommandFailedException>()
+                                  .Which;
+
+            ex.Should().BeAssignableTo<IEnvironmentalException>();
+            ex.InnerException.Should().BeNull();
+
+            ExceptionVerification.ExpectedWarns(1);
+        }
+
+        [Test]
+        public void should_keep_the_cause_of_an_unexpected_failure_for_reporting()
+        {
+            var path = @"C:\DropFolder\Game.nup".AsOsAgnostic();
+            var game = new Game { Id = 1, Path = @"C:\Games\Game".AsOsAgnostic() };
+            var cause = new InvalidOperationException("boom");
+
+            GivenFailedImport(path, game, cause);
+
+            var ex = FluentActions.Invoking(() => Subject.Execute(CommandFor(path)))
+                                  .Should().Throw<CommandFailedException>()
+                                  .WithMessage("Manual import failed for 1 file(s): Failed to import game; boom")
+                                  .Which;
+
+            ex.InnerException.Should().BeSameAs(cause);
+            ex.Should().NotBeAssignableTo<IEnvironmentalException>();
         }
 
         [Test]

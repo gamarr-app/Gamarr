@@ -335,6 +335,104 @@ namespace NzbDrone.Common.Test.DiskTests
         }
 
         [Test]
+        public void should_roll_back_copy_when_source_delete_fails_on_cifs()
+        {
+            _sourceMount.DriveFormat = "ext4";
+            _targetMount.DriveFormat = "cifs";
+
+            WithFailingSourceDelete(false);
+
+            Assert.Throws<IOException>(() => Subject.TransferFile(_sourcePath, _targetPath, TransferMode.Move));
+
+            Mocker.GetMock<IDiskProvider>().Verify(v => v.DeleteFile(_targetPath), Times.Once());
+        }
+
+        [Test]
+        public void should_keep_copy_when_source_delete_fails_and_source_is_gone_on_cifs()
+        {
+            _sourceMount.DriveFormat = "ext4";
+            _targetMount.DriveFormat = "cifs";
+
+            WithFailingSourceDelete(true);
+
+            Assert.Throws<IOException>(() => Subject.TransferFile(_sourcePath, _targetPath, TransferMode.Move));
+
+            Mocker.GetMock<IDiskProvider>().Verify(v => v.DeleteFile(_targetPath), Times.Never());
+
+            ExceptionVerification.ExpectedErrors(1);
+        }
+
+        [Test]
+        public void should_not_roll_back_twice_when_cifs_copy_fails()
+        {
+            _sourceMount.DriveFormat = "ext4";
+            _targetMount.DriveFormat = "cifs";
+
+            Mocker.GetMock<IDiskProvider>()
+                .Setup(v => v.CopyFile(_sourcePath, _targetPath, false))
+                .Callback<string, string, bool>((s, d, o) => WithExistingFile(d))
+                .Throws(new IOException("copy failed"));
+
+            Assert.Throws<IOException>(() => Subject.TransferFile(_sourcePath, _targetPath, TransferMode.Move));
+
+            Mocker.GetMock<IDiskProvider>().Verify(v => v.DeleteFile(_targetPath), Times.Once());
+            Mocker.GetMock<IDiskProvider>().Verify(v => v.DeleteFile(_sourcePath), Times.Never());
+        }
+
+        [TestCase("btrfs")]
+        [TestCase("zfs")]
+        public void should_roll_back_reflink_when_source_delete_fails(string driveFormat)
+        {
+            _sourceMount.DriveFormat = driveFormat;
+            _targetMount.DriveFormat = driveFormat;
+
+            WithReflink();
+            WithFailingSourceDelete(false);
+
+            Assert.Throws<IOException>(() => Subject.TransferFile(_sourcePath, _targetPath, TransferMode.Move));
+
+            Mocker.GetMock<IDiskProvider>().Verify(v => v.DeleteFile(_targetPath), Times.Once());
+        }
+
+        [Test]
+        public void should_keep_reflink_when_source_delete_fails_and_source_is_gone()
+        {
+            _sourceMount.DriveFormat = "btrfs";
+            _targetMount.DriveFormat = "btrfs";
+
+            WithReflink();
+            WithFailingSourceDelete(true);
+
+            Assert.Throws<IOException>(() => Subject.TransferFile(_sourcePath, _targetPath, TransferMode.Move));
+
+            Mocker.GetMock<IDiskProvider>().Verify(v => v.DeleteFile(_targetPath), Times.Never());
+
+            ExceptionVerification.ExpectedErrors(1);
+        }
+
+        private void WithReflink()
+        {
+            Mocker.GetMock<IDiskProvider>()
+                .Setup(v => v.TryCreateRefLink(_sourcePath, _targetPath))
+                .Callback<string, string>((s, d) => WithExistingFile(d))
+                .Returns(true);
+        }
+
+        private void WithFailingSourceDelete(bool sourceGoneAfterwards)
+        {
+            Mocker.GetMock<IDiskProvider>()
+                .Setup(v => v.DeleteFile(_sourcePath))
+                .Callback<string>(p =>
+                {
+                    if (sourceGoneAfterwards)
+                    {
+                        WithExistingFile(p, false);
+                    }
+                })
+                .Throws(new IOException("Read-only file system"));
+        }
+
+        [Test]
         public void should_use_move_on_cifs_if_same_mount()
         {
             _sourceMount.DriveFormat = "cifs";

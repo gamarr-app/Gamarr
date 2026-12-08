@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using NzbDrone.Common.EnsureThat;
 
@@ -8,6 +9,10 @@ namespace NzbDrone.Core.MediaFiles.GameImport
     {
         public ImportDecision ImportDecision { get; private set; }
         public List<string> Errors { get; private set; }
+
+        // The exception behind a failed import, when there was one. Errors holds
+        // only its flattened text, which callers cannot classify.
+        public Exception Exception { get; private set; }
 
         public ImportResultType Result
         {
@@ -33,6 +38,12 @@ namespace NzbDrone.Core.MediaFiles.GameImport
 
             ImportDecision = importDecision;
             Errors = errors.ToList();
+        }
+
+        public ImportResult(ImportDecision importDecision, Exception exception, params string[] errors)
+            : this(importDecision, errors)
+        {
+            Exception = exception;
         }
     }
 }

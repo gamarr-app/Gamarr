@@ -467,7 +467,7 @@ namespace NzbDrone.Common.Disk
                     if (_diskProvider.TryCreateRefLink(sourcePath, targetPath))
                     {
                         _logger.Trace("Reflink successful, deleting source [{0}].", sourcePath);
-                        _diskProvider.DeleteFile(sourcePath);
+                        DeleteSourceAfterCopy(sourcePath, targetPath);
                         return TransferMode.Move;
                     }
                 }
@@ -477,7 +477,7 @@ namespace NzbDrone.Common.Disk
                     _logger.Trace("On cifs mount. Starting verified copy [{0}] to [{1}].", sourcePath, targetPath);
                     TryCopyFileVerified(sourcePath, targetPath, originalSize);
                     _logger.Trace("Copy successful, deleting source [{0}].", sourcePath);
-                    _diskProvider.DeleteFile(sourcePath);
+                    DeleteSourceAfterCopy(sourcePath, targetPath);
                     return TransferMode.Move;
                 }
 
@@ -540,6 +540,23 @@ namespace NzbDrone.Common.Disk
             catch (Exception ex)
             {
                 _logger.Error(ex, "Failed to properly rollback the file move [{0}] to [{1}], incomplete file may be left in target path.", sourcePath, targetPath);
+            }
+        }
+
+        // The target is a complete copy at this point. If the source cannot be removed
+        // the move has failed, so remove the copy again (only while the source is
+        // confirmed to still exist, see RollbackPartialMove) rather than leave an
+        // untracked duplicate in the library.
+        private void DeleteSourceAfterCopy(string sourcePath, string targetPath)
+        {
+            try
+            {
+                _diskProvider.DeleteFile(sourcePath);
+            }
+            catch
+            {
+                RollbackPartialMove(sourcePath, targetPath);
+                throw;
             }
         }
 

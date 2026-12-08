@@ -202,12 +202,12 @@ namespace NzbDrone.Core.MediaFiles.GameImport
                     _logger.Warn(e, "Couldn't import game " + localGame);
                     _eventAggregator.PublishEvent(new GameImportFailedEvent(e, localGame, newDownload, downloadClientItem));
 
-                    importResults.Add(new ImportResult(importDecision, "Failed to import game, Root folder missing."));
+                    importResults.Add(new ImportResult(importDecision, e, "Failed to import game, Root folder missing."));
                 }
                 catch (DestinationAlreadyExistsException e)
                 {
                     _logger.Warn(e, "Couldn't import game " + localGame);
-                    importResults.Add(new ImportResult(importDecision, "Failed to import game, Destination already exists."));
+                    importResults.Add(new ImportResult(importDecision, e, "Failed to import game, Destination already exists."));
 
                     _commandQueueManager.Push(new RescanGameCommand(localGame.Game.Id));
                 }
@@ -216,19 +216,19 @@ namespace NzbDrone.Core.MediaFiles.GameImport
                     _logger.Warn(e, "Couldn't import game " + localGame);
                     _eventAggregator.PublishEvent(new GameImportFailedEvent(e, localGame, newDownload, downloadClientItem));
 
-                    importResults.Add(new ImportResult(importDecision, "Failed to import game, unable to move existing file to the Recycle Bin."));
+                    importResults.Add(new ImportResult(importDecision, e, "Failed to import game, unable to move existing file to the Recycle Bin."));
                 }
                 catch (UnauthorizedAccessException e)
                 {
                     _logger.Warn(e, "Couldn't import game " + localGame);
                     _eventAggregator.PublishEvent(new GameImportFailedEvent(e, localGame, newDownload, downloadClientItem));
 
-                    importResults.Add(new ImportResult(importDecision, "Failed to import game due to permission issues.", e.Message));
+                    importResults.Add(new ImportResult(importDecision, e, "Failed to import game due to permission issues.", e.Message));
                 }
                 catch (Exception e)
                 {
                     _logger.Warn(e, "Couldn't import game " + localGame);
-                    importResults.Add(new ImportResult(importDecision, "Failed to import game", e.Message));
+                    importResults.Add(new ImportResult(importDecision, e, "Failed to import game", e.Message));
                 }
             }
 
