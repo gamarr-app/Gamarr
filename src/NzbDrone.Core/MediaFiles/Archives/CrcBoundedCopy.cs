@@ -41,12 +41,10 @@ namespace NzbDrone.Core.MediaFiles.Archives
         /// returns that length; -1 when it has that CRC at no length, in which case
         /// what was written to <paramref name="destination"/> is not the file and
         /// must be thrown away.
-        /// </summary>
-        /// <param name="checkpoint">
-        /// Called with the number of bytes written so far at the first write and
+        /// <paramref name="checkpoint"/> is called with the number of bytes written so far at the first write and
         /// then every <see cref="CheckpointInterval"/> bytes, so that the caller can
         /// stop a copy that has no length to go by before it fills the disk.
-        /// </param>
+        /// </summary>
         public static long Copy(Stream source, Stream destination, long expectedCrc, int tailSize, Action<long> checkpoint)
         {
             var crc = new Crc32();

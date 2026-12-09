@@ -674,7 +674,10 @@ namespace NzbDrone.Core.MediaFiles.Archives
             }
         }
 
-        /// <param name="expectedCrc">The CRC to check against; null when the archive has none for the entry.</param>
+        /// <summary>
+        /// Copies an entry and checks it against <paramref name="expectedCrc"/>, which
+        /// is null when the archive has none for the entry.
+        /// </summary>
         private static long CopyAndCheck(Stream source, Stream destination, long? expectedCrc, string entryKey, string subject)
         {
             var crc = new Crc32();
