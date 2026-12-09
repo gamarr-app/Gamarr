@@ -26,6 +26,18 @@ Rar2.unknownsize.rar + .r00-.r05
   on them too, so the fixture is a faithful stand-in for the archive that was seen.
   Run: python3 -I MakeUnknownSizeRar.py <dir>/Rar2.multi. <dir> Rar2.unknownsize.
 
+Rar3.stored.rar + .r00-.r02, Rar3.storedrom.rar + .r00
+  Written by MakeStoredRar.py (our own, no RAR compressor needed): stored (method 0x30) RAR 3
+  volumes laid out like Rar2.multi. Rar3.stored holds readme.nfo (65 bytes, size recorded) and
+  flt-test.iso (25000 bytes) running through four volumes; Rar3.storedrom holds readme.nfo and
+  Test Game.gba (3000 bytes) in two. The ISO and the ROM carry the "large file" flag and an
+  uncompressed size of 0xFFFFFFFF/0xFFFFFFFF (read as -1), as the scene ISO sets do. Checked
+  with 7-Zip 17.05: the same set with the sizes recorded (--known) extracts with every CRC
+  matching, and so does the unknown-size one, while unar fails on the ISO ("-1 B") the way
+  SharpCompress does. Every part but the last carries the CRC of its own data and the last
+  that of the whole file, which is what 7-Zip accepts and what the Rar2.multi headers fit.
+  Run: python3 -I MakeStoredRar.py <folder> [--known]
+
 SharpCompress is distributed under the MIT license:
 
   Copyright (c) 2014  Adam Hathcock

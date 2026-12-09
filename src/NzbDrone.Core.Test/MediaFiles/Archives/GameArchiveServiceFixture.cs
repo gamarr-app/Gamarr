@@ -48,6 +48,16 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
         private const long SplitZipPayloadSize = 92714;
         private const int LingoFileCount = 4;
 
+        // Rar3.stored.* and Rar3.storedrom.* are written by MakeStoredRar.py (see
+        // the README there). Their ISO and ROM record no size; 7-Zip extracts
+        // them and checks every CRC.
+        private const string StoredReadmeSha256 = "873d73503f279df8dac71e8ad28b1ee7e2d562fd230297589955e8c79465a465";
+        private const string StoredIsoSha256 = "5882f689b055023a575485b9e070ce15deb02b4bce426fa5e5e153a4a300deea";
+        private const string StoredRomSha256 = "2564066886b23876853e02287a64f3b6437437d40ade11faac8e7b72c0757a2a";
+        private const long StoredReadmeSize = 65;
+        private const long StoredIsoSize = 25000;
+        private const long StoredRomSize = 3000;
+
         private string _archivePath;
 
         [SetUp]
@@ -801,6 +811,84 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
 
             ex.Message.Should().Contain("does not record how large");
             ex.Message.Should().NotContain("CRC");
+            Directory.Exists(destination + ".partial~").Should().BeFalse();
+            Directory.Exists(destination).Should().BeFalse();
+        }
+
+        [Test]
+        public void should_take_a_stored_rar_set_that_records_no_size_and_size_it_by_its_volumes()
+        {
+            // The ISO of a scene release: stored, so its size is what its volumes
+            // hold of it, and it must be that and not -1 that the free space check
+            // and the file record are given.
+            var folder = GivenVolumeSet("Rar3.stored.");
+
+            var inspection = Subject.InspectImportUnit(Path.Combine(folder, "Rar3.stored.rar"), true);
+
+            inspection.Should().NotBeNull();
+            inspection.ExtractWholeArchive.Should().BeTrue();
+            inspection.Volumes.Should().HaveCount(4);
+            inspection.EntrySize.Should().Be(StoredReadmeSize + StoredIsoSize);
+        }
+
+        [Test]
+        public void should_extract_a_stored_rar_set_that_records_no_size()
+        {
+            var folder = GivenVolumeSet("Rar3.stored.");
+            var destination = Path.Combine(TempFolder, "Out");
+
+            Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination);
+
+            Directory.GetFiles(destination, "*", SearchOption.AllDirectories).Should().HaveCount(2);
+            new FileInfo(FindExtracted(destination, "flt-test.iso")).Length.Should().Be(StoredIsoSize);
+            Sha256(FindExtracted(destination, "flt-test.iso")).Should().Be(StoredIsoSha256);
+            Sha256(FindExtracted(destination, "readme.nfo")).Should().Be(StoredReadmeSha256);
+            Directory.Exists(destination + ".partial~").Should().BeFalse();
+        }
+
+        [Test]
+        public void should_extract_a_stored_rom_that_records_no_size_as_the_single_entry()
+        {
+            var folder = GivenVolumeSet("Rar3.storedrom.");
+
+            var inspection = Subject.InspectImportUnit(Path.Combine(folder, "Rar3.storedrom.rar"));
+
+            inspection.Should().NotBeNull();
+            inspection.ExtractWholeArchive.Should().BeFalse();
+            inspection.EntryName.Should().Be("Test Game.gba");
+            inspection.EntrySize.Should().Be(StoredRomSize);
+
+            var destination = Path.Combine(TempFolder, "Test Game.gba");
+
+            Subject.ExtractEntry(inspection, destination);
+
+            new FileInfo(destination).Length.Should().Be(StoredRomSize);
+            Sha256(destination).Should().Be(StoredRomSha256);
+            File.Exists(destination + ".partial~").Should().BeFalse();
+        }
+
+        [Test]
+        public void should_still_check_the_crc_of_a_stored_rar_set_that_records_no_size()
+        {
+            // Reading the bytes straight from the volumes is no excuse to skip the
+            // check: damage in the middle of the ISO must not be imported.
+            var folder = GivenVolumeSet("Rar3.stored.");
+            var damaged = Path.Combine(folder, "Rar3.stored.r00");
+            var bytes = File.ReadAllBytes(damaged);
+
+            for (var i = 4000; i < 4100; i++)
+            {
+                bytes[i] ^= 0xFF;
+            }
+
+            File.WriteAllBytes(damaged, bytes);
+
+            var destination = Path.Combine(TempFolder, "Out");
+
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination));
+
+            ex.Message.Should().Contain("failed its CRC check");
+            ex.Message.Should().Contain("flt-test.iso");
             Directory.Exists(destination + ".partial~").Should().BeFalse();
             Directory.Exists(destination).Should().BeFalse();
         }

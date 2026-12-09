@@ -237,6 +237,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
             _logger.Info("Extracting {0} from {1} to {2}", inspection.EntryName, inspection.ArchivePath, destinationPath);
 
             var volumes = inspection.GetVolumes();
+            var stored = GetStoredEntries(volumes);
 
             try
             {
@@ -273,7 +274,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
 
                     using (var outputStream = _diskProvider.OpenWriteStream(partialPath))
                     {
-                        CopyEntry(entry, outputStream, GetSubject(inspection));
+                        CopyEntry(entry, outputStream, GetSubject(inspection), stored);
                     }
                 }
             }
@@ -319,6 +320,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
             _logger.Info("Extracting all of {0} to {1}", inspection.ArchivePath, destinationFolder);
 
             var volumes = inspection.GetVolumes();
+            var stored = GetStoredEntries(volumes);
             var extracted = 0;
 
             try
@@ -377,7 +379,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
 
                         using (var outputStream = _diskProvider.OpenWriteStream(targetPath))
                         {
-                            CopyEntry(entry, outputStream, GetSubject(inspection));
+                            CopyEntry(entry, outputStream, GetSubject(inspection), stored);
                         }
 
                         extracted++;
@@ -516,14 +518,27 @@ namespace NzbDrone.Core.MediaFiles.Archives
         /// bad volume decodes to plausible garbage: without the check a damaged
         /// download would be imported as a game that does not run.
         /// </summary>
-        private static void CopyEntry(IArchiveEntry entry, Stream destination, string subject)
+        private static void CopyEntry(IArchiveEntry entry, Stream destination, string subject, Lazy<List<StoredRarEntry>> stored)
         {
-            // The peek refuses these, so this is an archive that changed since.
-            // Without the check the reader hands back an empty stream, which
-            // fails the CRC below and blames the data.
             if (HasUnknownSize(entry))
             {
-                throw new GameArchiveExtractionException(DescribeUnknownSize(subject, entry.Key));
+                // The archive reader would hand back an empty stream for this
+                // and fail the CRC below, blaming the data. A stored file needs
+                // no decoder, so it is read straight from the volumes instead,
+                // and checked against the CRC all the same.
+                var storedEntry = FindStoredEntry(entry, stored);
+
+                if (storedEntry == null)
+                {
+                    throw new GameArchiveExtractionException(DescribeUnknownSize(subject, entry.Key));
+                }
+
+                using (var source = storedEntry.Open())
+                {
+                    CopyAndCheck(source, destination, storedEntry.Crc, entry.Key, subject);
+                }
+
+                return;
             }
 
             var expected = GetRecordedCrc(entry);
@@ -537,20 +552,25 @@ namespace NzbDrone.Core.MediaFiles.Archives
                     return;
                 }
 
-                var crc = new Crc32();
-                var buffer = new byte[81920];
-                int read;
+                CopyAndCheck(source, destination, expected.Value, entry.Key, subject);
+            }
+        }
 
-                while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
-                {
-                    crc.Update(new ArraySegment<byte>(buffer, 0, read));
-                    destination.Write(buffer, 0, read);
-                }
+        private static void CopyAndCheck(Stream source, Stream destination, long expectedCrc, string entryKey, string subject)
+        {
+            var crc = new Crc32();
+            var buffer = new byte[81920];
+            int read;
 
-                if (crc.Value != expected.Value)
-                {
-                    throw new GameArchiveExtractionException($"{subject} failed its CRC check on '{entry.Key}', the archive data is damaged");
-                }
+            while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                crc.Update(new ArraySegment<byte>(buffer, 0, read));
+                destination.Write(buffer, 0, read);
+            }
+
+            if (crc.Value != expectedCrc)
+            {
+                throw new GameArchiveExtractionException($"{subject} failed its CRC check on '{entryKey}', the archive data is damaged");
             }
         }
 
@@ -592,14 +612,67 @@ namespace NzbDrone.Core.MediaFiles.Archives
             return size < 0 || size == long.MaxValue;
         }
 
+        /// <summary>
+        /// The volumes' own account of an entry that records no size, when it is a
+        /// stored file of a RAR 1.5-4 set (<see cref="StoredRarReader"/>), which is
+        /// then as large as the data its volumes hold. Null for anything else. The
+        /// volumes are read once, and only when there is such an entry.
+        /// </summary>
+        private static StoredRarEntry FindStoredEntry(IArchiveEntry entry, Lazy<List<StoredRarEntry>> stored)
+        {
+            long crc;
+            long packedSize;
+
+            try
+            {
+                crc = entry.Crc;
+                packedSize = entry.CompressedSize;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+
+            // The CRC names the file; it is the one the archive records for it and
+            // the one the data is checked against, so a stored file that carries it
+            // is this one. The packed size only tells two of them apart.
+            var matches = stored.Value.Where(e => e.Crc == crc).ToList();
+
+            return matches.Count <= 1 ? matches.FirstOrDefault() : matches.FirstOrDefault(e => e.Size == packedSize);
+        }
+
+        private static Lazy<List<StoredRarEntry>> GetStoredEntries(List<string> volumes)
+        {
+            return new Lazy<List<StoredRarEntry>>(() => StoredRarReader.ReadUnknownSizeEntries(volumes));
+        }
+
+        private static long GetSize(IArchiveEntry entry, Lazy<List<StoredRarEntry>> stored)
+        {
+            if (!HasUnknownSize(entry))
+            {
+                return entry.Size;
+            }
+
+            var storedEntry = FindStoredEntry(entry, stored);
+
+            return storedEntry != null ? storedEntry.Size : entry.Size;
+        }
+
         private static string DescribeUnknownSize(string subject, string entryKey)
         {
-            return $"{subject} does not record how large '{entryKey}' is, which Gamarr's archive reader needs to extract it, so it cannot be imported. " +
+            return $"{subject} does not record how large '{entryKey}' is. Gamarr's archive reader needs that to extract it, except for a file stored uncompressed in a plain RAR 1.5-4 set, which this is not or cannot be read as, so it cannot be imported. " +
                    "The data is not necessarily damaged: check the set with 7-Zip or unrar and extract it by hand";
         }
 
         private static void ReadAndDiscard(IArchiveEntry entry)
         {
+            // Such an entry reads back empty, and a file that is stored leaves no
+            // decoder state behind for the entries after it to depend on.
+            if (HasUnknownSize(entry))
+            {
+                return;
+            }
+
             using (var stream = entry.OpenEntryStream())
             {
                 stream.CopyTo(Stream.Null);
@@ -794,8 +867,11 @@ namespace NzbDrone.Core.MediaFiles.Archives
                     }
 
                     // Every entry counts, not only the one that would be extracted:
-                    // a solid RAR reads through the entries it skips.
-                    var unknownSize = files.FirstOrDefault(HasUnknownSize);
+                    // a solid RAR reads through the entries it skips. One that records
+                    // no size is only taken when it is a stored file the volumes can
+                    // vouch for the size of.
+                    var stored = GetStoredEntries(unit.Volumes);
+                    var unknownSize = files.FirstOrDefault(e => HasUnknownSize(e) && FindStoredEntry(e, stored) == null);
 
                     if (unknownSize != null)
                     {
@@ -836,7 +912,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
                                 return Refuse(unit, "holds nothing but Windows installers, which are never extracted into the library");
                             }
 
-                            var totalSize = files.Sum(e => e.Size);
+                            var totalSize = files.Sum(e => GetSize(e, stored));
 
                             _logger.Debug("{0} holds no single extractable game file; extracting all {1} entries ({2} bytes uncompressed) as a game folder",
                                 unit.FirstVolume,
@@ -861,15 +937,16 @@ namespace NzbDrone.Core.MediaFiles.Archives
                     }
 
                     var entry = candidates[0];
+                    var entrySize = GetSize(entry, stored);
 
-                    _logger.Debug("{0} wraps a single game file: {1} ({2} bytes uncompressed)", unit.FirstVolume, entry.Key, entry.Size);
+                    _logger.Debug("{0} wraps a single game file: {1} ({2} bytes uncompressed)", unit.FirstVolume, entry.Key, entrySize);
 
                     return new GameArchiveInspection
                     {
                         ArchivePath = unit.FirstVolume,
                         Volumes = unit.Volumes,
                         EntryName = entry.Key,
-                        EntrySize = entry.Size
+                        EntrySize = entrySize
                     };
                 }
             }
