@@ -26,6 +26,23 @@ Rar2.unknownsize.rar + .r00-.r05
   on them too, so the fixture is a faithful stand-in for the archive that was seen.
   Run: python3 -I MakeUnknownSizeRar.py <dir>/Rar2.multi. <dir> Rar2.unknownsize.
 
+Rar4.unknownsize.part01-07.rar, Rar4.nolarge.rar
+  The Rar4.multi.part01-07.rar and Rar4.rar test archives of the SharpCompress project
+  (RAR 3.x compression, version 29: exe/test.exe, jpg/test.jpg and a 15498 byte text file),
+  with the sizes made unknown by MakeUnknownSizeRar.py and nothing else changed. In
+  Rar4.unknownsize.* every file header has the large file flag and a size of all ones (read
+  as -1), in Rar4.nolarge.rar no large file flag and only the low half all ones (read as the
+  largest size). The payload hashes are those of the files of the other sets above.
+  Run: python3 -I MakeUnknownSizeRar.py <dir>/Rar4.multi. <dir> Rar4.unknownsize.
+       python3 -I MakeUnknownSizeRar.py <dir>/Rar4.rar <dir> Rar4.nolarge.rar --no-large
+
+Rar5.unknownsize.part01-06.rar
+  Rar5.multi.* with every file header (not directory) given the RAR 5 "unpacked size
+  unknown" flag and a size of 0, then re-checksummed, by MakeUnknownSizeRar5.py. Nothing
+  else is changed. NOT checked against an independent RAR 5 extractor (none is available
+  to the author): only that every header CRC32 holds again and the packed data is as it was.
+  Run: python3 -I MakeUnknownSizeRar5.py <dir>/Rar5.multi. <dir> Rar5.unknownsize.
+
 Rar3.stored.rar + .r00-.r02, Rar3.storedrom.rar + .r00
   Written by MakeStoredRar.py (our own, no RAR compressor needed): stored (method 0x30) RAR 3
   volumes laid out like Rar2.multi. Rar3.stored holds readme.nfo (65 bytes, size recorded) and

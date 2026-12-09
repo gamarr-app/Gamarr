@@ -112,6 +112,67 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport
         }
 
         [Test]
+        public void should_record_what_the_extraction_wrote_when_the_peek_could_only_estimate_the_size()
+        {
+            // The archive records no size for the file, so the peek counted the
+            // packed data. The size on the record is what came out.
+            GivenExistingFileOnDisk();
+            GivenNewDownload();
+
+            var localGame = _approvedDecisions.First().LocalGame;
+            var inspection = new GameArchiveInspection
+            {
+                ArchivePath = Path.Combine(_downloadClientItem.OutputPath.ToString(), "Kirby.rar"),
+                EntryName = "Kirby.iso",
+                EntrySize = 5000,
+                IsSizeEstimate = true
+            };
+
+            localGame.Path = inspection.ArchivePath;
+            localGame.Size = 5000;
+            localGame.ArchiveInspection = inspection;
+
+            Mocker.GetMock<IUpgradeMediaFiles>()
+                  .Setup(s => s.UpgradeGameFile(It.IsAny<GameFile>(), It.IsAny<LocalGame>(), It.IsAny<bool>()))
+                  .Callback(() => inspection.ExtractedSize = 12000)
+                  .Returns(new GameFileMoveResult());
+
+            Subject.Import(_approvedDecisions, true, _downloadClientItem);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.Is<GameFile>(f => f.Size == 12000)), Times.Once());
+        }
+
+        [Test]
+        public void should_keep_the_size_the_peek_measured_when_it_was_not_an_estimate()
+        {
+            GivenExistingFileOnDisk();
+            GivenNewDownload();
+
+            var localGame = _approvedDecisions.First().LocalGame;
+            var inspection = new GameArchiveInspection
+            {
+                ArchivePath = Path.Combine(_downloadClientItem.OutputPath.ToString(), "Kirby.rar"),
+                EntryName = "Kirby.iso",
+                EntrySize = 5000
+            };
+
+            localGame.Path = inspection.ArchivePath;
+            localGame.Size = 5000;
+            localGame.ArchiveInspection = inspection;
+
+            Mocker.GetMock<IUpgradeMediaFiles>()
+                  .Setup(s => s.UpgradeGameFile(It.IsAny<GameFile>(), It.IsAny<LocalGame>(), It.IsAny<bool>()))
+                  .Callback(() => inspection.ExtractedSize = 12000)
+                  .Returns(new GameFileMoveResult());
+
+            Subject.Import(_approvedDecisions, true, _downloadClientItem);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.Is<GameFile>(f => f.Size == 5000)), Times.Once());
+        }
+
+        [Test]
         public void should_record_the_archive_entry_on_the_original_file_path()
         {
             GivenExistingFileOnDisk();

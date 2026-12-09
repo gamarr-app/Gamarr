@@ -43,6 +43,21 @@ namespace NzbDrone.Core.MediaFiles.Archives
         public long EntrySize { get; set; }
 
         /// <summary>
+        /// <see cref="EntrySize"/> is a lower bound, not the size: the archive
+        /// records no size for a compressed file (a set made from a pipe), so the
+        /// peek, which decodes nothing, could only count the packed data. The size
+        /// to record is <see cref="ExtractedSize"/>, once the extraction has run.
+        /// </summary>
+        public bool IsSizeEstimate { get; set; }
+
+        /// <summary>
+        /// What the extraction wrote, in bytes: the whole tree in
+        /// <see cref="ExtractWholeArchive"/> mode, else the one entry. Zero until it
+        /// has run to the end.
+        /// </summary>
+        public long ExtractedSize { get; set; }
+
+        /// <summary>
         /// Whole-archive mode: the archive holds no single extractable ROM entry
         /// but the game imports at folder granularity anyway (PC / unknown
         /// platform), so every entry is extracted into the game folder and the

@@ -152,6 +152,14 @@ namespace NzbDrone.Core.MediaFiles.GameImport
                         gameFile.OriginalFilePath = GetOriginalFilePath(downloadClientItem, localGame);
 
                         oldFiles = _gameFileUpgrader.UpgradeGameFile(gameFile, localGame, copyOnly).OldFiles;
+
+                        // The peek could only count the packed data of a file the
+                        // archive records no size for; what the extraction wrote is
+                        // the size, and the one every later upgrade compares on.
+                        if (localGame.ArchiveInspection is { IsSizeEstimate: true, ExtractedSize: > 0 })
+                        {
+                            gameFile.Size = localGame.ArchiveInspection.ExtractedSize;
+                        }
                     }
                     else
                     {

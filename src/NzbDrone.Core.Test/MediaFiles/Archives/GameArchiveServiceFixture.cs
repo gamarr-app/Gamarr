@@ -42,6 +42,8 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
         // extractor (unar).
         private const string RarExeSha256 = "8557928804f57ecc340b3bb38b095a3607474ec8deb0076f316fcfe02b562106";
         private const string RarJpgSha256 = "b251c7501fb0f55dd4a92feabe0a6f5733bc40a02679498155fae9b30138fc53";
+        private const string RarTxtSha256 = "4d581d93d369f6e1c9b295ff38d82dabd577f927dfaf0c35818c015c85e322d9";
+        private const long RarPayloadSize = 45056 + 40372 + 15498;
         private const string SevenZipResourceSha256 = "ef1e092fbbac44cd238ac9d7b9e9c098e1ffcb1c3a4bedb3dcf529663d5147d5";
         private const string SplitZipResourceSha256 = "dc6e8b0d84237ac4bcef0b57b0776b1b5fe190a64c5d3c90be66dd651f100630";
         private const long SevenZipPayloadSize = 26714;
@@ -788,31 +790,121 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
         [TestCase(false)]
         public void should_refuse_a_rar_set_that_records_no_size_and_not_call_it_damaged(bool allowWholeArchive)
         {
-            // Every file header says the size is not known (-1). The RAR reader
-            // counts down from the size, so such an entry reads back empty and
-            // fails its CRC check at once: a reader limit, not damage, and a size
-            // of -1 must never reach the free space check or the file record.
+            // Every file header says the size is not known (-1), and the files are
+            // compressed the RAR 2.x way, which ends a file with no mark: only the
+            // size says where the data stops. That is a limit of the format, not
+            // damage, and the refusal says which, with the size of -1 never
+            // reaching the free space check or the file record.
             var folder = GivenVolumeSet("Rar2.unknownsize.");
 
             var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.InspectImportUnit(Path.Combine(folder, "Rar2.unknownsize.rar"), allowWholeArchive));
 
             ex.Message.Should().Contain("Rar2.unknownsize.rar");
             ex.Message.Should().Contain("does not record how large");
+            ex.Message.Should().Contain("RAR 2.x");
             ex.Message.Should().NotContain("CRC");
         }
 
         [Test]
-        public void should_not_extract_an_entry_with_no_recorded_size_and_blame_the_reader_not_the_data()
+        public void should_take_a_compressed_rar_set_that_records_no_size_as_far_as_the_size_goes()
         {
-            var folder = GivenVolumeSet("Rar2.unknownsize.");
+            // The same payload is refused as nothing but installers, with or
+            // without its sizes: what matters is that it is not refused for
+            // recording none.
+            var folder = GivenVolumeSet("Rar4.unknownsize.");
+
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.InspectImportUnit(Path.Combine(folder, "Rar4.unknownsize.part01.rar"), true));
+
+            ex.Message.Should().Contain("Windows installers");
+            ex.Message.Should().NotContain("does not record how large");
+        }
+
+        [Test]
+        public void should_extract_a_compressed_rar_set_that_records_no_size()
+        {
+            // RAR 3.x compression, every size field all ones (-1), seven volumes:
+            // the shape of a scene set made from a pipe. Read to the end of its
+            // data, and checked against the CRC that its headers record.
+            var folder = GivenVolumeSet("Rar4.unknownsize.");
             var destination = Path.Combine(TempFolder, "Out");
+            var inspection = GivenWholeArchiveInspection(folder);
+
+            Subject.ExtractArchive(inspection, destination);
+
+            ShouldHoldTheRarPayload(destination);
+            inspection.ExtractedSize.Should().Be(RarPayloadSize);
+            Directory.Exists(destination + ".partial~").Should().BeFalse();
+        }
+
+        [Test]
+        public void should_extract_a_compressed_rar_that_records_no_size_without_the_large_file_flag()
+        {
+            var folder = GivenVolumeSet("Rar4.nolarge.");
+            var destination = Path.Combine(TempFolder, "Out");
+
+            Subject.ExtractArchive(new GameArchiveInspection { ArchivePath = Path.Combine(folder, "Rar4.nolarge.rar"), ExtractWholeArchive = true }, destination);
+
+            ShouldHoldTheRarPayload(destination);
+        }
+
+        [Test]
+        public void should_extract_a_rar_5_set_that_records_no_size()
+        {
+            var folder = GivenVolumeSet("Rar5.unknownsize.");
+            var destination = Path.Combine(TempFolder, "Out");
+
+            Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination);
+
+            ShouldHoldTheRarPayload(destination);
+        }
+
+        [Test]
+        public void should_still_fail_a_compressed_rar_set_that_records_no_size_when_it_is_damaged()
+        {
+            var folder = GivenVolumeSet("Rar4.unknownsize.");
+            var damaged = Path.Combine(folder, "Rar4.unknownsize.part03.rar");
+            var bytes = File.ReadAllBytes(damaged);
+
+            for (var i = 4000; i < 4400; i++)
+            {
+                bytes[i] ^= 0xFF;
+            }
+
+            File.WriteAllBytes(damaged, bytes);
+
+            var destination = Path.Combine(TempFolder, "Out");
+
+            Assert.Throws<GameArchiveExtractionException>(() => Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination));
+
+            Directory.Exists(destination + ".partial~").Should().BeFalse();
+            Directory.Exists(destination).Should().BeFalse();
+        }
+
+        [Test]
+        public void should_stop_writing_an_entry_of_no_recorded_size_before_the_disk_is_full()
+        {
+            var folder = GivenVolumeSet("Rar3.stored.");
+            var destination = Path.Combine(TempFolder, "Out");
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.GetAvailableSpace(It.IsAny<string>()))
+                  .Returns(1000L);
 
             var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination));
 
-            ex.Message.Should().Contain("does not record how large");
-            ex.Message.Should().NotContain("CRC");
+            ex.Message.Should().Contain("flt-test.iso");
+            ex.Message.Should().Contain("kept in reserve");
             Directory.Exists(destination + ".partial~").Should().BeFalse();
             Directory.Exists(destination).Should().BeFalse();
+        }
+
+        private static void ShouldHoldTheRarPayload(string destination)
+        {
+            Directory.GetFiles(destination, "*", SearchOption.AllDirectories).Should().HaveCount(3);
+            Sha256(FindExtracted(destination, "test.exe")).Should().Be(RarExeSha256);
+            Sha256(FindExtracted(destination, "test.jpg")).Should().Be(RarJpgSha256);
+            Sha256(FindExtracted(destination, "*.txt")).Should().Be(RarTxtSha256);
+            Directory.Exists(destination + ".partial~").Should().BeFalse();
         }
 
         [Test]
