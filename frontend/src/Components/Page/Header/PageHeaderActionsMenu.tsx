@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import AppState from 'App/State/AppState';
 import Icon from 'Components/Icon';
@@ -9,6 +9,7 @@ import MenuItem from 'Components/Menu/MenuItem';
 import MenuItemSeparator from 'Components/Menu/MenuItemSeparator';
 import { align, icons, kinds } from 'Helpers/Props';
 import { restart, shutdown } from 'Store/Actions/systemActions';
+import { buildReportProblemUrl } from 'Utilities/Report/reportProblem';
 import translate from 'Utilities/String/translate';
 import styles from './PageHeaderActionsMenu.css';
 
@@ -21,8 +22,11 @@ function PageHeaderActionsMenu(props: PageHeaderActionsMenuProps) {
 
   const dispatch = useDispatch();
 
-  const { authentication, isContainerized } = useSelector(
-    (state: AppState) => state.system.status.item
+  const status = useSelector((state: AppState) => state.system.status.item);
+  const { authentication, isContainerized } = status;
+  const reportProblemUrl = useMemo(
+    () => buildReportProblemUrl(status),
+    [status]
   );
 
   const formsAuth = authentication === 'forms';
@@ -52,6 +56,11 @@ function PageHeaderActionsMenu(props: PageHeaderActionsMenuProps) {
           <MenuItem onPress={onKeyboardShortcutsPress}>
             <Icon className={styles.itemIcon} name={icons.KEYBOARD} />
             {translate('KeyboardShortcuts')}
+          </MenuItem>
+
+          <MenuItem to={reportProblemUrl}>
+            <Icon className={styles.itemIcon} name={icons.BUG} />
+            {translate('ReportAProblem')}
           </MenuItem>
 
           <MenuItemSeparator />

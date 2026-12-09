@@ -88,7 +88,7 @@ dotnet msbuild -restore src/Gamarr.sln -p:Configuration=Debug -p:Platform=Posix 
 - Rebase onto `main`, do not merge — `main` rejects merge commits
 - Make meaningful commits, or squash them
 - Open a pull request before the work is complete if you like — it lets us see where it's at and suggest improvements
-- Reach out to us on Discord with any questions
+- Ask any questions in [GitHub Discussions](https://github.com/gamarr-app/Gamarr/discussions)
 - Add tests (unit/integration)
 - Commit with \*nix line endings for consistency (we check out Windows and commit \*nix)
 - One feature or bug fix per pull request, to keep things easy to review

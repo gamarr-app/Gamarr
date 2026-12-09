@@ -1,11 +1,21 @@
+import { useMemo } from 'react';
+import { useSelector } from 'react-redux';
+import AppState from 'App/State/AppState';
 import DescriptionList from 'Components/DescriptionList/DescriptionList';
 import DescriptionListItemDescription from 'Components/DescriptionList/DescriptionListItemDescription';
 import DescriptionListItemTitle from 'Components/DescriptionList/DescriptionListItemTitle';
 import FieldSet from 'Components/FieldSet';
 import Link from 'Components/Link/Link';
+import { buildReportProblemUrl } from 'Utilities/Report/reportProblem';
 import translate from 'Utilities/String/translate';
 
 function MoreInfo() {
+  const status = useSelector((state: AppState) => state.system.status.item);
+  const reportProblemUrl = useMemo(
+    () => buildReportProblemUrl(status),
+    [status]
+  );
+
   return (
     <FieldSet legend={translate('MoreInfo')}>
       <DescriptionList>
@@ -40,6 +50,15 @@ function MoreInfo() {
         <DescriptionListItemDescription>
           <Link to="https://github.com/gamarr-app/Gamarr/issues">
             github.com/gamarr-app/Gamarr/issues
+          </Link>
+        </DescriptionListItemDescription>
+
+        <DescriptionListItemTitle>
+          {translate('ReportAProblem')}
+        </DescriptionListItemTitle>
+        <DescriptionListItemDescription>
+          <Link to={reportProblemUrl}>
+            {translate('ReportAProblemOnGitHub')}
           </Link>
         </DescriptionListItemDescription>
       </DescriptionList>

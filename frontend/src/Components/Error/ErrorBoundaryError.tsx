@@ -1,5 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
+import { ReactReduxContext } from 'react-redux';
 import StackTrace from 'stacktrace-js';
+import Link from 'Components/Link/Link';
+import {
+  buildReportProblemUrl,
+  ReportProblemStatus,
+} from 'Utilities/Report/reportProblem';
 import translate from 'Utilities/String/translate';
 import styles from './ErrorBoundaryError.css';
 
@@ -38,6 +44,25 @@ function ErrorBoundaryError(props: ErrorBoundaryErrorProps) {
     }
   }, [error, setDetailedError]);
 
+  // The store may be missing or never have loaded the system status; the URL
+  // builder then falls back to window.Gamarr.
+  const reduxContext = useContext(ReactReduxContext);
+
+  const reportProblemUrl = useMemo(() => {
+    let status: ReportProblemStatus | undefined = undefined;
+
+    try {
+      status = reduxContext?.store.getState()?.system?.status?.item;
+    } catch {
+      // Keep going without the system status.
+    }
+
+    return buildReportProblemUrl(status, {
+      message: error?.message,
+      stack: error?.stack,
+    });
+  }, [reduxContext, error]);
+
   return (
     <div className={className}>
       <div className={messageClassName}>{message}</div>
@@ -48,6 +73,10 @@ function ErrorBoundaryError(props: ErrorBoundaryErrorProps) {
           className={styles.image}
           src={`${window.Gamarr.urlBase}/Content/Images/error.png`}
         />
+      </div>
+
+      <div>
+        <Link to={reportProblemUrl}>{translate('ReportAProblemOnGitHub')}</Link>
       </div>
 
       <details className={detailsClassName}>

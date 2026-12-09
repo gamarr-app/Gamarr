@@ -97,10 +97,6 @@ export function cleanseData(
   return result;
 }
 
-function identity<T>(stuff: T): T {
-  return stuff;
-}
-
 function stripUrlBase(frame: StackFrame): StackFrame {
   if (frame.filename && window.Gamarr.urlBase) {
     frame.filename = frame.filename.replace(window.Gamarr.urlBase, '');
@@ -108,14 +104,14 @@ function stripUrlBase(frame: StackFrame): StackFrame {
   return frame;
 }
 
-function createMiddleware(): Middleware {
-  return (store) => (next) => (action: unknown) => {
-    try {
-      const actionType =
-        typeof action === 'object' && action !== null && 'type' in action
-          ? String((action as { type: unknown }).type)
-          : 'unknown';
+export function createMiddleware(): Middleware {
+  return () => (next) => (action: unknown) => {
+    const actionType =
+      typeof action === 'object' && action !== null && 'type' in action
+        ? String((action as { type: unknown }).type)
+        : 'unknown';
 
+    try {
       // Adds a breadcrumb for reporting later (if necessary).
       sentry.addBreadcrumb({
         category: 'redux',
@@ -131,13 +127,10 @@ function createMiddleware(): Middleware {
         console.error(`[sentry] Reporting error to Sentry: ${err}`);
       }
 
-      // Send the report including breadcrumbs.
-      sentry.captureException(err, {
-        extra: {
-          action: identity(action),
-          state: identity(store.getState()),
-        },
-      });
+      // Send the report including breadcrumbs. Only the action type goes
+      // out: the state holds settings and the API key, and an action payload
+      // can hold anything the user typed.
+      sentry.captureException(err, { extra: { action: actionType } });
 
       return undefined;
     }

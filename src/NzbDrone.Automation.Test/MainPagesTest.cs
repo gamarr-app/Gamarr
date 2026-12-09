@@ -290,5 +290,22 @@ namespace NzbDrone.Automation.Test
             await Expect(Page.Locator("div[class*='LogFiles']").First).ToBeVisibleAsync();
             await TakeScreenshotAsync("system_updatelogfiles");
         }
+
+        [Test]
+        public async Task Report_A_Problem_Link_Opens_Prefilled_Bug_Report()
+        {
+            await Page.GetByLabel("Application actions").First.ClickAsync();
+
+            var link = Page.GetByRole(AriaRole.Menuitem, new () { Name = "Report a problem" }).First;
+
+            await Expect(link).ToBeVisibleAsync();
+            await Expect(link).ToHaveAttributeAsync("target", "_blank");
+
+            var href = await link.GetAttributeAsync("href");
+
+            Assert.That(href, Does.StartWith("https://github.com/gamarr-app/Gamarr/issues/new?"));
+            Assert.That(href, Does.Contain("template=bug_report.yml"));
+            Assert.That(href, Does.Contain("system="));
+        }
     }
 }

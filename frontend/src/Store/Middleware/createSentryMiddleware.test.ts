@@ -1,5 +1,5 @@
 import * as sentry from '@sentry/browser';
-import { cleanseData } from './createSentryMiddleware';
+import { cleanseData, createMiddleware } from './createSentryMiddleware';
 
 function eventFor(message: string) {
   const event = { exception: { values: [{ value: message }] } };
@@ -66,5 +66,29 @@ describe('cleanseData', () => {
         'http://localhost:6767/frontend_src_bootstrap_tsx.js',
       ])
     ).not.toBeNull();
+  });
+});
+
+describe('createMiddleware', () => {
+  it('sends only the action type when dispatch throws', () => {
+    const capture = jest
+      .spyOn(sentry, 'captureException')
+      .mockImplementation(() => '');
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const store = { getState: () => ({ settings: { apiKey: 'SECRET-KEY' } }) };
+    const next = () => {
+      throw new Error('boom');
+    };
+    const action = { type: 'doThing', payload: { password: 'SECRET-PW' } };
+
+    createMiddleware()(store as never)(next)(action);
+
+    expect(capture).toHaveBeenCalledTimes(1);
+
+    const context = capture.mock.calls[0][1];
+
+    expect(context).toEqual({ extra: { action: 'doThing' } });
+    expect(JSON.stringify(context)).not.toContain('SECRET');
   });
 });

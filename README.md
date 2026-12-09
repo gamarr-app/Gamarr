@@ -121,9 +121,9 @@ release is available, but updating still means pulling a new image:
 
 ## Support
 
-GitHub Issues are for bugs and feature requests only.
+Found a bug or want a feature? Open a [GitHub issue](https://github.com/gamarr-app/Gamarr/issues/new/choose), or use "Report a problem" in the app. Questions are welcome in [Discussions](https://github.com/gamarr-app/Gamarr/discussions).
 
-[![GitHub - Bugs and Feature Requests Only](https://img.shields.io/badge/github-issues-red.svg?maxAge=60)](https://github.com/gamarr-app/Gamarr/issues)
+[![GitHub Issues](https://img.shields.io/badge/github-issues-red.svg?maxAge=60)](https://github.com/gamarr-app/Gamarr/issues)
 
 ## Contributors & Developers
 
