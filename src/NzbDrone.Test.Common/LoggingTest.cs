@@ -24,37 +24,38 @@ namespace NzbDrone.Test.Common
             {
                 if (LogManager.Configuration == null || LogManager.Configuration.AllTargets.None(c => c is ExceptionVerification))
                 {
-                    LogManager.Configuration = new LoggingConfiguration();
+                    // Fixtures run in parallel, so never edit the live configuration: build it, then swap it in.
+                    var configuration = new LoggingConfiguration();
 
                     Enum.TryParse<TestLogOutput>(Environment.GetEnvironmentVariable("GAMARR_TESTS_LOG_OUTPUT"), out var logOutput);
 
-                    RegisterSentryLogger();
+                    RegisterSentryLogger(configuration);
 
                     switch (logOutput)
                     {
                         case TestLogOutput.Console:
-                            RegisterConsoleLogger();
+                            RegisterConsoleLogger(configuration);
                             break;
                         case TestLogOutput.File:
-                            RegisterFileLogger();
+                            RegisterFileLogger(configuration);
                             break;
                     }
 
-                    RegisterExceptionVerification();
+                    RegisterExceptionVerification(configuration);
 
-                    LogManager.ReconfigExistingLoggers();
+                    LogManager.Configuration = configuration;
                 }
             }
         }
 
-        private static void RegisterConsoleLogger()
+        private static void RegisterConsoleLogger(LoggingConfiguration configuration)
         {
             var consoleTarget = new ConsoleTarget { Layout = "${date:format=HH\\:mm\\:ss.f} ${level}: ${message} ${exception}" };
-            LogManager.Configuration.AddTarget(consoleTarget.GetType().Name, consoleTarget);
-            LogManager.Configuration.LoggingRules.Add(new LoggingRule("*", LogLevel.Trace, consoleTarget));
+            configuration.AddTarget(consoleTarget.GetType().Name, consoleTarget);
+            configuration.LoggingRules.Add(new LoggingRule("*", LogLevel.Trace, consoleTarget));
         }
 
-        private static void RegisterFileLogger()
+        private static void RegisterFileLogger(LoggingConfiguration configuration)
         {
             const string layout = @"${level}|${message}${onexception:inner=${newline}${newline}${exception:format=ToString}${newline}}";
 
@@ -66,22 +67,22 @@ namespace NzbDrone.Test.Common
             fileTarget.KeepFileOpen = true;
             fileTarget.Layout = layout;
 
-            LogManager.Configuration.AddTarget(fileTarget.GetType().Name, fileTarget);
-            LogManager.Configuration.LoggingRules.Add(new LoggingRule("*", LogLevel.Trace, fileTarget));
+            configuration.AddTarget(fileTarget.GetType().Name, fileTarget);
+            configuration.LoggingRules.Add(new LoggingRule("*", LogLevel.Trace, fileTarget));
         }
 
-        private static void RegisterSentryLogger()
+        private static void RegisterSentryLogger(LoggingConfiguration configuration)
         {
             // Register a null target for sentry logs, so they aren't caught by other loggers.
             var loggingRuleSentry = new LoggingRule("Sentry", LogLevel.Debug, new NullTarget()) { Final = true };
-            LogManager.Configuration.LoggingRules.Insert(0, loggingRuleSentry);
+            configuration.LoggingRules.Insert(0, loggingRuleSentry);
         }
 
-        private static void RegisterExceptionVerification()
+        private static void RegisterExceptionVerification(LoggingConfiguration configuration)
         {
             var exceptionVerification = new ExceptionVerification();
-            LogManager.Configuration.AddTarget("ExceptionVerification", exceptionVerification);
-            LogManager.Configuration.LoggingRules.Add(new LoggingRule("*", LogLevel.Warn, exceptionVerification));
+            configuration.AddTarget("ExceptionVerification", exceptionVerification);
+            configuration.LoggingRules.Add(new LoggingRule("*", LogLevel.Warn, exceptionVerification));
         }
 
         [SetUp]

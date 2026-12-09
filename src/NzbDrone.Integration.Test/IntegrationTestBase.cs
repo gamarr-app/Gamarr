@@ -67,10 +67,12 @@ namespace NzbDrone.Integration.Test
         {
             new StartupContext();
 
-            LogManager.Configuration = new LoggingConfiguration();
+            // Fixtures run in parallel, so never edit the live configuration: build it, then swap it in.
+            var configuration = new LoggingConfiguration();
             var consoleTarget = new ConsoleTarget { Layout = "${level}: ${message} ${exception}" };
-            LogManager.Configuration.AddTarget(consoleTarget.GetType().Name, consoleTarget);
-            LogManager.Configuration.LoggingRules.Add(new LoggingRule("*", LogLevel.Trace, consoleTarget));
+            configuration.AddTarget(consoleTarget.GetType().Name, consoleTarget);
+            configuration.LoggingRules.Add(new LoggingRule("*", LogLevel.Trace, consoleTarget));
+            LogManager.Configuration = configuration;
         }
 
         public string TempDirectory { get; private set; }
