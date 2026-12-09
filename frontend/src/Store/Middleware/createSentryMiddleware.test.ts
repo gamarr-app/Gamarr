@@ -1,6 +1,12 @@
 import * as sentry from '@sentry/browser';
 import { cleanseData, createMiddleware } from './createSentryMiddleware';
 
+// A spy on the namespace import would only patch this file's copy of it.
+jest.mock('@sentry/browser', () => ({
+  ...jest.requireActual('@sentry/browser'),
+  captureException: jest.fn(),
+}));
+
 function eventFor(message: string) {
   const event = { exception: { values: [{ value: message }] } };
 
@@ -71,9 +77,8 @@ describe('cleanseData', () => {
 
 describe('createMiddleware', () => {
   it('sends only the action type when dispatch throws', () => {
-    const capture = jest
-      .spyOn(sentry, 'captureException')
-      .mockImplementation(() => '');
+    const capture = jest.mocked(sentry.captureException);
+
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
 
     const store = { getState: () => ({ settings: { apiKey: 'SECRET-KEY' } }) };

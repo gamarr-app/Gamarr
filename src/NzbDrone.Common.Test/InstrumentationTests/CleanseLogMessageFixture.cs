@@ -181,13 +181,13 @@ namespace NzbDrone.Common.Test.InstrumentationTests
             cleansedMessage.Should().Be("Info|Test|http://127.0.0.1:1234/api/call?vv=1&apikey=(removed)");
         }
 
+        // The timeout is wall clock, so a stalled CI runner can trip it once. A pattern that
+        // backtracks trips it on every attempt.
         [TestCase("a", 256000)]
         [TestCase("a.", 128000)]
         [TestCase("/rss", 16000)]
         [TestCase("&", 64000)]
         [TestCase("?", 64000)]
-        // The timeout is wall clock, so a stalled CI runner can trip it once. A pattern that
-        // backtracks trips it on every attempt.
         [Retry(3)]
         public void should_cleanse_pathological_message_without_timing_out(string repeated, int count)
         {
