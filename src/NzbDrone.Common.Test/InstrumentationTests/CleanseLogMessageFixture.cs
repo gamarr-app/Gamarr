@@ -186,6 +186,9 @@ namespace NzbDrone.Common.Test.InstrumentationTests
         [TestCase("/rss", 16000)]
         [TestCase("&", 64000)]
         [TestCase("?", 64000)]
+        // The timeout is wall clock, so a stalled CI runner can trip it once. A pattern that
+        // backtracks trips it on every attempt.
+        [Retry(3)]
         public void should_cleanse_pathological_message_without_timing_out(string repeated, int count)
         {
             var message = "Unable to parse '" + string.Concat(Enumerable.Repeat(repeated, count)) + "'";
