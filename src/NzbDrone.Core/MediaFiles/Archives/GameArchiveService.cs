@@ -518,6 +518,14 @@ namespace NzbDrone.Core.MediaFiles.Archives
         /// </summary>
         private static void CopyEntry(IArchiveEntry entry, Stream destination, string subject)
         {
+            // The peek refuses these, so this is an archive that changed since.
+            // Without the check the reader hands back an empty stream, which
+            // fails the CRC below and blames the data.
+            if (HasUnknownSize(entry))
+            {
+                throw new GameArchiveExtractionException(DescribeUnknownSize(subject, entry.Key));
+            }
+
             var expected = GetRecordedCrc(entry);
 
             using (var source = entry.OpenEntryStream())
@@ -563,6 +571,31 @@ namespace NzbDrone.Core.MediaFiles.Archives
             {
                 return null;
             }
+        }
+
+        /// <summary>
+        /// Whether the archive gives no usable uncompressed size for the entry.
+        /// A RAR 1.5-4 file header whose size fields are all ones reads as -1,
+        /// and the "size not known" markers of the other RAR headers read as
+        /// long.MaxValue (SharpCompress 1.0.0, FileHeader). The RAR reader
+        /// decodes by counting down from that size: -1 ends the decode before a
+        /// single byte is produced, so the entry reads back empty and "fails its
+        /// CRC check" in a fraction of a second whatever the data is like, and
+        /// long.MaxValue ends in a size mismatch once the real data runs out.
+        /// Neither says anything about the volumes, so neither may be reported
+        /// as damage, and a negative size must never be budgeted or recorded.
+        /// </summary>
+        private static bool HasUnknownSize(IArchiveEntry entry)
+        {
+            var size = entry.Size;
+
+            return size < 0 || size == long.MaxValue;
+        }
+
+        private static string DescribeUnknownSize(string subject, string entryKey)
+        {
+            return $"{subject} does not record how large '{entryKey}' is, which Gamarr's archive reader needs to extract it, so it cannot be imported. " +
+                   "The data is not necessarily damaged: check the set with 7-Zip or unrar and extract it by hand";
         }
 
         private static void ReadAndDiscard(IArchiveEntry entry)
@@ -758,6 +791,17 @@ namespace NzbDrone.Core.MediaFiles.Archives
                     if (files.Any(e => e.IsEncrypted))
                     {
                         throw new GameArchiveExtractionException($"{unit.Describe()} is password protected, Gamarr cannot extract it");
+                    }
+
+                    // Every entry counts, not only the one that would be extracted:
+                    // a solid RAR reads through the entries it skips.
+                    var unknownSize = files.FirstOrDefault(HasUnknownSize);
+
+                    if (unknownSize != null)
+                    {
+                        _logger.Debug("{0} records size {1} for '{2}', which cannot be extracted", unit.FirstVolume, unknownSize.Size, unknownSize.Key);
+
+                        throw new GameArchiveExtractionException(DescribeUnknownSize(unit.Describe(), unknownSize.Key));
                     }
 
                     var candidates = files

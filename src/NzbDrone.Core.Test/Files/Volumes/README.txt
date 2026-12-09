@@ -17,6 +17,15 @@ Rar.EncryptedParts.part01-06.rar
   exe/test.exe (45056 bytes), jpg/test.jpg (40372 bytes) and a 15498 byte text file; the
   solid set the same under Rar.multi.solid/; the EncryptedParts set has encrypted headers.
 
+Rar2.unknownsize.rar + .r00-.r05
+  Rar2.multi.* with one change, made by MakeUnknownSizeRar.py: every file header is
+  given the RAR "large file" flag and an uncompressed size whose high and low halves
+  are both 0xFFFFFFFF (read as -1), then re-checksummed. The packed data is untouched.
+  This is the header of a scene ISO set (size not recorded) that the RAR reader cannot
+  extract: it reads the entry back empty. unar reports the entries as "-1 B" and fails
+  on them too, so the fixture is a faithful stand-in for the archive that was seen.
+  Run: python3 -I MakeUnknownSizeRar.py <dir>/Rar2.multi. <dir> Rar2.unknownsize.
+
 SharpCompress is distributed under the MIT license:
 
   Copyright (c) 2014  Adam Hathcock

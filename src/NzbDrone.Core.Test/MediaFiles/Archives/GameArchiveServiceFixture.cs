@@ -774,6 +774,37 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             ex.Message.Should().Contain("incomplete");
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void should_refuse_a_rar_set_that_records_no_size_and_not_call_it_damaged(bool allowWholeArchive)
+        {
+            // Every file header says the size is not known (-1). The RAR reader
+            // counts down from the size, so such an entry reads back empty and
+            // fails its CRC check at once: a reader limit, not damage, and a size
+            // of -1 must never reach the free space check or the file record.
+            var folder = GivenVolumeSet("Rar2.unknownsize.");
+
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.InspectImportUnit(Path.Combine(folder, "Rar2.unknownsize.rar"), allowWholeArchive));
+
+            ex.Message.Should().Contain("Rar2.unknownsize.rar");
+            ex.Message.Should().Contain("does not record how large");
+            ex.Message.Should().NotContain("CRC");
+        }
+
+        [Test]
+        public void should_not_extract_an_entry_with_no_recorded_size_and_blame_the_reader_not_the_data()
+        {
+            var folder = GivenVolumeSet("Rar2.unknownsize.");
+            var destination = Path.Combine(TempFolder, "Out");
+
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination));
+
+            ex.Message.Should().Contain("does not record how large");
+            ex.Message.Should().NotContain("CRC");
+            Directory.Exists(destination + ".partial~").Should().BeFalse();
+            Directory.Exists(destination).Should().BeFalse();
+        }
+
         [Test]
         public void should_say_a_rar_set_is_password_protected()
         {
