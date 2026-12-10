@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using FizzWare.NBuilder;
 using FluentAssertions;
 using Moq;
@@ -10,6 +11,7 @@ using NzbDrone.Core.DecisionEngine.Specifications;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.History;
 using NzbDrone.Core.Indexers;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Test.Framework;
@@ -77,6 +79,27 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
                          });
         }
 
+        private void GivenImportedFileId(int fileId)
+        {
+            _history.Single(h => h.EventType == GameHistoryEventType.DownloadFolderImported).Data["FileId"] = fileId.ToString();
+        }
+
+        private void GivenFilesOnDisk(params int[] fileIds)
+        {
+            Mocker.GetMock<IMediaFileService>()
+                  .Setup(s => s.GetFilesByGame(FIRST_GAME_ID))
+                  .Returns(fileIds.Select(id => new GameFile { Id = id }).ToList());
+        }
+
+        private void GivenReleaseWithTitleAndHash(string title, string infoHash)
+        {
+            _remoteGame.Release = Builder<TorrentInfo>.CreateNew()
+                                                         .With(t => t.DownloadProtocol = DownloadProtocol.Torrent)
+                                                         .With(t => t.Title = title)
+                                                         .With(t => t.InfoHash = infoHash)
+                                                         .Build();
+        }
+
         [Test]
         public void should_be_accepted_if_CDH_is_disabled()
         {
@@ -108,7 +131,7 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
         }
 
         [Test]
-        public void should_be_accepted_if_grabbed_and_imported_quality_is_the_same()
+        public void should_be_accepted_if_release_differs_and_grabbed_and_imported_quality_is_the_same()
         {
             var downloadId = Guid.NewGuid().ToString().ToUpper();
 
@@ -178,6 +201,81 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
                                                          .With(t => t.DownloadProtocol = DownloadProtocol.Torrent)
                                                          .With(t => t.InfoHash = downloadId)
                                                          .Build();
+
+            Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation()).Accepted.Should().BeFalse();
+        }
+
+        [Test]
+        public void should_be_rejected_if_release_title_matches_and_grabbed_and_imported_quality_is_the_same()
+        {
+            var downloadId = Guid.NewGuid().ToString().ToUpper();
+
+            GivenHistoryItem(downloadId, TITLE, _hdtv720p, GameHistoryEventType.Grabbed);
+            GivenHistoryItem(downloadId, TITLE, _hdtv720p, GameHistoryEventType.DownloadFolderImported);
+
+            GivenReleaseWithTitleAndHash(TITLE, null);
+
+            var decision = Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation());
+
+            decision.Accepted.Should().BeFalse();
+            decision.Reason.Should().Be(DownloadRejectionReason.AlreadyImportedSameName);
+        }
+
+        [Test]
+        public void should_be_rejected_if_torrent_hash_matches_and_grabbed_and_imported_quality_is_the_same()
+        {
+            var downloadId = Guid.NewGuid().ToString().ToUpper();
+
+            GivenHistoryItem(downloadId, TITLE, _hdtv720p, GameHistoryEventType.Grabbed);
+            GivenHistoryItem(downloadId, TITLE, _hdtv720p, GameHistoryEventType.DownloadFolderImported);
+
+            GivenReleaseWithTitleAndHash("Another.Title.For.The.Same.Torrent", downloadId.ToLower());
+
+            var decision = Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation());
+
+            decision.Accepted.Should().BeFalse();
+            decision.Reason.Should().Be(DownloadRejectionReason.AlreadyImportedSameHash);
+        }
+
+        [Test]
+        public void should_be_rejected_if_the_imported_file_is_still_on_disk()
+        {
+            var downloadId = Guid.NewGuid().ToString().ToUpper();
+
+            GivenHistoryItem(downloadId, TITLE, _hdtv720p, GameHistoryEventType.Grabbed);
+            GivenHistoryItem(downloadId, TITLE, _hdtv720p, GameHistoryEventType.DownloadFolderImported);
+            GivenImportedFileId(7);
+            GivenFilesOnDisk(3, 7);
+
+            GivenReleaseWithTitleAndHash(TITLE, null);
+
+            Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation()).Accepted.Should().BeFalse();
+        }
+
+        [Test]
+        public void should_be_accepted_if_the_imported_file_was_since_deleted()
+        {
+            var downloadId = Guid.NewGuid().ToString().ToUpper();
+
+            GivenHistoryItem(downloadId, TITLE, _hdtv720p, GameHistoryEventType.Grabbed);
+            GivenHistoryItem(downloadId, TITLE, _hdtv720p, GameHistoryEventType.DownloadFolderImported);
+            GivenImportedFileId(7);
+            GivenFilesOnDisk(3);
+
+            GivenReleaseWithTitleAndHash(TITLE, null);
+
+            Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation()).Accepted.Should().BeTrue();
+        }
+
+        [Test]
+        public void should_be_rejected_if_the_imported_event_has_no_file_id()
+        {
+            var downloadId = Guid.NewGuid().ToString().ToUpper();
+
+            GivenHistoryItem(downloadId, TITLE, _hdtv720p, GameHistoryEventType.Grabbed);
+            GivenHistoryItem(downloadId, TITLE, _hdtv720p, GameHistoryEventType.DownloadFolderImported);
+
+            GivenReleaseWithTitleAndHash(TITLE, null);
 
             Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation()).Accepted.Should().BeFalse();
         }
