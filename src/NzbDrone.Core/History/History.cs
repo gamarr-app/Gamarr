@@ -17,6 +17,8 @@ namespace NzbDrone.Core.History
         public const string INDEXER = "indexer";
         public const string COMPONENT_ID = "componentId";
 
+        private Dictionary<string, string> _data;
+
         public GameHistory()
         {
             Data = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -28,7 +30,28 @@ namespace NzbDrone.Core.History
         public DateTime Date { get; set; }
         public Game Game { get; set; }
         public GameHistoryEventType EventType { get; set; }
-        public Dictionary<string, string> Data { get; set; }
+
+        // The database hands back a case-sensitive dictionary whose keys were camelCased
+        // on write, so a read by the name a key was added under ("FileId") would miss.
+        public Dictionary<string, string> Data
+        {
+            get => _data;
+            set
+            {
+                _data = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+                if (value == null)
+                {
+                    return;
+                }
+
+                foreach (var pair in value)
+                {
+                    _data[pair.Key] = pair.Value;
+                }
+            }
+        }
+
         public List<Language> Languages { get; set; }
 
         public string DownloadId { get; set; }

@@ -47,6 +47,22 @@ namespace NzbDrone.Core.Test.HistoryTests
         }
 
         [Test]
+        public void should_read_stored_data_by_the_name_it_was_added_under()
+        {
+            var history = Builder<GameHistory>.CreateNew()
+                .With(c => c.Quality = new QualityModel())
+                .With(c => c.Languages = new List<Language>())
+                .BuildNew();
+
+            history.Data.Add("FileId", "12");
+
+            Subject.Insert(history);
+
+            StoredModel.Data.GetValueOrDefault("FileId").Should().Be("12");
+            StoredModel.Data.GetValueOrDefault("fileId").Should().Be("12");
+        }
+
+        [Test]
         public void should_get_download_history()
         {
             var historyBluray = Builder<GameHistory>.CreateNew()
