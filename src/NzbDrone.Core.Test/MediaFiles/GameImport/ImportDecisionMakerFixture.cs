@@ -472,5 +472,36 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport
 
             ExceptionVerification.ExpectedWarns(1);
         }
+
+        [Test]
+        public void should_reject_a_file_the_disk_cannot_read_with_the_reason_and_without_logging_an_error()
+        {
+            GivenSpecifications(_pass1);
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.GetFileSize(It.IsAny<string>()))
+                  .Throws(new System.UnauthorizedAccessException("Access denied"));
+
+            var rejection = Subject.GetImportDecisions(_videoFiles, _game).Single().Rejections.Single();
+
+            rejection.Reason.Should().Be(ImportRejectionReason.FileUnreadable);
+            rejection.Message.Should().Contain("Access denied");
+
+            ExceptionVerification.ExpectedWarns(1);
+        }
+
+        [Test]
+        public void should_reject_a_file_a_spec_cannot_read_without_logging_an_error()
+        {
+            _pass1.Setup(c => c.IsSatisfiedBy(It.IsAny<LocalGame>(), It.IsAny<DownloadClientItem>()))
+                  .Throws(new System.UnauthorizedAccessException("Access denied"));
+
+            GivenSpecifications(_pass1);
+
+            Subject.GetImportDecisions(_videoFiles, _game).Single().Rejections.Single()
+                   .Reason.Should().Be(ImportRejectionReason.FileUnreadable);
+
+            ExceptionVerification.ExpectedWarns(1);
+        }
     }
 }

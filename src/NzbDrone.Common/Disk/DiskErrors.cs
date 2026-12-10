@@ -26,6 +26,11 @@ namespace NzbDrone.Common.Disk
         private const int EDQUOT_LINUX = 122;
         private const int EDQUOT_MACOS = 69;
 
+        // What a filesystem returns when its own data fails a checksum or its metadata is corrupt.
+        private const int EBADMSG_LINUX = 74;
+        private const int EBADMSG_MACOS = 94;
+        private const int EUCLEAN_LINUX = 117;
+
         // Win32 error codes; .NET reports them as HRESULT_FROM_WIN32 (0x8007xxxx).
         private const int ErrorFileNotFound = 2;
         private const int ErrorPathNotFound = 3;
@@ -112,9 +117,12 @@ namespace NzbDrone.Common.Disk
                     return allowMissing;
                 case ESTALE_LINUX:
                 case EDQUOT_LINUX:
+                case EBADMSG_LINUX:
+                case EUCLEAN_LINUX:
                     return !OperatingSystem.IsMacOS();
                 case ESTALE_MACOS:
                 case EDQUOT_MACOS:
+                case EBADMSG_MACOS:
                     return OperatingSystem.IsMacOS();
                 default:
                     return false;

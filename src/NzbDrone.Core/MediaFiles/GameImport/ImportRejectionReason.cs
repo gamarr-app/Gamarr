@@ -34,5 +34,6 @@ public enum ImportRejectionReason
     IgnoredExtension,
     ContentTypeConflict,
     PlatformMismatch,
-    FileMissing
+    FileMissing,
+    FileUnreadable
 }

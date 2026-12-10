@@ -97,6 +97,22 @@ namespace NzbDrone.Common.Test.DiskTests
         }
 
         [Test]
+        [Platform(Include = "Linux")]
+        [TestCase(74)]
+        [TestCase(117)]
+        public void should_treat_linux_filesystem_corruption_as_environmental(int errno)
+        {
+            DiskErrors.IsEnvironmental(WithHResult(errno)).Should().BeTrue();
+        }
+
+        [Test]
+        [Platform(Include = "MacOsX")]
+        public void should_treat_macos_filesystem_corruption_as_environmental()
+        {
+            DiskErrors.IsEnvironmental(WithHResult(94)).Should().BeTrue();
+        }
+
+        [Test]
         [Platform(Include = "MacOsX")]
         public void should_treat_macos_estale_as_environmental()
         {

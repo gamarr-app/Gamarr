@@ -264,6 +264,10 @@ namespace NzbDrone.Core.MediaFiles.GameImport
 
                 decision = new ImportDecision(localGame, new ImportRejection(ImportRejectionReason.FileMissing, "File was removed or moved before it could be imported"));
             }
+            catch (Exception ex) when (DiskErrors.IsEnvironmental(ex))
+            {
+                decision = new ImportDecision(localGame, RejectUnreadable(localGame, ex));
+            }
             catch (Exception ex)
             {
                 _logger.Error(ex, "Couldn't import file. {0}", localGame.Path);
@@ -298,6 +302,10 @@ namespace NzbDrone.Core.MediaFiles.GameImport
                     return new ImportRejection(result.Reason, result.Message);
                 }
             }
+            catch (Exception ex) when (DiskErrors.IsEnvironmental(ex))
+            {
+                return RejectUnreadable(localGame, ex);
+            }
             catch (Exception ex)
             {
                 // One faulty spec must not take down the whole import, but the exception text is
@@ -307,6 +315,15 @@ namespace NzbDrone.Core.MediaFiles.GameImport
             }
 
             return null;
+        }
+
+        private ImportRejection RejectUnreadable(LocalGame localGame, Exception ex)
+        {
+            // Permissions, a dropped mount or a failing disk: nothing in Gamarr can fix it, so
+            // the rejection carries the system's own reason for the user to act on.
+            _logger.Warn(ex, "Couldn't import {0}: it could not be read from disk", localGame.Path);
+
+            return new ImportRejection(ImportRejectionReason.FileUnreadable, $"Could not be read from disk, check its permissions and the health of the drive: {ex.Message}");
         }
 
         private int GetNonSampleVideoFileCount(List<string> videoFiles, GameMetadata game)
