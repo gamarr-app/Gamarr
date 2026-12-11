@@ -463,7 +463,7 @@ namespace NzbDrone.Core.Organizer
             }
 
             return _componentRepository.GetByGame(gameFile.GameId)
-                .Where(IsNoIntroComponent)
+                .Where(NoIntroComponentMatcher.IsNoIntroComponent)
                 .Select(component => FindMatchingCatalogEntry(component, actualFileName))
                 .FirstOrDefault(entry => entry != null);
         }
@@ -476,7 +476,7 @@ namespace NzbDrone.Core.Organizer
             }
 
             return _noIntroEntryRepository.All()
-                .Where(entry => IsComponentCatalogMatch(component, entry) && EntryMatchesActualFileName(entry, actualFileName))
+                .Where(entry => NoIntroComponentMatcher.IsComponentMatch(component, entry) && EntryMatchesActualFileName(entry, actualFileName))
                 .OrderBy(entry => entry.SystemKey)
                 .ThenBy(entry => entry.CanonicalName)
                 .FirstOrDefault();
@@ -491,48 +491,6 @@ namespace NzbDrone.Core.Organizer
 
             return string.Equals(entry.CanonicalFileName, actualFileName, StringComparison.Ordinal) ||
                 string.Equals(entry.NumberedCanonicalFileName, actualFileName, StringComparison.Ordinal);
-        }
-
-        private static bool IsNoIntroComponent(GameComponent component)
-        {
-            return component.ComponentType is GameComponentType.NoIntroRetailRom or
-                GameComponentType.NoIntroMultiboot or
-                GameComponentType.NoIntroVideo or
-                GameComponentType.NoIntroBios or
-                GameComponentType.NoIntroRomhackOrUnverified;
-        }
-
-        private static bool IsComponentCatalogMatch(string componentTitle, NoIntroCatalogEntry entry)
-        {
-            if (entry == null || entry.CanonicalName.IsNullOrWhiteSpace())
-            {
-                return false;
-            }
-
-            if (!entry.ParentCanonicalName.IsNullOrWhiteSpace() && entry.ParentCanonicalName == componentTitle)
-            {
-                return true;
-            }
-
-            return entry.CanonicalName == componentTitle || entry.CanonicalName.StartsWith($"{componentTitle} (", StringComparison.Ordinal);
-        }
-
-        private static bool IsComponentCatalogMatch(GameComponent component, NoIntroCatalogEntry entry)
-        {
-            if (component == null || entry == null || entry.CanonicalName.IsNullOrWhiteSpace())
-            {
-                return false;
-            }
-
-            if (IsNoIntroComponent(component))
-            {
-                if (component.Key?.EndsWith($":{Parser.Parser.ToUrlSlug(entry.CanonicalName, true)}", StringComparison.Ordinal) == true)
-                {
-                    return true;
-                }
-            }
-
-            return IsComponentCatalogMatch(component.Title, entry);
         }
 
         private static string GetActualFileName(GameFile gameFile)
