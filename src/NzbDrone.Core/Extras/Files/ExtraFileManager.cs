@@ -54,16 +54,8 @@ namespace NzbDrone.Core.Extras.Files
 
         protected TExtraFile ImportFile(Game game, GameFile gameFile, string path, bool readOnly, string extension, string fileNameSuffix = null)
         {
-            // Folder-based game files (the game folder itself is the file) keep
-            // extras inside the game folder, named after it. The file-based math
-            // would resolve to "<library root>/.nfo" and then throw computing
-            // the relative path after the move.
-            var isFolderGameFile = gameFile.IsFolder(game);
-            var gameFilePath = isFolderGameFile ? game.Path : Path.Combine(game.Path, gameFile.RelativePath);
-            var newFolder = isFolderGameFile ? game.Path : Path.GetDirectoryName(gameFilePath);
-            var filenameBuilder = new StringBuilder(isFolderGameFile
-                ? Path.GetFileName(game.Path)
-                : Path.GetFileNameWithoutExtension(gameFile.RelativePath));
+            var (gameFilePath, newFolder, baseName) = GetExtraFileTarget(game, gameFile);
+            var filenameBuilder = new StringBuilder(baseName);
 
             if (fileNameSuffix.IsNotNullOrWhiteSpace())
             {
@@ -102,11 +94,8 @@ namespace NzbDrone.Core.Extras.Files
         {
             _logger.Trace("Renaming extra file: {0}", extraFile);
 
-            var isFolderGameFile = gameFile.IsFolder(game);
-            var newFolder = isFolderGameFile ? game.Path : Path.GetDirectoryName(Path.Combine(game.Path, gameFile.RelativePath));
-            var filenameBuilder = new StringBuilder(isFolderGameFile
-                ? Path.GetFileName(game.Path)
-                : Path.GetFileNameWithoutExtension(gameFile.RelativePath));
+            var (_, newFolder, baseName) = GetExtraFileTarget(game, gameFile);
+            var filenameBuilder = new StringBuilder(baseName);
 
             if (fileNameSuffix.IsNotNullOrWhiteSpace())
             {
@@ -138,6 +127,23 @@ namespace NzbDrone.Core.Extras.Files
             }
 
             return null;
+        }
+
+        // Where the extras of a game file live and what they are named after: next to the
+        // file, named after it. Folder-based game files (the game folder itself is the
+        // file) keep extras inside the game folder, named after it. The file-based math
+        // would resolve to "<library root>/.nfo" and then throw computing the relative
+        // path after the move.
+        private static (string GameFilePath, string Folder, string BaseName) GetExtraFileTarget(Game game, GameFile gameFile)
+        {
+            if (gameFile.IsFolder(game))
+            {
+                return (game.Path, game.Path, Path.GetFileName(game.Path));
+            }
+
+            var gameFilePath = Path.Combine(game.Path, gameFile.RelativePath);
+
+            return (gameFilePath, Path.GetDirectoryName(gameFilePath), Path.GetFileNameWithoutExtension(gameFile.RelativePath));
         }
     }
 }
