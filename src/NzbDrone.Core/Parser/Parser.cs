@@ -746,12 +746,13 @@ namespace NzbDrone.Core.Parser
                         // live in the part that was removed, so they are read off
                         // the full release name.
                         RestoreFullReleaseName(regionResult, originalTitle);
-                        regionResult.Languages = LanguageParser.ParseLanguages(originalTitle);
 
                         if (regionResult.ReleaseGroup.IsNullOrWhiteSpace())
                         {
                             regionResult.ReleaseGroup = ReleaseGroupParser.ParseReleaseGroup(originalTitle);
                         }
+
+                        regionResult.Languages = ParseReleaseLanguages(regionResult.SimpleReleaseTitle, FileExtensions.RemoveFileExtension(originalTitle), regionResult.ReleaseGroup);
 
                         return regionResult;
                     }
@@ -909,39 +910,7 @@ namespace NzbDrone.Core.Parser
 
                                 Logger.Debug("Release Group parsed: {0}", result.ReleaseGroup);
 
-                                // Use simpleReleaseTitle (with title replaced by "A Game") to avoid false positives from language words in titles (e.g. "The Italian Job")
-                                // But also check original releaseTitle for specific language markers unlikely to be in titles (HebDubbed, UKR)
-                                var langTitle = result.ReleaseGroup.IsNotNullOrWhiteSpace() ? simpleReleaseTitle.Replace(result.ReleaseGroup, "RlsGrp") : simpleReleaseTitle;
-                                result.Languages = LanguageParser.ParseLanguages(langTitle);
-
-                                // Check for specific language markers in the full release title that might have been stripped
-                                // Hebrew (HebDubbed) and Ukrainian (UKR) use specific markers unlikely to be in game titles
-                                var fullTitle = result.ReleaseGroup.IsNotNullOrWhiteSpace() ? releaseTitle.Replace(result.ReleaseGroup, "RlsGrp") : releaseTitle;
-                                var additionalLangs = LanguageParser.ParseLanguages(fullTitle);
-
-                                // Add Hebrew/Ukrainian from the full title if not already detected
-                                var specificLangs = additionalLangs.Where(l =>
-                                    l == Languages.Language.Hebrew ||
-                                    l == Languages.Language.Ukrainian).ToList();
-                                if (specificLangs.Any())
-                                {
-                                    // If current result is just Unknown, replace with specific langs
-                                    // Otherwise, add any missing specific langs to the result
-                                    if (result.Languages.Count == 1 && result.Languages[0] == Languages.Language.Unknown)
-                                    {
-                                        result.Languages = specificLangs;
-                                    }
-                                    else
-                                    {
-                                        foreach (var lang in specificLangs)
-                                        {
-                                            if (!result.Languages.Contains(lang))
-                                            {
-                                                result.Languages.Add(lang);
-                                            }
-                                        }
-                                    }
-                                }
+                                result.Languages = ParseReleaseLanguages(simpleReleaseTitle, releaseTitle, result.ReleaseGroup);
 
                                 Logger.Debug("Languages parsed: {0}", string.Join(", ", result.Languages));
 
@@ -1116,11 +1085,7 @@ namespace NzbDrone.Core.Parser
             // Read them the way the main pass does: off the release name with
             // the game's own name and the group taken out, so a title word
             // ("The Italian Job") is not taken for a language.
-            var languageTitle = result.ReleaseGroup.IsNotNullOrWhiteSpace()
-                ? result.SimpleReleaseTitle.Replace(result.ReleaseGroup, "RlsGrp")
-                : result.SimpleReleaseTitle;
-
-            result.Languages = LanguageParser.ParseLanguages(languageTitle);
+            result.Languages = ParseReleaseLanguages(result.SimpleReleaseTitle, FileExtensions.RemoveFileExtension(originalTitle), result.ReleaseGroup);
 
             return result;
         }
@@ -1141,6 +1106,48 @@ namespace NzbDrone.Core.Parser
             result.ReleaseTitle = originalTitle;
             result.SimpleReleaseTitle = ReplaceGameTitle(originalTitle, result.PrimaryGameTitle);
             RestoreEditionAndIgdbId(result);
+        }
+
+        // The languages a release name states. Every way of reading a name ends here, so
+        // a release gets the same languages whichever shape parsed it.
+        //
+        // The title is read from simpleReleaseTitle (the game's own title replaced by "A
+        // Game") and the release group is masked, to avoid false positives from language
+        // words in titles and group names (e.g. "The Italian Job"). Hebrew (HebDubbed) and
+        // Ukrainian (UKR) use markers unlikely to be in game titles, and a shape that cut
+        // the name apart may have dropped them from simpleReleaseTitle, so those two are
+        // also read from the full release name.
+        private static List<Languages.Language> ParseReleaseLanguages(string simpleReleaseTitle, string releaseTitle, string releaseGroup)
+        {
+            var langTitle = releaseGroup.IsNotNullOrWhiteSpace() ? simpleReleaseTitle.Replace(releaseGroup, "RlsGrp") : simpleReleaseTitle;
+            var languages = LanguageParser.ParseLanguages(langTitle);
+
+            var fullTitle = releaseGroup.IsNotNullOrWhiteSpace() ? releaseTitle.Replace(releaseGroup, "RlsGrp") : releaseTitle;
+            var specificLanguages = LanguageParser.ParseLanguages(fullTitle)
+                .Where(l => l == Languages.Language.Hebrew || l == Languages.Language.Ukrainian)
+                .ToList();
+
+            if (!specificLanguages.Any())
+            {
+                return languages;
+            }
+
+            // If the result is just Unknown, replace it with the specific languages;
+            // otherwise add any that are missing.
+            if (languages.Count == 1 && languages[0] == Languages.Language.Unknown)
+            {
+                return specificLanguages;
+            }
+
+            foreach (var language in specificLanguages)
+            {
+                if (!languages.Contains(language))
+                {
+                    languages.Add(language);
+                }
+            }
+
+            return languages;
         }
 
         // The retries parse a rewritten name, so the edition and igdb id that

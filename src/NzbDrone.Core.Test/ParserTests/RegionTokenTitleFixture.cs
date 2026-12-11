@@ -88,6 +88,20 @@ namespace NzbDrone.Core.Test.ParserTests
             LanguageParser.ParseLanguages(postTitle).Should().Contain(Language.Japanese);
         }
 
+        // The languages of a console release are read the way every other release's are:
+        // off the name with the game's own title taken out, so a language word that is
+        // part of the title ("The Italian Job") is not taken for the release's language.
+        [TestCase("The.Italian.Job.EUR.NSW-VENOM")]
+        [TestCase("The Italian Job EUR NSW-VENOM")]
+        public void should_not_read_a_language_out_of_the_game_title(string postTitle)
+        {
+            var parsed = Parser.Parser.ParseGameTitle(postTitle);
+
+            parsed.Should().NotBeNull();
+            parsed.GameTitle.Should().Be("The Italian Job");
+            parsed.Languages.Should().NotContain(Language.Italian);
+        }
+
         // The Update releases of the same games always worked; they must keep
         // working, now that the tags are removed before the Update regex runs.
         [TestCase("Pikmin 4 Update v5.0.0 EUR NSW-VENOM")]
