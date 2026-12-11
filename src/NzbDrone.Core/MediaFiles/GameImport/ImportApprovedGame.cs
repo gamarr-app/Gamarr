@@ -112,6 +112,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport
                     gameFile.MediaInfo = localGame.MediaInfo;
                     gameFile.Game = localGame.Game;
                     gameFile.ReleaseGroup = localGame.ReleaseGroup;
+                    gameFile.GrabTitle = localGame.GrabTitle;
                     gameFile.Edition = localGame.Edition;
                     gameFile.GameVersion = localGame.GameVersion;
 

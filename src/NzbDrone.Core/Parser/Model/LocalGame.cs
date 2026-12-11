@@ -38,6 +38,12 @@ namespace NzbDrone.Core.Parser.Model
         public List<CustomFormat> CustomFormats { get; set; }
         public int CustomFormatScore { get; set; }
         public GrabbedReleaseInfo Release { get; set; }
+
+        // The title this file's release was grabbed as, when the grab history
+        // names exactly this game. Custom formats are scored on it, and the
+        // imported GameFile keeps it, so the import-time upgrade check and every
+        // later one compare the same text.
+        public string GrabTitle => Release?.GetTitleForGame(Game?.Id ?? 0);
         public bool ScriptImported { get; set; }
         public string FileNameBeforeRename { get; set; }
         public bool ShouldImportExtras { get; set; }

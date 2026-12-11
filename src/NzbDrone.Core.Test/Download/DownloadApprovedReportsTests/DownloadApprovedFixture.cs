@@ -311,6 +311,43 @@ namespace NzbDrone.Core.Test.Download.DownloadApprovedReportsTests
         }
 
         [Test]
+        public async Task should_treat_a_release_the_client_refused_as_a_failed_grab_and_leave_the_existing_download_alone()
+        {
+            // #298: the release that was already imported was offered again and the
+            // client refused it as a duplicate. That is a failed grab of this
+            // release, nothing more: no download is marked failed (so nothing is
+            // blocklisted or removed from the client, and no re-search is queued
+            // from it), and the next release for the game is still tried.
+            var game = GetGame(1);
+            var refused = GetRemoteGame(new QualityModel(Quality.Uplay), game, DownloadProtocol.Torrent);
+            refused.Release.Title = "Metaphor.ReFantazio-voices38 (2024) [Windows / Multi-Language / P2P Release]";
+
+            var next = GetRemoteGame(new QualityModel(Quality.Uplay), game, DownloadProtocol.Torrent);
+            next.Release.Title = "Metaphor: ReFantazio (2024) [Windows / Multi-Language / Home Rip]";
+
+            Mocker.GetMock<IDownloadService>()
+                  .Setup(s => s.DownloadReport(refused, null))
+                  .Throws(new DownloadClientRejectedReleaseException(refused.Release, "qBittorrent refused the release. It is likely already in the client."));
+
+            var result = await Subject.ProcessDecisions(new List<DownloadDecision>
+            {
+                new DownloadDecision(refused),
+                new DownloadDecision(next)
+            });
+
+            Mocker.GetMock<IEventAggregator>()
+                  .Verify(v => v.PublishEvent(It.Is<GameGrabFailedEvent>(e => e.Game == refused)), Times.Once());
+
+            Mocker.GetMock<IEventAggregator>()
+                  .Verify(v => v.PublishEvent(It.IsAny<DownloadFailedEvent>()), Times.Never());
+
+            result.Grabbed.Should().ContainSingle();
+            result.Grabbed[0].RemoteGame.Should().BeSameAs(next);
+
+            ExceptionVerification.ExpectedWarns(1);
+        }
+
+        [Test]
         public async Task should_not_publish_grab_failed_event_when_the_indexer_is_blocked()
         {
             var remoteGame = GetRemoteGame(new QualityModel(Quality.Uplay));

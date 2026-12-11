@@ -534,6 +534,65 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport
             Mocker.GetMock<IMediaFileService>().Verify(v => v.Add(It.Is<GameFile>(c => c.OriginalFilePath == $"subfolder\\{name}.mkv".AsOsAgnostic())));
         }
 
+        private static GameHistory GrabOf(int gameId, string title)
+        {
+            return new GameHistory
+            {
+                EventType = GameHistoryEventType.Grabbed,
+                GameId = gameId,
+                SourceTitle = title,
+                Date = System.DateTime.UtcNow
+            };
+        }
+
+        [Test]
+        public void should_keep_the_title_the_release_was_grabbed_as_on_the_imported_file()
+        {
+            GivenExistingFileOnDisk();
+
+            var localGame = _approvedDecisions.First().LocalGame;
+            localGame.SceneName = "voices38-metaphor";
+            localGame.Release = new GrabbedReleaseInfo(new List<GameHistory>
+            {
+                GrabOf(localGame.Game.Id, "Metaphor.ReFantazio-voices38 (2024) [Windows / Multi-Language / P2P Release]")
+            });
+
+            Subject.Import(_approvedDecisions, false);
+
+            // Kept apart from SceneName, which feeds the rename tokens.
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.Is<GameFile>(f => f.GrabTitle == "Metaphor.ReFantazio-voices38 (2024) [Windows / Multi-Language / P2P Release]")), Times.Once());
+        }
+
+        [Test]
+        public void should_not_keep_a_grab_title_when_the_download_was_grabbed_for_several_games()
+        {
+            GivenExistingFileOnDisk();
+
+            var localGame = _approvedDecisions.First().LocalGame;
+            localGame.Release = new GrabbedReleaseInfo(new List<GameHistory>
+            {
+                GrabOf(localGame.Game.Id, "Some.Game.Pack-GRP"),
+                GrabOf(localGame.Game.Id + 1, "Some.Game.Pack-GRP")
+            });
+
+            Subject.Import(_approvedDecisions, false);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.Is<GameFile>(f => f.GrabTitle == null)), Times.Once());
+        }
+
+        [Test]
+        public void should_not_keep_a_grab_title_when_there_was_no_grab()
+        {
+            GivenExistingFileOnDisk();
+
+            Subject.Import(_approvedDecisions, false);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.Is<GameFile>(f => f.GrabTitle == null)), Times.Once());
+        }
+
         [Test]
         public void should_include_scene_name_with_new_downloads()
         {

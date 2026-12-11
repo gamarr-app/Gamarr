@@ -19,6 +19,13 @@ namespace NzbDrone.Core.MediaFiles
         public DateTime DateAdded { get; set; }
         public string OriginalFilePath { get; set; }
         public string SceneName { get; set; }
+
+        // The title of the release this file was grabbed as (the indexer's title,
+        // as recorded in the grab history), when there was exactly one grab for
+        // it. Unlike SceneName it never feeds the rename tokens: indexer titles
+        // carry slashes, colons and brackets. It is what custom formats are
+        // scored on, so the file and any later release are compared like for like.
+        public string GrabTitle { get; set; }
         public string ReleaseGroup { get; set; }
         public QualityModel Quality { get; set; }
         public IndexerFlags IndexerFlags { get; set; }

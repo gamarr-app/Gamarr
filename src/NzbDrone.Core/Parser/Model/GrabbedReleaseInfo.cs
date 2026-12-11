@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using NzbDrone.Common.Extensions;
 using NzbDrone.Core.History;
 
 namespace NzbDrone.Core.Parser.Model
@@ -40,6 +41,23 @@ namespace NzbDrone.Core.Parser.Model
             {
                 ComponentId = componentId;
             }
+        }
+
+        /// <summary>
+        /// The title the release was grabbed as, for a file imported to the given
+        /// game. Only a download grabbed for that one game says what its file is:
+        /// when the same download was grabbed for several games, or for another
+        /// one, the title describes something other than this file and nothing is
+        /// returned, which leaves the file scored on its own names.
+        /// </summary>
+        public string GetTitleForGame(int gameId)
+        {
+            if (gameId <= 0 || Title.IsNullOrWhiteSpace() || GameIds == null || GameIds.Count != 1 || GameIds[0] != gameId)
+            {
+                return null;
+            }
+
+            return Title;
         }
     }
 }

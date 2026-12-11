@@ -277,6 +277,7 @@ namespace NzbDrone.Core.MediaFiles
                             IndexerFlags = sourceFile?.IndexerFlags ?? 0,
                             ReleaseGroup = sourceFile?.ReleaseGroup,
                             SceneName = sourceFile?.SceneName,
+                            GrabTitle = sourceFile?.GrabTitle,
                             GameVersion = sourceFile?.GameVersion
                         };
 
@@ -460,7 +461,8 @@ namespace NzbDrone.Core.MediaFiles
                     Quality = new QualityModel { Quality = MediaFileExtensions.GetQualityForExtension(file.Extension) },
                     Languages = metadataSource?.Languages ?? new List<Language> { Language.Unknown },
                     IndexerFlags = metadataSource?.IndexerFlags ?? 0,
-                    ReleaseGroup = metadataSource?.ReleaseGroup
+                    ReleaseGroup = metadataSource?.ReleaseGroup,
+                    GrabTitle = metadataSource?.GrabTitle
                 });
 
                 reconciled.Add(added ?? new GameFile { GameId = game.Id, RelativePath = file.RelativePath });
