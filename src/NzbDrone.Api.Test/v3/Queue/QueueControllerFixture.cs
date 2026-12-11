@@ -11,6 +11,7 @@ using NzbDrone.Core.Download.TrackedDownloads;
 using NzbDrone.Core.Queue;
 using NzbDrone.Test.Common;
 using Gamarr.Api.V3.Queue;
+using Gamarr.Http.REST;
 
 namespace NzbDrone.Api.Test.v3.Queue
 {
@@ -108,6 +109,65 @@ namespace NzbDrone.Api.Test.v3.Queue
 
             Mocker.GetMock<ITrackedDownloadService>()
                   .Verify(s => s.StopTracking(It.Is<List<string>>(l => l.SequenceEqual(new[] { "hash1", "hash2" }))), Times.Once());
+        }
+
+        [Test]
+        public void single_remove_should_remove_from_the_client_and_untrack_the_item()
+        {
+            GivenTracked(1);
+
+            Subject.RemoveAction(1);
+
+            _downloadClient.Verify(s => s.RemoveItem(It.Is<DownloadClientItem>(i => i.DownloadId == "hash1"), true), Times.Once());
+
+            Mocker.GetMock<ITrackedDownloadService>()
+                  .Verify(s => s.StopTracking(It.Is<List<string>>(l => l.SequenceEqual(new[] { "hash1" }))), Times.Once());
+        }
+
+        [Test]
+        public void single_remove_should_report_the_client_failure_and_keep_tracking_the_item()
+        {
+            GivenTracked(1);
+            var failure = new DownloadClientException("client unreachable");
+            GivenClientFails(1, failure);
+
+            var thrown = Assert.Throws<DownloadClientException>(() => Subject.RemoveAction(1));
+
+            thrown.Should().BeSameAs(failure);
+
+            Mocker.GetMock<ITrackedDownloadService>()
+                  .Verify(s => s.StopTracking(It.IsAny<List<string>>()), Times.Never());
+        }
+
+        [Test]
+        public void single_remove_should_throw_not_found_for_an_unknown_queue_id()
+        {
+            Mocker.GetMock<IQueueService>()
+                  .Setup(s => s.Find(7))
+                  .Returns((NzbDrone.Core.Queue.Queue)null);
+
+            Assert.Throws<NotFoundException>(() => Subject.RemoveAction(7));
+        }
+
+        [Test]
+        public void single_and_bulk_remove_should_both_untrack_an_item_that_could_not_be_ignored()
+        {
+            // IgnoreDownload returns false for a download that belongs to no known game (the
+            // mock's default). The item still leaves tracking on both endpoints.
+            GivenTracked(1);
+            GivenTracked(2);
+
+            Subject.RemoveAction(1, removeFromClient: false);
+            Subject.RemoveMany(Ids(2), removeFromClient: false);
+
+            Mocker.GetMock<IIgnoredDownloadService>()
+                  .Verify(s => s.IgnoreDownload(It.IsAny<TrackedDownload>()), Times.Exactly(2));
+
+            Mocker.GetMock<ITrackedDownloadService>()
+                  .Verify(s => s.StopTracking(It.Is<List<string>>(l => l.SequenceEqual(new[] { "hash1" }))), Times.Once());
+
+            Mocker.GetMock<ITrackedDownloadService>()
+                  .Verify(s => s.StopTracking(It.Is<List<string>>(l => l.SequenceEqual(new[] { "hash2" }))), Times.Once());
         }
     }
 }

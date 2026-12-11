@@ -74,94 +74,13 @@ namespace Gamarr.Api.V3.Queue
         [RestDeleteById]
         public void RemoveAction(int id, bool removeFromClient = true, bool blocklist = false, bool skipRedownload = false, bool changeCategory = false)
         {
-            var pendingRelease = _pendingReleaseService.FindPendingQueueItem(id);
-
-            if (pendingRelease != null)
-            {
-                Remove(pendingRelease, blocklist);
-
-                return;
-            }
-
-            var trackedDownload = GetTrackedDownload(id);
-
-            if (trackedDownload == null)
-            {
-                throw new NotFoundException();
-            }
-
-            Remove(trackedDownload, removeFromClient, blocklist, skipRedownload, changeCategory);
-            _trackedDownloadService.StopTracking(trackedDownload.DownloadItem.DownloadId);
+            RemoveQueueItems(new[] { id }, removeFromClient, blocklist, skipRedownload, changeCategory);
         }
 
         [HttpDelete("bulk")]
         public object RemoveMany([FromBody] QueueBulkResource resource, [FromQuery] bool removeFromClient = true, [FromQuery] bool blocklist = false, [FromQuery] bool skipRedownload = false, [FromQuery] bool changeCategory = false)
         {
-            var trackedDownloadIds = new List<string>();
-            var pendingToRemove = new List<NzbDrone.Core.Queue.Queue>();
-            var trackedToRemove = new List<TrackedDownload>();
-
-            foreach (var id in resource.Ids)
-            {
-                var pendingRelease = _pendingReleaseService.FindPendingQueueItem(id);
-
-                if (pendingRelease != null)
-                {
-                    pendingToRemove.Add(pendingRelease);
-                    continue;
-                }
-
-                var trackedDownload = GetTrackedDownload(id);
-
-                if (trackedDownload != null)
-                {
-                    trackedToRemove.Add(trackedDownload);
-                }
-            }
-
-            // One failing item must not abort the rest or leave already-removed items tracked,
-            // so collect failures, untrack what succeeded, then report the failures to the caller.
-            var failures = new List<Exception>();
-
-            foreach (var pendingRelease in pendingToRemove.DistinctBy(p => p.Id))
-            {
-                try
-                {
-                    Remove(pendingRelease, blocklist);
-                }
-                catch (Exception ex)
-                {
-                    failures.Add(ex);
-                }
-            }
-
-            foreach (var trackedDownload in trackedToRemove.DistinctBy(t => t.DownloadItem.DownloadId))
-            {
-                try
-                {
-                    Remove(trackedDownload, removeFromClient, blocklist, skipRedownload, changeCategory);
-                    trackedDownloadIds.Add(trackedDownload.DownloadItem.DownloadId);
-                }
-                catch (Exception ex)
-                {
-                    failures.Add(ex);
-                }
-            }
-
-            if (trackedDownloadIds.Any())
-            {
-                _trackedDownloadService.StopTracking(trackedDownloadIds);
-            }
-
-            if (failures.Count == 1)
-            {
-                ExceptionDispatchInfo.Capture(failures[0]).Throw();
-            }
-
-            if (failures.Count > 1)
-            {
-                throw new AggregateException(failures);
-            }
+            RemoveQueueItems(resource.Ids, removeFromClient, blocklist, skipRedownload, changeCategory);
 
             return new { };
         }
@@ -338,6 +257,77 @@ namespace Gamarr.Api.V3.Queue
             }
         }
 
+        // The one removal path behind both the single and the bulk endpoint, so
+        // they cannot disagree about what removing a queue item does.
+        private void RemoveQueueItems(IEnumerable<int> ids, bool removeFromClient, bool blocklist, bool skipRedownload, bool changeCategory)
+        {
+            var trackedDownloadIds = new List<string>();
+            var pendingToRemove = new List<NzbDrone.Core.Queue.Queue>();
+            var trackedToRemove = new List<TrackedDownload>();
+
+            foreach (var id in ids)
+            {
+                var pendingRelease = _pendingReleaseService.FindPendingQueueItem(id);
+
+                if (pendingRelease != null)
+                {
+                    pendingToRemove.Add(pendingRelease);
+                    continue;
+                }
+
+                var trackedDownload = GetTrackedDownload(id);
+
+                if (trackedDownload != null)
+                {
+                    trackedToRemove.Add(trackedDownload);
+                }
+            }
+
+            // One failing item must not abort the rest or leave already-removed items tracked,
+            // so collect failures, untrack what succeeded, then report the failures to the caller.
+            var failures = new List<Exception>();
+
+            foreach (var pendingRelease in pendingToRemove.DistinctBy(p => p.Id))
+            {
+                try
+                {
+                    Remove(pendingRelease, blocklist);
+                }
+                catch (Exception ex)
+                {
+                    failures.Add(ex);
+                }
+            }
+
+            foreach (var trackedDownload in trackedToRemove.DistinctBy(t => t.DownloadItem.DownloadId))
+            {
+                try
+                {
+                    Remove(trackedDownload, removeFromClient, blocklist, skipRedownload, changeCategory);
+                    trackedDownloadIds.Add(trackedDownload.DownloadItem.DownloadId);
+                }
+                catch (Exception ex)
+                {
+                    failures.Add(ex);
+                }
+            }
+
+            if (trackedDownloadIds.Any())
+            {
+                _trackedDownloadService.StopTracking(trackedDownloadIds);
+            }
+
+            if (failures.Count == 1)
+            {
+                ExceptionDispatchInfo.Capture(failures[0]).Throw();
+            }
+
+            if (failures.Count > 1)
+            {
+                throw new AggregateException(failures);
+            }
+        }
+
         private void Remove(NzbDrone.Core.Queue.Queue pendingRelease, bool blocklist)
         {
             if (blocklist)
@@ -348,7 +338,7 @@ namespace Gamarr.Api.V3.Queue
             _pendingReleaseService.RemovePendingQueueItems(pendingRelease.Id);
         }
 
-        private TrackedDownload Remove(TrackedDownload trackedDownload, bool removeFromClient, bool blocklist, bool skipRedownload, bool changeCategory)
+        private void Remove(TrackedDownload trackedDownload, bool removeFromClient, bool blocklist, bool skipRedownload, bool changeCategory)
         {
             if (removeFromClient)
             {
@@ -380,13 +370,11 @@ namespace Gamarr.Api.V3.Queue
 
             if (!removeFromClient && !blocklist && !changeCategory)
             {
-                if (!_ignoredDownloadService.IgnoreDownload(trackedDownload))
-                {
-                    return null;
-                }
+                // False means the download belongs to no known game, so there is nothing to
+                // record the ignore against. Either way the item leaves Gamarr's tracking, as
+                // the caller untracks it once this returns.
+                _ignoredDownloadService.IgnoreDownload(trackedDownload);
             }
-
-            return trackedDownload;
         }
 
         private TrackedDownload GetTrackedDownload(int queueId)
