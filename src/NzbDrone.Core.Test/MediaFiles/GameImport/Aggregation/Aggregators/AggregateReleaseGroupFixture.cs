@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using FizzWare.NBuilder;
 using FluentAssertions;
 using NUnit.Framework;
+using NzbDrone.Core.History;
 using NzbDrone.Core.MediaFiles.GameImport.Aggregation.Aggregators;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Parser.Model;
@@ -18,6 +20,30 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Aggregation.Aggregators
         public void Setup()
         {
             _game = Builder<Game>.CreateNew().Build();
+        }
+
+        [Test]
+        public void should_prefer_the_title_it_was_grabbed_as()
+        {
+            var localGame = new LocalGame
+            {
+                DownloadClientGameInfo = Parser.Parser.ParseGameTitle("Game.Title.2008.WEB-DL-Viva", false),
+                Release = new GrabbedReleaseInfo(new List<GameHistory>
+                {
+                    new GameHistory
+                    {
+                        GameId = _game.Id,
+                        SourceTitle = "Game.Title.2008.WEB-DL-Grabbed",
+                        Data = new Dictionary<string, string>()
+                    }
+                }),
+                Path = @"C:\Test\Unsorted Games\Game.Title.2008\Game.Title.2008.WEB-DL.mkv".AsOsAgnostic(),
+                Game = _game
+            };
+
+            Subject.Aggregate(localGame, null);
+
+            localGame.ReleaseGroup.Should().Be("Grabbed");
         }
 
         [Test]
