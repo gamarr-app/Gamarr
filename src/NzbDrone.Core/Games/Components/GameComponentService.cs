@@ -258,18 +258,16 @@ namespace NzbDrone.Core.Games.Components
                 return baseComponent;
             }
 
-            var normalized = file.RelativePath.Replace('\\', '/');
-
-            if (normalized.StartsWith("Updates/"))
+            if (GameFileUnit.IsUpdate(file))
             {
-                var key = normalized.Substring("Updates/".Length).Split('/')[0];
+                var key = GameFileUnit.GetUnitName(file.RelativePath, GameFileUnit.UpdatesFolder);
 
                 return FindOrStage(existing, toInsert, game, GameComponentType.Update, key, key, monitored: true);
             }
 
-            if (normalized.StartsWith("DLC/"))
+            if (GameFileUnit.IsDlc(file))
             {
-                var name = normalized.Substring("DLC/".Length).Split('/')[0];
+                var name = GameFileUnit.GetUnitName(file.RelativePath, GameFileUnit.DlcFolder);
 
                 // Prefer an existing metadata slot for the same DLC over
                 // creating an import-keyed duplicate. Having the file on disk

@@ -37,6 +37,26 @@ namespace NzbDrone.Core.MediaFiles
         }
 
         /// <summary>
+        /// The name of the update or DLC unit a path belongs to: its first
+        /// segment under <paramref name="folder"/> (<see cref="UpdatesFolder"/>
+        /// or <see cref="DlcFolder"/>), or empty when the path is not under that
+        /// folder. A folder-granularity release has an empty RelativePath, so
+        /// the null guard is load-bearing.
+        /// </summary>
+        public static string GetUnitName(string relativePath, string folder)
+        {
+            if (relativePath.IsNullOrWhiteSpace())
+            {
+                return string.Empty;
+            }
+
+            var prefix = folder + "/";
+            var normalized = relativePath.Replace('\\', '/');
+
+            return normalized.StartsWith(prefix) ? normalized.Substring(prefix.Length).Split('/')[0] : string.Empty;
+        }
+
+        /// <summary>
         /// True when the game has a base game file recorded, whatever its
         /// primary GameFileId happens to point at. This is the question the
         /// decision engine actually wants to ask about an update/DLC release:

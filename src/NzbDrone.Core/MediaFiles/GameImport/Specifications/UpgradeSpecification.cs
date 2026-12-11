@@ -216,7 +216,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
         /// </summary>
         private GameFile GetInstalledDlcFile(LocalGame localGame)
         {
-            var files = GetComponentFiles(localGame.Game.Id, "DLC/");
+            var files = GetComponentFiles(localGame.Game.Id, GameFileUnit.DlcFolder);
 
             if (!files.Any())
             {
@@ -234,7 +234,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
                 .ToHashSet();
 
             return files.FirstOrDefault(f => matchingSlotIds.Contains(f.ComponentId)) ??
-                   files.FirstOrDefault(f => SubfolderMatches(f.RelativePath, "DLC/", releaseName));
+                   files.FirstOrDefault(f => SubfolderMatches(f.RelativePath, GameFileUnit.DlcFolder, releaseName));
         }
 
         /// <summary>
@@ -244,7 +244,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
         /// </summary>
         private GameFile GetInstalledUpdateFile(LocalGame localGame)
         {
-            var files = GetComponentFiles(localGame.Game.Id, "Updates/");
+            var files = GetComponentFiles(localGame.Game.Id, GameFileUnit.UpdatesFolder);
 
             if (!files.Any())
             {
@@ -257,17 +257,17 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
             // the folder name is the only identifier it has.
             if (newVersion?.HasValue != true)
             {
-                return files.FirstOrDefault(f => SubfolderMatches(f.RelativePath, "Updates/", GetReleaseName(localGame)));
+                return files.FirstOrDefault(f => SubfolderMatches(f.RelativePath, GameFileUnit.UpdatesFolder, GetReleaseName(localGame)));
             }
 
             return files.FirstOrDefault(f => f.GameVersion?.HasValue == true && f.GameVersion.CompareTo(newVersion) == 0) ??
-                   files.FirstOrDefault(f => GameVersion.Parse(GetSubfolder(f.RelativePath, "Updates/")).CompareTo(newVersion) == 0);
+                   files.FirstOrDefault(f => GameVersion.Parse(GameFileUnit.GetUnitName(f.RelativePath, GameFileUnit.UpdatesFolder)).CompareTo(newVersion) == 0);
         }
 
-        private List<GameFile> GetComponentFiles(int gameId, string prefix)
+        private List<GameFile> GetComponentFiles(int gameId, string folder)
         {
             return (_mediaFileService.GetFilesByGame(gameId) ?? new List<GameFile>())
-                .Where(f => f.Quality != null && GetSubfolder(f.RelativePath, prefix).IsNotNullOrWhiteSpace())
+                .Where(f => f.Quality != null && GameFileUnit.GetUnitName(f.RelativePath, folder).IsNotNullOrWhiteSpace())
                 .ToList();
         }
 
@@ -280,24 +280,9 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
             return name.IsNotNullOrWhiteSpace() ? name : localGame.FileGameInfo?.ReleaseTitle;
         }
 
-        // First path segment under the typed component folder, or empty when the
-        // file isn't in one. A folder-style GameFile has an EMPTY RelativePath
-        // (its path IS the game folder), so the null guard is load-bearing.
-        private static string GetSubfolder(string relativePath, string prefix)
+        private static bool SubfolderMatches(string relativePath, string folder, string releaseName)
         {
-            if (relativePath.IsNullOrWhiteSpace())
-            {
-                return string.Empty;
-            }
-
-            var normalized = relativePath.Replace('\\', '/');
-
-            return normalized.StartsWith(prefix) ? normalized.Substring(prefix.Length).Split('/')[0] : string.Empty;
-        }
-
-        private static bool SubfolderMatches(string relativePath, string prefix, string releaseName)
-        {
-            var subfolder = StripNonAlphanumeric(GetSubfolder(relativePath, prefix));
+            var subfolder = StripNonAlphanumeric(GameFileUnit.GetUnitName(relativePath, folder));
             var clean = StripNonAlphanumeric(releaseName);
 
             return subfolder.IsNotNullOrWhiteSpace() &&

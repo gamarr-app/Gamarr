@@ -73,8 +73,6 @@ namespace Gamarr.Api.V3.GameFiles
 
         private static string GetComponentType(GameFile model, NzbDrone.Core.Games.Game game, GameComponent component = null)
         {
-            var relativePath = model.RelativePath;
-
             if (component != null)
             {
                 return component.ComponentType switch
@@ -99,12 +97,12 @@ namespace Gamarr.Api.V3.GameFiles
                 return "base";
             }
 
-            if (relativePath.StartsWith("Updates/") || relativePath.StartsWith("Updates\\"))
+            if (GameFileUnit.IsUpdate(model))
             {
                 return "update";
             }
 
-            if (relativePath.StartsWith("DLC/") || relativePath.StartsWith("DLC\\"))
+            if (GameFileUnit.IsDlc(model))
             {
                 return "dlc";
             }

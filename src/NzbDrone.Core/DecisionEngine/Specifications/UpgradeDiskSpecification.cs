@@ -77,9 +77,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
 
             var files = _mediaFileService.GetFilesByGame(gameId) ?? new List<GameFile>();
 
-            versions.AddRange(files.Where(f => updateComponentIds.Contains(f.ComponentId) ||
-                                               (f.RelativePath.IsNotNullOrWhiteSpace() &&
-                                                f.RelativePath.Replace('\\', '/').StartsWith("Updates/")))
+            versions.AddRange(files.Where(f => updateComponentIds.Contains(f.ComponentId) || GameFileUnit.IsUpdate(f))
                                    .Select(f => f.GameVersion)
                                    .Where(v => v?.HasValue == true));
 
@@ -135,8 +133,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
             if (contentType.OccupiesDlcSlot())
             {
                 var dlcFolders = (_mediaFileService.GetFilesByGame(subject.Game.Id) ?? new List<GameFile>())
-                    .Where(f => f.RelativePath.IsNotNullOrWhiteSpace() &&
-                                f.RelativePath.Replace('\\', '/').StartsWith("DLC/"))
+                    .Where(GameFileUnit.IsDlc)
                     .Select(f => StripNonAlphanumeric(f.RelativePath))
                     .ToList();
 

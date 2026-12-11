@@ -316,7 +316,7 @@ namespace NzbDrone.Core.Organizer
             {
                 var version = gameFile.GameVersion?.HasValue == true
                     ? gameFile.GameVersion
-                    : GameVersion.Parse(component?.Key ?? FirstSegmentAfter(relativePath, GameFileUnit.UpdatesFolder));
+                    : GameVersion.Parse(component?.Key ?? GameFileUnit.GetUnitName(relativePath, GameFileUnit.UpdatesFolder));
 
                 return ComponentNameContext.ForUpdate(version);
             }
@@ -334,20 +334,10 @@ namespace NzbDrone.Core.Organizer
 
             if (component == null && GameFileUnit.IsDlc(gameFile))
             {
-                return ComponentNameContext.ForDlc(Path.GetFileNameWithoutExtension(FirstSegmentAfter(relativePath, GameFileUnit.DlcFolder)));
+                return ComponentNameContext.ForDlc(Path.GetFileNameWithoutExtension(GameFileUnit.GetUnitName(relativePath, GameFileUnit.DlcFolder)));
             }
 
             return null;
-        }
-
-        private static string FirstSegmentAfter(string relativePath, string folder)
-        {
-            if (relativePath == null || relativePath.Length <= folder.Length + 1)
-            {
-                return string.Empty;
-            }
-
-            return relativePath.Substring(folder.Length + 1).Split('/')[0];
         }
 
         // A release being imported has no component yet. Its content type says
