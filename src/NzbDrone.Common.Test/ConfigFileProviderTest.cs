@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
 using FluentAssertions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -65,6 +67,35 @@ namespace NzbDrone.Common.Test
             Mocker.GetMock<IOptions<UpdateOptions>>()
                 .Setup(v => v.Value)
                 .Returns(new UpdateOptions());
+        }
+
+        [Test]
+        public void should_keep_every_value_when_threads_write_at_once()
+        {
+            var keys = Enumerable.Range(0, 8).Select(i => $"Key{i}").ToList();
+
+            // Widen the gap between reading the file and writing it back
+            Mocker.GetMock<IDiskProvider>()
+                .Setup(v => v.ReadAllText(_configFilePath))
+                .Returns<string>(p =>
+                {
+                    var contents = _configFileContents;
+                    Thread.Sleep(5);
+                    return contents;
+                });
+
+            _configFileContents = "<Config></Config>";
+
+            var subject = Subject;
+            var threads = keys.Select(key => new Thread(() => subject.SetValue(key, "value"))).ToList();
+
+            threads.ForEach(t => t.Start());
+            threads.ForEach(t => t.Join());
+
+            foreach (var key in keys)
+            {
+                _configFileContents.Should().Contain($"<{key}>value</{key}>");
+            }
         }
 
         [Test]

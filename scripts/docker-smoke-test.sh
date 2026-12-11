@@ -90,6 +90,13 @@ echo "== first start =="
 start_container
 wait_for_ping
 
+# /ping can answer while startup is still rewriting config.xml in place, so one
+# read may catch a half-written file. A value that is really lost stays lost.
+for _ in $(seq 1 10); do
+  [ -n "$(config_value ApiKey 2>/dev/null)" ] && [ -n "$(config_value InstallId 2>/dev/null)" ] && break
+  sleep 1
+done
+
 [ -f "${CONFIG_DIR}/config.xml" ] || die "config.xml was not written to the mapped /config volume"
 API_KEY="$(config_value ApiKey)"
 INSTALL_ID="$(config_value InstallId)"
