@@ -46,6 +46,16 @@ namespace NzbDrone.Core.Games.Components
             return RemainderMatches(releaseTitle, componentTitle, gameTitle);
         }
 
+        // Whether two names denote the same add-on, whichever of them is the longer.
+        // A slot title and a release or folder name can each carry more than the
+        // other (the release its tags, the slot its subtitle), so containment
+        // is tried both ways.
+        public static bool DlcNamesMatch(string first, string second, string gameTitle = null)
+        {
+            return ReleaseMatchesDlcTitle(first, second, gameTitle) ||
+                   ReleaseMatchesDlcTitle(second, first, gameTitle);
+        }
+
         // Whether a parsed release is for this DLC slot. The release's own title and
         // the game title the parser read out of it are both evidence: either one
         // naming the slot is enough, which is what the monitored check, the per-slot

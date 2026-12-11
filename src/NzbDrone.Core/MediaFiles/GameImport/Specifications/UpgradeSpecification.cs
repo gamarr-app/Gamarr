@@ -228,8 +228,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
             var matchingSlotIds = (_componentService.GetByGame(localGame.Game.Id) ?? new List<GameComponent>())
                 .Where(c => c.Id > 0 &&
                             c.ComponentType == GameComponentType.Dlc &&
-                            (GameComponentMatcher.ReleaseMatchesDlcTitle(releaseName, c.Title, localGame.Game.Title) ||
-                             GameComponentMatcher.ReleaseMatchesDlcTitle(c.Title, releaseName, localGame.Game.Title)))
+                            GameComponentMatcher.DlcNamesMatch(releaseName, c.Title, localGame.Game.Title))
                 .Select(c => c.Id)
                 .ToHashSet();
 

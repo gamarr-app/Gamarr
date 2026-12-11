@@ -190,6 +190,24 @@ namespace NzbDrone.Core.Test.ParserTests
             GameComponentMatcher.ReleaseMatchesDlcTitle(releaseTitle, slotTitle, "Pikmin 4").Should().BeFalse();
         }
 
+        // Two names for one add-on match whichever of them is the longer, so a
+        // metadata slot and an imported folder find each other from either side.
+        [TestCase("Pikmin 4: Night Expansion", "Pikmin 4 Night Expansion DLC EUR NSW-VENOM")]
+        [TestCase("Pikmin 4 Night Expansion DLC EUR NSW-VENOM", "Pikmin 4: Night Expansion")]
+        [TestCase("Pikmin 4: The Night Expansion", "Pikmin 4 Night Expansion DLC EUR NSW-VENOM")]
+        [TestCase("Pikmin 4 Night Expansion DLC EUR NSW-VENOM", "Pikmin 4: The Night Expansion")]
+        public void should_match_two_names_of_one_dlc_from_either_side(string first, string second)
+        {
+            GameComponentMatcher.DlcNamesMatch(first, second, "Pikmin 4").Should().BeTrue();
+        }
+
+        [TestCase("Pikmin 4: Night Expansion", "Pikmin 4: Day Expansion")]
+        [TestCase("Pikmin 4: Day Expansion", "Pikmin 4: Night Expansion")]
+        public void should_not_match_two_different_dlc(string first, string second)
+        {
+            GameComponentMatcher.DlcNamesMatch(first, second, "Pikmin 4").Should().BeFalse();
+        }
+
         // A slot name too short to be evidence of anything is not matched on.
         [TestCase("Pikmin 4 Night Expansion DLC EUR NSW-VENOM", "Pikmin 4: DX")]
         [TestCase("Pikmin 4 Night Expansion DLC EUR NSW-VENOM", "Pikmin 4: II")]

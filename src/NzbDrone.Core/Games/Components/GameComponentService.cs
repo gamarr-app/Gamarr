@@ -141,8 +141,7 @@ namespace NzbDrone.Core.Games.Components
 
                     if (!exact && existing.Concat(toInsert).Any(c => c.ComponentType == GameComponentType.Dlc &&
                                                                      IsMetadataDlcKey(c.Key) &&
-                                                                     (GameComponentMatcher.ReleaseMatchesDlcTitle(dlc.Name, c.Title) ||
-                                                                      GameComponentMatcher.ReleaseMatchesDlcTitle(c.Title, dlc.Name))))
+                                                                     GameComponentMatcher.DlcNamesMatch(dlc.Name, c.Title, game.Title)))
                     {
                         continue;
                     }
