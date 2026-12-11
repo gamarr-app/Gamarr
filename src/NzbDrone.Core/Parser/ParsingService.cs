@@ -146,21 +146,47 @@ namespace NzbDrone.Core.Parser
 
             // Prefer an exact title match: a release whose own title is a known
             // game belongs to that game, not to a shorter title it starts with.
-            var exactMatch = candidates.FirstOrDefault(g => g.GameMetadata.Value.CleanTitle == cleanReleaseTitle);
+            //
+            // The same title can be in the library once per platform (#150), so
+            // what matches is a set of entries and the release's platform picks
+            // between them, exactly as for any other title lookup.
+            var exactMatches = candidates.Where(g => g.GameMetadata.Value.CleanTitle == cleanReleaseTitle).ToList();
 
-            if (exactMatch != null)
+            if (exactMatches.Any())
             {
-                return exactMatch;
+                return PickForReleasePlatform(exactMatches, parsedGameInfo.Platform);
             }
 
-            var prefixMatch = candidates.FirstOrDefault(g => IsAddonOfGameTitle(parsedGameInfo, g.GameMetadata.Value.CleanTitle));
+            var firstPrefixMatch = candidates.FirstOrDefault(g => IsAddonOfGameTitle(parsedGameInfo, g.GameMetadata.Value.CleanTitle));
 
-            if (prefixMatch != null)
+            if (firstPrefixMatch == null)
             {
-                _logger.Debug("Matched base-requiring release '{0}' to game '{1}' by title prefix", parsedGameInfo.PrimaryGameTitle, prefixMatch.Title);
+                return null;
             }
+
+            // Candidates are ordered longest title first, so the entries sharing the
+            // first match's title are the one game, once per platform.
+            var prefixMatches = candidates.Where(g => g.GameMetadata.Value.CleanTitle == firstPrefixMatch.GameMetadata.Value.CleanTitle).ToList();
+            var prefixMatch = PickForReleasePlatform(prefixMatches, parsedGameInfo.Platform);
+
+            _logger.Debug("Matched base-requiring release '{0}' to game '{1}' by title prefix", parsedGameInfo.PrimaryGameTitle, prefixMatch.Title);
 
             return prefixMatch;
+        }
+
+        // One entry out of several that share a title, by the release's platform,
+        // or MultipleGamesFoundException like every other title lookup when the
+        // platform does not settle it.
+        private static Game PickForReleasePlatform(List<Game> games, PlatformFamily releasePlatform)
+        {
+            var game = GamePlatformMatcher.SelectForReleasePlatform(games, releasePlatform);
+
+            if (game == null)
+            {
+                throw new MultipleGamesFoundException(games, "Expected one game, but found {0}. Matching games: {1}", games.Count, string.Join(",", games));
+            }
+
+            return game;
         }
 
         // True when the release's title reads as an add-on OF this game: the

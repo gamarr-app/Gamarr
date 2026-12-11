@@ -188,5 +188,52 @@ namespace NzbDrone.Core.Test.ParserTests.ParsingServiceTests
 
             Subject.Map(parsed, 0, 0, null).Game.Should().BeNull();
         }
+
+        // The same title can be in the library once per platform (#150), and a
+        // prefix match is a set of entries like any other title match: the
+        // release's platform picks one instead of the first in library order.
+        [Test]
+        public void should_pick_the_entry_of_the_release_platform_among_same_title_entries_for_a_prefix_match()
+        {
+            var pc = GivenGame(3, BaseTitle);
+            pc.Platform = PlatformFamily.PC;
+            var switchGame = GivenGame(4, BaseTitle);
+            switchGame.Platform = PlatformFamily.NintendoSwitch;
+            GivenLibrary(pc, switchGame);
+
+            var parsed = GivenParsedInfo($"{BaseTitle} Update v1.2.0", ReleaseContentType.UpdateOnly);
+            parsed.Platform = PlatformFamily.NintendoSwitch;
+
+            Subject.Map(parsed, 0, 0, null).Game.Should().Be(switchGame);
+        }
+
+        [Test]
+        public void should_pick_the_entry_of_the_release_platform_among_same_title_entries_for_an_exact_match()
+        {
+            var pc = GivenGame(3, BaseTitle);
+            pc.Platform = PlatformFamily.PC;
+            var switchGame = GivenGame(4, BaseTitle);
+            switchGame.Platform = PlatformFamily.NintendoSwitch;
+            GivenLibrary(pc, switchGame);
+
+            var parsed = GivenParsedInfo(BaseTitle, ReleaseContentType.UpdateOnly);
+            parsed.Platform = PlatformFamily.NintendoSwitch;
+
+            Subject.Map(parsed, 0, 0, null).Game.Should().Be(switchGame);
+        }
+
+        [Test]
+        public void should_report_same_title_entries_the_release_platform_cannot_tell_apart()
+        {
+            var playStation = GivenGame(3, BaseTitle);
+            playStation.Platform = PlatformFamily.PlayStation;
+            var switchGame = GivenGame(4, BaseTitle);
+            switchGame.Platform = PlatformFamily.NintendoSwitch;
+            GivenLibrary(playStation, switchGame);
+
+            var parsed = GivenParsedInfo($"{BaseTitle} Update v1.2.0", ReleaseContentType.UpdateOnly);
+
+            Assert.Throws<MultipleGamesFoundException>(() => Subject.Map(parsed, 0, 0, null));
+        }
     }
 }
