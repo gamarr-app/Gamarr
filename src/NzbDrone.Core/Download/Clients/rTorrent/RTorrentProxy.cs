@@ -214,7 +214,7 @@ namespace NzbDrone.Core.Download.Clients.RTorrent
             {
                 var fault = new RTorrentFault(faultElement);
 
-                throw new DownloadClientException($"rTorrent returned error code {fault.FaultCode}: {fault.FaultString}");
+                throw new RTorrentException(fault.FaultCode, fault.FaultString);
             }
 
             return doc;

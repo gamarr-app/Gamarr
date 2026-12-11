@@ -222,7 +222,14 @@ namespace NzbDrone.Core.Download.Clients.Deluge
 
         public override void RemoveItem(DownloadClientItem item, bool deleteData)
         {
-            _proxy.RemoveTorrent(item.DownloadId.ToLower(), deleteData, Settings);
+            try
+            {
+                _proxy.RemoveTorrent(item.DownloadId.ToLower(), deleteData, Settings);
+            }
+            catch (DelugeException ex) when (ex.IsTorrentNotInSession)
+            {
+                _logger.Debug("Torrent {0} is not in Deluge, treating it as already removed", item.DownloadId);
+            }
         }
 
         public override DownloadClientInfo GetStatus()

@@ -112,6 +112,29 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.RTorrentTests
         }
 
         [Test]
+        public void RemoveItem_should_not_throw_when_torrent_is_not_in_rtorrent()
+        {
+            Mocker.GetMock<IRTorrentProxy>()
+                  .Setup(s => s.RemoveTorrent(It.IsAny<string>(), It.IsAny<RTorrentSettings>()))
+                  .Throws(new RTorrentException(-501, "Could not find info-hash."));
+
+            Subject.RemoveItem(new DownloadClientItem { DownloadId = "HASH" }, false);
+
+            Mocker.GetMock<IRTorrentProxy>()
+                  .Verify(s => s.RemoveTorrent("HASH", It.IsAny<RTorrentSettings>()), Times.Once());
+        }
+
+        [Test]
+        public void RemoveItem_should_throw_on_other_rtorrent_faults()
+        {
+            Mocker.GetMock<IRTorrentProxy>()
+                  .Setup(s => s.RemoveTorrent(It.IsAny<string>(), It.IsAny<RTorrentSettings>()))
+                  .Throws(new RTorrentException(-501, "Method not defined"));
+
+            Assert.Throws<RTorrentException>(() => Subject.RemoveItem(new DownloadClientItem { DownloadId = "HASH" }, false));
+        }
+
+        [Test]
         public async Task Download_should_return_unique_id()
         {
             GivenSuccessfulDownload();

@@ -221,7 +221,14 @@ namespace NzbDrone.Core.Download.Clients.RTorrent
                 DeleteItemData(item);
             }
 
-            _proxy.RemoveTorrent(item.DownloadId, Settings);
+            try
+            {
+                _proxy.RemoveTorrent(item.DownloadId, Settings);
+            }
+            catch (RTorrentException ex) when (ex.IsInfoHashNotFound)
+            {
+                _logger.Debug("Torrent {0} is not in rTorrent, treating it as already removed", item.DownloadId);
+            }
         }
 
         public override DownloadClientInfo GetStatus()

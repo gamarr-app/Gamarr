@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using Microsoft.AspNetCore.Mvc;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Blocklisting;
@@ -118,18 +119,49 @@ namespace Gamarr.Api.V3.Queue
                 }
             }
 
+            // One failing item must not abort the rest or leave already-removed items tracked,
+            // so collect failures, untrack what succeeded, then report the failures to the caller.
+            var failures = new List<Exception>();
+
             foreach (var pendingRelease in pendingToRemove.DistinctBy(p => p.Id))
             {
-                Remove(pendingRelease, blocklist);
+                try
+                {
+                    Remove(pendingRelease, blocklist);
+                }
+                catch (Exception ex)
+                {
+                    failures.Add(ex);
+                }
             }
 
             foreach (var trackedDownload in trackedToRemove.DistinctBy(t => t.DownloadItem.DownloadId))
             {
-                Remove(trackedDownload, removeFromClient, blocklist, skipRedownload, changeCategory);
-                trackedDownloadIds.Add(trackedDownload.DownloadItem.DownloadId);
+                try
+                {
+                    Remove(trackedDownload, removeFromClient, blocklist, skipRedownload, changeCategory);
+                    trackedDownloadIds.Add(trackedDownload.DownloadItem.DownloadId);
+                }
+                catch (Exception ex)
+                {
+                    failures.Add(ex);
+                }
             }
 
-            _trackedDownloadService.StopTracking(trackedDownloadIds);
+            if (trackedDownloadIds.Any())
+            {
+                _trackedDownloadService.StopTracking(trackedDownloadIds);
+            }
+
+            if (failures.Count == 1)
+            {
+                ExceptionDispatchInfo.Capture(failures[0]).Throw();
+            }
+
+            if (failures.Count > 1)
+            {
+                throw new AggregateException(failures);
+            }
 
             return new { };
         }

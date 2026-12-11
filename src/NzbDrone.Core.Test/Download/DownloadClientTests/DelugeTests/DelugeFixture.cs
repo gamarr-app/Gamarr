@@ -166,6 +166,29 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.DelugeTests
         }
 
         [Test]
+        public void RemoveItem_should_not_throw_when_torrent_is_not_in_session()
+        {
+            Mocker.GetMock<IDelugeProxy>()
+                  .Setup(s => s.RemoveTorrent(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<DelugeSettings>()))
+                  .Throws(new DelugeException("Failure: [Failure instance: Traceback (failure with no frames): <class 'deluge.error.InvalidTorrentError'>: torrent_id abc not in session. ]", 4));
+
+            Subject.RemoveItem(new DownloadClientItem { DownloadId = "ABC" }, true);
+
+            Mocker.GetMock<IDelugeProxy>()
+                  .Verify(s => s.RemoveTorrent("abc", true, It.IsAny<DelugeSettings>()), Times.Once());
+        }
+
+        [Test]
+        public void RemoveItem_should_throw_on_other_deluge_errors()
+        {
+            Mocker.GetMock<IDelugeProxy>()
+                  .Setup(s => s.RemoveTorrent(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<DelugeSettings>()))
+                  .Throws(new DelugeException("Failure: [Failure instance: Traceback (failure with no frames): <class 'OSError'>: permission denied ]", 4));
+
+            Assert.Throws<DelugeException>(() => Subject.RemoveItem(new DownloadClientItem { DownloadId = "ABC" }, true));
+        }
+
+        [Test]
         public void queued_item_should_have_required_properties()
         {
             PrepareClientToReturnQueuedItem();
