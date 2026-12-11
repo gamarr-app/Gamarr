@@ -1,17 +1,21 @@
 // The PlatformFamily enum (src/NzbDrone.Core/Games/GamePlatform.cs) as the API
-// serializes it. Shared by the add dialog, the edit dialog and the per-platform
-// root folder defaults so the three lists can't drift apart.
+// serializes it. The one list of platforms and their names: the add dialog, the
+// edit dialog, the per-platform root folders, the quality profile's preferred
+// platforms and every platform label are all read from it, so they can't drift
+// apart. A new platform is added here and nowhere else.
 export interface PlatformOption {
   key: string;
   value: string;
+  // A compact name for places with little room (the poster platform chips).
+  shortValue?: string;
 }
 
 const platformOptions: PlatformOption[] = [
   { key: 'unknown', value: 'Any' },
-  { key: 'pc', value: 'PC (Windows)' },
+  { key: 'pc', value: 'PC (Windows)', shortValue: 'PC' },
   { key: 'linux', value: 'Linux' },
-  { key: 'mac', value: 'macOS' },
-  { key: 'playStation', value: 'PlayStation' },
+  { key: 'mac', value: 'macOS', shortValue: 'Mac' },
+  { key: 'playStation', value: 'PlayStation', shortValue: 'PS' },
   { key: 'sonyPS3', value: 'Sony PlayStation 3' },
   { key: 'sonyPSP', value: 'Sony PSP' },
   { key: 'sonyPSVita', value: 'Sony PlayStation Vita' },
@@ -34,10 +38,6 @@ const platformOptions: PlatformOption[] = [
   { key: 'nintendoVirtualBoy', value: 'Virtual Boy' },
   { key: 'nintendoPokemonMini', value: 'Pokemon Mini' },
 ];
-
-export function getPlatformTitle(platform: string) {
-  return platformOptions.find((p) => p.key === platform)?.value ?? platform;
-}
 
 /**
  * The single family a set of platforms unambiguously belongs to, or 'unknown'

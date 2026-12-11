@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import Icon from 'Components/Icon';
 import Link from 'Components/Link/Link';
 import ConfirmModal from 'Components/Modal/ConfirmModal';
-import { getPlatformTitle } from 'Game/platformOptions';
+import platformLabel from 'Game/platformLabel';
 import { icons, kinds } from 'Helpers/Props';
 import translate from 'Utilities/String/translate';
 import EditPlatformRootFolderModal from './EditPlatformRootFolderModal';
@@ -54,7 +54,7 @@ function PlatformRootFolder({
 
   return (
     <div className={classNames(styles.platformRootFolder)}>
-      <div className={styles.platform}>{getPlatformTitle(platform)}</div>
+      <div className={styles.platform}>{platformLabel(platform)}</div>
       <div className={styles.path}>{path}</div>
 
       <div className={styles.actions}>

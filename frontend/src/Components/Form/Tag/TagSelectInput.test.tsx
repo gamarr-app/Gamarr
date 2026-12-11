@@ -40,7 +40,7 @@ describe('TagSelectInput', () => {
     );
 
     expect(renderedTagInput().tags.map((t) => t.name)).toEqual([
-      'PC',
+      'PC (Windows)',
       'Nintendo Switch',
     ]);
   });
