@@ -34,8 +34,8 @@ namespace NzbDrone.Core.Http
             _innerDispatcher = innerDispatcher;
             _logger = logger;
             _mockDataCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            _mockEnabled = IsMockEnabled();
-            _mockDataPath = FindMockDataPath();
+            _mockEnabled = MockMetadata.IsEnabled();
+            _mockDataPath = MockMetadata.FindDataPath();
 
             if (_mockEnabled)
             {
@@ -73,18 +73,6 @@ namespace NzbDrone.Core.Http
 
             // Fall back to the real dispatcher
             return await _innerDispatcher.GetResponseAsync(request, cookies);
-        }
-
-        private bool IsMockEnabled()
-        {
-            // Check both uppercase and lowercase variants due to case-sensitive
-            // environment variables on Linux and StringDictionary lowercasing keys
-            var envValue = Environment.GetEnvironmentVariable("GAMARR_MOCK_METADATA")
-                        ?? Environment.GetEnvironmentVariable("gamarr_mock_metadata");
-
-            return !string.IsNullOrEmpty(envValue) &&
-                   (envValue.Equals("true", StringComparison.OrdinalIgnoreCase) ||
-                    envValue.Equals("1", StringComparison.OrdinalIgnoreCase));
         }
 
         private bool ShouldMockRequest(HttpRequest request)
@@ -260,77 +248,6 @@ namespace NzbDrone.Core.Http
                 _logger.Error(ex, "MockHttpDispatcher: Failed to load mock data from {0}", filePath);
                 return null;
             }
-        }
-
-        private string FindMockDataPath()
-        {
-            // Check environment variable first (both cases for Linux compatibility)
-            var envPath = Environment.GetEnvironmentVariable("GAMARR_MOCK_DATA_PATH")
-                       ?? Environment.GetEnvironmentVariable("gamarr_mock_data_path");
-            if (!string.IsNullOrEmpty(envPath) && Directory.Exists(envPath))
-            {
-                return envPath;
-            }
-
-            // Try common locations
-            var appDir = AppDomain.CurrentDomain.BaseDirectory;
-            var possiblePaths = new[]
-            {
-                Path.Combine(appDir, "MockData"),
-                Path.Combine(appDir, "Files", "MockData"),
-                Path.Combine(appDir, "..", $"net{Environment.Version.Major}.{Environment.Version.Minor}", "Files", "MockData"),
-                Path.Combine(appDir, "..", "NzbDrone.Core.Test", "Files", "MockData"),
-                Path.Combine(appDir, "..", "..", "NzbDrone.Core.Test", "Files", "MockData"),
-                Path.Combine(appDir, "..", "..", "..", "NzbDrone.Core.Test", "Files", "MockData"),
-                Path.Combine(appDir, "..", "..", "..", "..", "NzbDrone.Core.Test", "Files", "MockData"),
-                Path.Combine(appDir, "..", "..", "..", "..", "src", "NzbDrone.Core.Test", "Files", "MockData")
-            };
-
-            foreach (var path in possiblePaths)
-            {
-                var fullPath = Path.GetFullPath(path);
-                if (Directory.Exists(fullPath))
-                {
-                    return fullPath;
-                }
-            }
-
-            // Try to find from source root
-            var sourceRoot = FindSourceRoot(appDir);
-            if (!string.IsNullOrEmpty(sourceRoot))
-            {
-                var srcPath = Path.Combine(sourceRoot, "src", "NzbDrone.Core.Test", "Files", "MockData");
-                if (Directory.Exists(srcPath))
-                {
-                    return srcPath;
-                }
-            }
-
-            return null;
-        }
-
-        private string FindSourceRoot(string startPath)
-        {
-            var current = startPath;
-
-            while (!string.IsNullOrEmpty(current))
-            {
-                if (Directory.Exists(Path.Combine(current, ".git")) ||
-                    File.Exists(Path.Combine(current, "Gamarr.sln")))
-                {
-                    return current;
-                }
-
-                var parent = Directory.GetParent(current);
-                if (parent == null)
-                {
-                    break;
-                }
-
-                current = parent.FullName;
-            }
-
-            return null;
         }
     }
 }

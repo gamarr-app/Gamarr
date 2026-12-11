@@ -12,6 +12,7 @@ using NzbDrone.Common.Instrumentation;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Games.Collections;
+using NzbDrone.Core.Http;
 using NzbDrone.Core.MetadataSource.IGDB;
 using NzbDrone.Core.MetadataSource.RAWG;
 using NzbDrone.Core.MetadataSource.Steam;
@@ -48,7 +49,7 @@ namespace NzbDrone.Core.MetadataSource
             _igdbProxy = igdbProxy;
             _configService = configService;
             _logger = logger;
-            _mockEnabled = IsMockMode();
+            _mockEnabled = MockMetadata.IsEnabled();
             _searchCache = cacheManager.GetCache<List<Game>>(GetType(), "search");
 
             if (_mockEnabled)
@@ -1230,16 +1231,6 @@ namespace NzbDrone.Core.MetadataSource
             }
 
             return score;
-        }
-
-        private static bool IsMockMode()
-        {
-            var envValue = Environment.GetEnvironmentVariable("GAMARR_MOCK_METADATA")
-                        ?? Environment.GetEnvironmentVariable("gamarr_mock_metadata");
-
-            return !string.IsNullOrEmpty(envValue) &&
-                   (envValue.Equals("true", StringComparison.OrdinalIgnoreCase) ||
-                    envValue.Equals("1", StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>

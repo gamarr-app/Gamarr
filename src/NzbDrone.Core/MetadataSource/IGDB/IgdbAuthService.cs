@@ -4,6 +4,7 @@ using NLog;
 using NzbDrone.Common.Cache;
 using NzbDrone.Common.Http;
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.Http;
 
 namespace NzbDrone.Core.MetadataSource.IGDB
 {
@@ -39,12 +40,12 @@ namespace NzbDrone.Core.MetadataSource.IGDB
             _logger = logger;
         }
 
-        public string ClientId => IsMockMode() ? "mock_client_id" : _configService.IgdbClientId;
+        public string ClientId => MockMetadata.IsEnabled() ? "mock_client_id" : _configService.IgdbClientId;
 
         public string GetAccessToken()
         {
             // In mock mode, return a fake token to allow mock data to be used
-            if (IsMockMode())
+            if (MockMetadata.IsEnabled())
             {
                 _logger.Debug("Mock mode enabled, returning fake IGDB access token");
                 return "mock_access_token";
@@ -79,18 +80,6 @@ namespace NzbDrone.Core.MetadataSource.IGDB
 
             _logger.Error("Failed to obtain IGDB access token");
             return null;
-        }
-
-        private static bool IsMockMode()
-        {
-            // Check both uppercase and lowercase variants due to case-sensitive
-            // environment variables on Linux and StringDictionary lowercasing keys
-            var envValue = Environment.GetEnvironmentVariable("GAMARR_MOCK_METADATA")
-                        ?? Environment.GetEnvironmentVariable("gamarr_mock_metadata");
-
-            return !string.IsNullOrEmpty(envValue) &&
-                   (envValue.Equals("true", StringComparison.OrdinalIgnoreCase) ||
-                    envValue.Equals("1", StringComparison.OrdinalIgnoreCase));
         }
 
         private IgdbToken FetchNewToken()

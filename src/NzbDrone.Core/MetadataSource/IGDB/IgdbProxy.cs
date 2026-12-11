@@ -17,6 +17,7 @@ using NzbDrone.Core.Games;
 using NzbDrone.Core.Games.AlternativeTitles;
 using NzbDrone.Core.Games.Collections;
 using NzbDrone.Core.Games.Translations;
+using NzbDrone.Core.Http;
 using NzbDrone.Core.MediaCover;
 using NzbDrone.Core.MetadataSource.IGDB.Resource;
 using NzbDrone.Core.Parser;
@@ -101,8 +102,8 @@ namespace NzbDrone.Core.MetadataSource.IGDB
             _gameTranslationService = gameTranslationService;
             _rateLimitService = rateLimitService;
             _logger = logger;
-            _mockEnabled = IsMockMode();
-            _mockDataPath = _mockEnabled ? FindMockDataPath() : null;
+            _mockEnabled = MockMetadata.IsEnabled();
+            _mockDataPath = _mockEnabled ? MockMetadata.FindDataPath() : null;
 
             if (_mockEnabled)
             {
@@ -689,75 +690,6 @@ namespace NzbDrone.Core.MetadataSource.IGDB
             if (File.Exists(filePath))
             {
                 return File.ReadAllText(filePath);
-            }
-
-            return null;
-        }
-
-        private static bool IsMockMode()
-        {
-            var envValue = Environment.GetEnvironmentVariable("GAMARR_MOCK_METADATA")
-                        ?? Environment.GetEnvironmentVariable("gamarr_mock_metadata");
-
-            return !string.IsNullOrEmpty(envValue) &&
-                   (envValue.Equals("true", StringComparison.OrdinalIgnoreCase) ||
-                    envValue.Equals("1", StringComparison.OrdinalIgnoreCase));
-        }
-
-        private static string FindMockDataPath()
-        {
-            var envPath = Environment.GetEnvironmentVariable("GAMARR_MOCK_DATA_PATH")
-                       ?? Environment.GetEnvironmentVariable("gamarr_mock_data_path");
-
-            if (!string.IsNullOrEmpty(envPath) && Directory.Exists(envPath))
-            {
-                return envPath;
-            }
-
-            var appDir = AppDomain.CurrentDomain.BaseDirectory;
-            var possiblePaths = new[]
-            {
-                Path.Combine(appDir, "MockData"),
-                Path.Combine(appDir, "Files", "MockData"),
-                Path.Combine(appDir, "..", "NzbDrone.Core.Test", "Files", "MockData"),
-                Path.Combine(appDir, "..", "..", "NzbDrone.Core.Test", "Files", "MockData"),
-                Path.Combine(appDir, "..", "..", "..", "NzbDrone.Core.Test", "Files", "MockData"),
-                Path.Combine(appDir, "..", "..", "..", "..", "NzbDrone.Core.Test", "Files", "MockData"),
-                Path.Combine(appDir, "..", "..", "..", "..", "src", "NzbDrone.Core.Test", "Files", "MockData")
-            };
-
-            foreach (var path in possiblePaths)
-            {
-                var fullPath = Path.GetFullPath(path);
-                if (Directory.Exists(fullPath))
-                {
-                    return fullPath;
-                }
-            }
-
-            // Try to find it from the source root
-            var current = appDir;
-            while (!string.IsNullOrEmpty(current))
-            {
-                if (Directory.Exists(Path.Combine(current, ".git")) ||
-                    File.Exists(Path.Combine(current, "Gamarr.sln")))
-                {
-                    var srcPath = Path.Combine(current, "src", "NzbDrone.Core.Test", "Files", "MockData");
-                    if (Directory.Exists(srcPath))
-                    {
-                        return srcPath;
-                    }
-
-                    break;
-                }
-
-                var parent = Directory.GetParent(current);
-                if (parent == null)
-                {
-                    break;
-                }
-
-                current = parent.FullName;
             }
 
             return null;
