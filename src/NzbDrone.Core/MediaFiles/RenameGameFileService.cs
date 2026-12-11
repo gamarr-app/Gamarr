@@ -69,7 +69,7 @@ namespace NzbDrone.Core.MediaFiles
             foreach (var file in files)
             {
                 // Skip folder-based GameFiles (they represent the game folder itself)
-                if (file.IsFolder())
+                if (file.IsFolder(game))
                 {
                     continue;
                 }
@@ -120,7 +120,7 @@ namespace NzbDrone.Core.MediaFiles
             foreach (var gameFile in gameFiles)
             {
                 // Skip folder-based GameFiles (they represent the game folder itself)
-                if (gameFile.IsFolder())
+                if (gameFile.IsFolder(game))
                 {
                     continue;
                 }

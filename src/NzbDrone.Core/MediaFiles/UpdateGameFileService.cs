@@ -43,7 +43,7 @@ namespace NzbDrone.Core.MediaFiles
         private bool ChangeFileDate(GameFile gameFile, Game game)
         {
             // For folder-based GameFiles, skip changing file date (folders don't have a single date)
-            if (gameFile.IsFolder())
+            if (gameFile.IsFolder(game))
             {
                 return false;
             }
@@ -82,6 +82,12 @@ namespace NzbDrone.Core.MediaFiles
 
         private bool ChangeFileDate(string filePath, DateTime date)
         {
+            // Update and DLC units (Updates/<version>, DLC/<name>) can be directories too
+            if (_diskProvider.FolderExists(filePath))
+            {
+                return false;
+            }
+
             DateTime lastWrite;
 
             try

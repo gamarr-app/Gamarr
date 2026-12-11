@@ -106,6 +106,30 @@ namespace NzbDrone.Core.Test.MediaFiles
         }
 
         [Test]
+        public void should_keep_component_folders_when_replacing_a_base_recorded_by_its_folder_name()
+        {
+            // As read from the database: no Game attached to the file record.
+            var gamePath = _localGame.Game.Path;
+            var dlc = Path.Combine(gamePath, "DLC");
+            var data = Path.Combine(gamePath, "Data");
+
+            _localGame.Game.GameFileId = 1;
+            _localGame.Game.GameFile = new GameFile { Id = 1, RelativePath = "Game" };
+
+            Mocker.GetMock<IDiskProvider>().Setup(c => c.FileExists(gamePath)).Returns(false);
+            Mocker.GetMock<IDiskProvider>().Setup(c => c.FolderExists(gamePath)).Returns(true);
+            Mocker.GetMock<IDiskProvider>().Setup(c => c.FolderExists(dlc)).Returns(true);
+            Mocker.GetMock<IDiskProvider>().Setup(c => c.GetDirectories(gamePath)).Returns(new[] { dlc, data });
+            Mocker.GetMock<IDiskProvider>().Setup(c => c.GetFiles(gamePath, It.IsAny<bool>())).Returns(new[] { Path.Combine(gamePath, "game.exe") });
+
+            Subject.UpgradeGameFile(_gameFile, _localGame);
+
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFolder(data), Times.Once());
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFolder(gamePath), Times.Never());
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFolder(dlc), Times.Never());
+        }
+
+        [Test]
         public void should_recycle_existing_file_that_sits_directly_in_the_root_folder()
         {
             // Primary file whose parent IS the root folder (the game's own

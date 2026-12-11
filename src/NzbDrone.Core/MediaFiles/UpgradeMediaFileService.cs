@@ -92,7 +92,7 @@ namespace NzbDrone.Core.MediaFiles
                 // one with it. Reached through another path (a share vs its mapped
                 // drive, a bind mount) the import can BE the existing file, or sit
                 // inside the game folder, without any string saying so.
-                var replaced = existingFile.IsFolder() ? localGame.Game.Path : existingFile.GetPath(localGame.Game);
+                var replaced = existingFile.IsFolder(localGame.Game) ? localGame.Game.Path : existingFile.GetPath(localGame.Game);
 
                 if (IsSameOrInside(localGame.Path, replaced))
                 {
@@ -102,7 +102,7 @@ namespace NzbDrone.Core.MediaFiles
                 string recycleBinPath = null;
 
                 // Handle folder-based GameFiles (RelativePath is empty)
-                if (existingFile.IsFolder())
+                if (existingFile.IsFolder(localGame.Game))
                 {
                     if (_diskProvider.FolderExists(localGame.Game.Path) &&
                         _diskProvider.GetFiles(localGame.Game.Path, true).Any())

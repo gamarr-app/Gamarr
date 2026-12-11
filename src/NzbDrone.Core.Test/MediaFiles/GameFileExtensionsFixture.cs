@@ -71,7 +71,7 @@ namespace NzbDrone.Core.Test.MediaFiles
                 .With(f => f.RelativePath = string.Empty)
                 .Build();
 
-            gameFile.IsFolder().Should().BeTrue();
+            gameFile.IsFolder(_game).Should().BeTrue();
         }
 
         [Test]
@@ -81,7 +81,7 @@ namespace NzbDrone.Core.Test.MediaFiles
                 .With(f => f.RelativePath = null)
                 .Build();
 
-            gameFile.IsFolder().Should().BeTrue();
+            gameFile.IsFolder(_game).Should().BeTrue();
         }
 
         [Test]
@@ -91,7 +91,7 @@ namespace NzbDrone.Core.Test.MediaFiles
                 .With(f => f.RelativePath = "Game.exe")
                 .Build();
 
-            gameFile.IsFolder().Should().BeFalse();
+            gameFile.IsFolder(_game).Should().BeFalse();
         }
 
         [Test]
@@ -102,7 +102,7 @@ namespace NzbDrone.Core.Test.MediaFiles
                 .Build();
 
             // Whitespace-only is treated as empty/folder
-            gameFile.IsFolder().Should().BeTrue();
+            gameFile.IsFolder(_game).Should().BeTrue();
         }
 
         [Test]

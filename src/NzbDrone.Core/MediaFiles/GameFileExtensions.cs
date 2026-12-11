@@ -61,6 +61,8 @@ namespace NzbDrone.Core.MediaFiles
         /// them (an old database reaches a new image long before anyone migrates
         /// anything). A subfolder unit — Updates/&lt;version&gt;, DLC/&lt;name&gt; — never
         /// collides because it always carries a separator.
+        /// The Game is a required argument: a record read from the database has
+        /// none attached, and without it the folder name cannot be recognised.
         /// </remarks>
         public static bool IsFolder(this GameFile gameFile, Game game)
         {
@@ -94,15 +96,6 @@ namespace NzbDrone.Core.MediaFiles
         public static bool HasRenameableExtension(this GameFile gameFile)
         {
             return Path.GetExtension(gameFile.RelativePath).IsNotNullOrWhiteSpace();
-        }
-
-        /// <summary>
-        /// Returns true if this GameFile represents a folder, using the Game
-        /// already attached to it.
-        /// </summary>
-        public static bool IsFolder(this GameFile gameFile)
-        {
-            return gameFile.IsFolder(gameFile.Game);
         }
 
         /// <summary>

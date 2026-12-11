@@ -42,7 +42,7 @@ namespace NzbDrone.Core.MediaFiles
                 try
                 {
                     // For folder-based GameFiles (RelativePath is empty), check if folder has content
-                    if (gameFile.IsFolder())
+                    if (gameFile.IsFolder(game))
                     {
                         var folderHasContent = _diskProvider.FolderExists(game.Path) &&
                                                _diskProvider.GetFiles(game.Path, true).Any();

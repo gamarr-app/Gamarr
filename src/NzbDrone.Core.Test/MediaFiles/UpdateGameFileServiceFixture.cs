@@ -67,5 +67,26 @@ namespace NzbDrone.Core.Test.MediaFiles
 
             ExceptionVerification.ExpectedWarns(1);
         }
+
+        [TestCase("Hades")]
+        [TestCase("Updates/1.0.2")]
+        public void should_skip_records_that_are_folders(string relativePath)
+        {
+            // As read from the database: no Game attached to the file record.
+            var folder = new GameFile { Id = 3, GameId = _game.Id, RelativePath = relativePath };
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Setup(s => s.GetFilesByGame(_game.Id))
+                  .Returns(new List<GameFile> { folder });
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.FolderExists(folder.GetPath(_game)))
+                  .Returns(true);
+
+            Subject.Handle(new GameScannedEvent(_game, new List<string>()));
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Verify(s => s.FileGetLastWrite(It.IsAny<string>()), Times.Never());
+        }
     }
 }
