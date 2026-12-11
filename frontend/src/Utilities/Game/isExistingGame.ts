@@ -1,4 +1,7 @@
-import platformOptions from 'Game/platformOptions';
+import platformOptions, {
+  findUnambiguousPlatform,
+  isPlatformed,
+} from 'Game/platformOptions';
 
 /**
  * Identity helpers for comparing a game against the library.
@@ -30,9 +33,6 @@ export interface PlatformIdentity extends GameIdentity {
 export interface PlatformFamilyHolder {
   family?: string;
 }
-
-const isPlatformed = (platform?: string): platform is string =>
-  !!platform && platform !== 'unknown';
 
 /**
  * True when the game carries an id we can actually compare on. A game with
@@ -338,11 +338,5 @@ export function getImportPlatform(
     return fromPath;
   }
 
-  const families = [
-    ...new Set(
-      (game?.platforms ?? []).map((p) => p.family).filter(isPlatformed)
-    ),
-  ];
-
-  return families.length === 1 ? families[0] : undefined;
+  return findUnambiguousPlatform(game?.platforms);
 }

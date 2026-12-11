@@ -13,6 +13,7 @@ import GameLanguages from 'Game/GameLanguages';
 import GameQuality from 'Game/GameQuality';
 import IndexerFlags from 'Game/IndexerFlags';
 import platformLabel from 'Game/platformLabel';
+import { isPlatformed } from 'Game/platformOptions';
 import { icons, kinds, tooltipPositions } from 'Helpers/Props';
 import SelectGameModal from 'InteractiveImport/Game/SelectGameModal';
 import SelectIndexerFlagsModal from 'InteractiveImport/IndexerFlags/SelectIndexerFlagsModal';
@@ -299,10 +300,9 @@ function InteractiveImportRow(props: InteractiveImportRowProps) {
   let gameTitle = '';
 
   if (game) {
-    gameTitle =
-      game.platform && game.platform !== 'unknown'
-        ? `${game.title} (${platformLabel(game.platform)})`
-        : game.title;
+    gameTitle = isPlatformed(game.platform)
+      ? `${game.title} (${platformLabel(game.platform)})`
+      : game.title;
   }
 
   const showGamePlaceholder = isSelected && !game;

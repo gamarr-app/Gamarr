@@ -3,7 +3,10 @@ import { useDispatch, useSelector } from 'react-redux';
 import { createSelector } from 'reselect';
 import { Error } from 'App/State/AppSectionState';
 import { GamePlatform, Image } from 'Game/Game';
-import platformOptions, { getUnambiguousPlatform } from 'Game/platformOptions';
+import platformOptions, {
+  getUnambiguousPlatform,
+  isPlatformed,
+} from 'Game/platformOptions';
 import usePrevious from 'Helpers/Hooks/usePrevious';
 import {
   addGame,
@@ -212,7 +215,7 @@ function AddNewGameModalContentConnector(
   // The platform the user picked wins over the one derived from metadata,
   // which is the same precedence AddGameService applies server side.
   const effectivePlatform =
-    platform?.value && platform.value !== 'unknown'
+    platform?.value && isPlatformed(platform.value)
       ? platform.value
       : getUnambiguousPlatform(platforms);
 
