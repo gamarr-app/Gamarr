@@ -86,27 +86,7 @@ namespace NzbDrone.Core.MediaFiles
             // path is a file, so it needs the folder destination too.
             var isFolderDestination = isFolder || IsWholeArchiveExtraction(localGame);
 
-            string destinationPath;
-            if (isFolderDestination)
-            {
-                // For folders, move contents into game.Path — or, when an
-                // import subfolder is set (update-alongside imports), into
-                // that subfolder of the game folder.
-                destinationPath = localGame.ImportSubfolder.IsNotNullOrWhiteSpace()
-                    ? Path.Combine(localGame.Game.Path, localGame.ImportSubfolder)
-                    : localGame.Game.Path;
-
-                // Guards against recreating the game folder on the local OS disk
-                // when the root folder (NAS/external mount) is missing, and
-                // publishes GameFolderCreatedEvent for new folders.
-                EnsureGameFolder(gameFile, localGame, destinationPath);
-            }
-            else
-            {
-                var newFileName = BuildImportFileName(gameFile, localGame);
-                destinationPath = _buildFileNames.BuildFilePath(localGame.Game, newFileName, GetDestinationExtension(localGame));
-                EnsureGameFolder(gameFile, localGame, destinationPath);
-            }
+            var destinationPath = ResolveImportDestination(gameFile, localGame, isFolderDestination);
 
             _logger.Debug("Moving game {0}: {1} to {2}", isFolderDestination ? "folder" : "file", sourcePath, destinationPath);
 
@@ -121,23 +101,7 @@ namespace NzbDrone.Core.MediaFiles
             // Same file-source-but-folder-destination case as the move path.
             var isFolderDestination = isFolder || IsWholeArchiveExtraction(localGame);
 
-            string destinationPath;
-            if (isFolderDestination)
-            {
-                // Same subfolder routing as the move path.
-                destinationPath = localGame.ImportSubfolder.IsNotNullOrWhiteSpace()
-                    ? Path.Combine(localGame.Game.Path, localGame.ImportSubfolder)
-                    : localGame.Game.Path;
-
-                // Same unmounted-root-folder guard as the move path.
-                EnsureGameFolder(gameFile, localGame, destinationPath);
-            }
-            else
-            {
-                var newFileName = BuildImportFileName(gameFile, localGame);
-                destinationPath = _buildFileNames.BuildFilePath(localGame.Game, newFileName, GetDestinationExtension(localGame));
-                EnsureGameFolder(gameFile, localGame, destinationPath);
-            }
+            var destinationPath = ResolveImportDestination(gameFile, localGame, isFolderDestination);
 
             if (_configService.CopyUsingHardlinks && !isFolder && localGame.ArchiveInspection == null)
             {
@@ -158,6 +122,34 @@ namespace NzbDrone.Core.MediaFiles
 
             _logger.Debug("Copying game {0}: {1} to {2}", isFolderDestination ? "folder" : "file", sourcePath, destinationPath);
             return TransferGamePath(gameFile, localGame.Game, sourcePath, destinationPath, TransferMode.Copy, isFolder, localGame);
+        }
+
+        // Where an import lands, whether it is moved or copied. For a folder, the
+        // contents go into game.Path, or, when an import subfolder is set
+        // (update-alongside imports), into that subfolder of the game folder. A file
+        // is named by the naming format. Either way the game folder is guarded
+        // against being recreated on the local OS disk when the root folder
+        // (NAS/external mount) is missing, and GameFolderCreatedEvent is published
+        // for new folders.
+        private string ResolveImportDestination(GameFile gameFile, LocalGame localGame, bool isFolderDestination)
+        {
+            string destinationPath;
+
+            if (isFolderDestination)
+            {
+                destinationPath = localGame.ImportSubfolder.IsNotNullOrWhiteSpace()
+                    ? Path.Combine(localGame.Game.Path, localGame.ImportSubfolder)
+                    : localGame.Game.Path;
+            }
+            else
+            {
+                var newFileName = BuildImportFileName(gameFile, localGame);
+                destinationPath = _buildFileNames.BuildFilePath(localGame.Game, newFileName, GetDestinationExtension(localGame));
+            }
+
+            EnsureGameFolder(gameFile, localGame, destinationPath);
+
+            return destinationPath;
         }
 
         // A release that imports alongside the base game (update, DLC) can have
