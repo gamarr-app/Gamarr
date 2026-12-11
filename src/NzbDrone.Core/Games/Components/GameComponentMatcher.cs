@@ -3,6 +3,7 @@ using System.Linq;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.IndexerSearch.Definitions;
 using NzbDrone.Core.Parser;
+using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.Games.Components
 {
@@ -43,6 +44,23 @@ namespace NzbDrone.Core.Games.Components
             }
 
             return RemainderMatches(releaseTitle, componentTitle, gameTitle);
+        }
+
+        // Whether a parsed release is for this DLC slot. The release's own title and
+        // the game title the parser read out of it are both evidence: either one
+        // naming the slot is enough, which is what the monitored check, the per-slot
+        // quality profile and a slot's own search all need to agree on.
+        public static bool RemoteGameMatchesDlcSlot(RemoteGame remoteGame, GameComponent slot)
+        {
+            if (remoteGame == null || slot == null)
+            {
+                return false;
+            }
+
+            var gameTitle = remoteGame.Game?.Title;
+
+            return ReleaseMatchesDlcTitle(remoteGame.Release?.Title, slot.Title, gameTitle) ||
+                   ReleaseMatchesDlcTitle(remoteGame.ParsedGameInfo?.PrimaryGameTitle, slot.Title, gameTitle);
         }
 
         /// <summary>

@@ -66,11 +66,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
                                             .Where(c => c.ComponentType == GameComponentType.Dlc)
                                             .ToList();
 
-            var gameTitle = subject.Game.Title;
-
-            var matching = dlcSlots.FirstOrDefault(c =>
-                GameComponentMatcher.ReleaseMatchesDlcTitle(subject.Release.Title, c.Title, gameTitle) ||
-                GameComponentMatcher.ReleaseMatchesDlcTitle(subject.ParsedGameInfo.PrimaryGameTitle, c.Title, gameTitle));
+            var matching = dlcSlots.FirstOrDefault(c => GameComponentMatcher.RemoteGameMatchesDlcSlot(subject, c));
 
             if (matching == null)
             {

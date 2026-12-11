@@ -197,8 +197,7 @@ namespace NzbDrone.Core.DecisionEngine
 
             var slot = slots.FirstOrDefault(c => c.ComponentType == GameComponentType.Dlc &&
                                                  c.QualityProfileId > 0 &&
-                                                 (GameComponentMatcher.ReleaseMatchesDlcTitle(remoteGame.Release.Title, c.Title, remoteGame.Game?.Title) ||
-                                                  GameComponentMatcher.ReleaseMatchesDlcTitle(remoteGame.ParsedGameInfo.PrimaryGameTitle, c.Title, remoteGame.Game?.Title)));
+                                                 GameComponentMatcher.RemoteGameMatchesDlcSlot(remoteGame, c));
 
             if (slot == null)
             {

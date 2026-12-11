@@ -77,5 +77,26 @@ namespace NzbDrone.Core.Test.IndexerSearchTests
 
             result.Should().BeEmpty();
         }
+
+        [Test]
+        public void dlc_component_should_match_a_release_whose_parsed_title_names_the_slot()
+        {
+            // The same evidence the monitored check accepts: the release name does not carry
+            // the slot's name, but the title the parser read out of it does.
+            var decision = new DownloadDecision(new RemoteGame
+            {
+                Release = new ReleaseInfo { Title = "HDS-GRP" },
+                ParsedGameInfo = new ParsedGameInfo
+                {
+                    ContentType = ReleaseContentType.DlcOnly,
+                    GameTitles = new List<string> { "Hades The Blood Price" }
+                }
+            });
+
+            var component = new GameComponent { ComponentType = GameComponentType.Dlc, Key = "igdb:111", Title = "The Blood Price" };
+
+            GameSearchService.FilterDecisionsToComponent(new List<DownloadDecision> { decision }, component)
+                             .Should().ContainSingle();
+        }
     }
 }
