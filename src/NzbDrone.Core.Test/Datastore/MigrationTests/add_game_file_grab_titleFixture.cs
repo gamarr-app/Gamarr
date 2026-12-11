@@ -32,7 +32,7 @@ namespace NzbDrone.Core.Test.Datastore.MigrationTests
             });
         }
 
-        private static void AddHistory(add_game_file_grab_title m,int eventType, int gameId, string downloadId, string sourceTitle, string data = "{}")
+        private static void AddHistory(add_game_file_grab_title m, int eventType, int gameId, string downloadId, string sourceTitle, string data = "{}")
         {
             m.Insert.IntoTable("History").Row(new
             {

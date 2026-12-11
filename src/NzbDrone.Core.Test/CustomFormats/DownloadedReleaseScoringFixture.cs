@@ -168,7 +168,7 @@ namespace NzbDrone.Core.Test.CustomFormats
             var grabbed = Subject.ParseCustomFormat(GivenRelease(P2PTitle), 1000);
             var homeRip = Subject.ParseCustomFormat(GivenRelease(HomeRipTitle), 1000);
 
-            _profile.CalculateCustomFormatScore(grabbed).Should().BeGreaterOrEqualTo(1000);
+            _profile.CalculateCustomFormatScore(grabbed).Should().BeGreaterThanOrEqualTo(1000);
             _profile.CalculateCustomFormatScore(homeRip).Should().Be(1000);
 
             var imported = Subject.ParseCustomFormat(GivenImportedFile(P2PTitle), _game);
