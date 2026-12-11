@@ -111,12 +111,13 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.RTorrentTests
             VerifyCompleted(item);
         }
 
-        [Test]
-        public void RemoveItem_should_not_throw_when_torrent_is_not_in_rtorrent()
+        [TestCase("Could not find info-hash.")]
+        [TestCase("invalid parameters: info-hash not found")]
+        public void RemoveItem_should_not_throw_when_torrent_is_not_in_rtorrent(string faultString)
         {
             Mocker.GetMock<IRTorrentProxy>()
                   .Setup(s => s.RemoveTorrent(It.IsAny<string>(), It.IsAny<RTorrentSettings>()))
-                  .Throws(new RTorrentException(-501, "Could not find info-hash."));
+                  .Throws(new RTorrentException(-501, faultString));
 
             Subject.RemoveItem(new DownloadClientItem { DownloadId = "HASH" }, false);
 
