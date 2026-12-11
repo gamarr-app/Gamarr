@@ -4,6 +4,7 @@ using System.Linq;
 using FluentAssertions;
 using Moq;
 using NUnit.Framework;
+using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.Clients;
 using NzbDrone.Core.Download.TrackedDownloads;
@@ -24,6 +25,10 @@ namespace NzbDrone.Api.Test.v3.Queue
         {
             _downloadClient = new Mock<IDownloadClient>();
             _tracked = new Dictionary<int, TrackedDownload>();
+
+            Mocker.GetMock<ICustomFormatService>()
+                  .Setup(s => s.All())
+                  .Returns(new List<CustomFormat>());
 
             Mocker.GetMock<IProvideDownloadClient>()
                   .Setup(s => s.Get(1))
