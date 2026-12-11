@@ -46,7 +46,7 @@ namespace NzbDrone.Core.Games
                 return null;
             }
 
-            return Single(games.Where(g => g.Platform is PlatformFamily.PC or PlatformFamily.Linux or PlatformFamily.Mac)) ??
+            return Single(games.Where(g => GamePlatform.IsPcFamily(g.Platform))) ??
                    Single(games.Where(g => g.Platform == PlatformFamily.Unknown));
         }
 

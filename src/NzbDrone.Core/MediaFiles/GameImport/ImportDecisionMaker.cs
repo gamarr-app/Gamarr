@@ -187,10 +187,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport
                 return true;
             }
 
-            return game.Platform is PlatformFamily.Unknown
-                or PlatformFamily.PC
-                or PlatformFamily.Linux
-                or PlatformFamily.Mac;
+            return game.Platform == PlatformFamily.Unknown || GamePlatform.IsPcFamily(game.Platform);
         }
 
         public ImportDecision GetDecision(LocalGame localGame, DownloadClientItem downloadClientItem)

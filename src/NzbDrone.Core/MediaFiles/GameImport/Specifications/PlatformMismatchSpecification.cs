@@ -105,12 +105,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
             // goes; the entry says which one it wants and a mismatch within the
             // family is not data loss.
             return GamePlatform.PlatformMatches(gamePlatform, releasePlatform) ||
-                   (IsPcFamily(gamePlatform) && IsPcFamily(releasePlatform));
-        }
-
-        private static bool IsPcFamily(PlatformFamily platform)
-        {
-            return platform is PlatformFamily.PC or PlatformFamily.Linux or PlatformFamily.Mac;
+                   (GamePlatform.IsPcFamily(gamePlatform) && GamePlatform.IsPcFamily(releasePlatform));
         }
     }
 }

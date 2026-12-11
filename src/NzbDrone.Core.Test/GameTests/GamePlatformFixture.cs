@@ -128,5 +128,17 @@ namespace NzbDrone.Core.Test.GameTests
             GamePlatform.UnambiguousFamily(null).Should().Be(PlatformFamily.Unknown);
             GamePlatform.UnambiguousFamily(new List<GamePlatform>()).Should().Be(PlatformFamily.Unknown);
         }
+
+        [TestCase(PlatformFamily.PC, true)]
+        [TestCase(PlatformFamily.Linux, true)]
+        [TestCase(PlatformFamily.Mac, true)]
+        [TestCase(PlatformFamily.Unknown, false)]
+        [TestCase(PlatformFamily.PlayStation, false)]
+        [TestCase(PlatformFamily.NintendoSwitch, false)]
+        [TestCase(PlatformFamily.Mobile, false)]
+        public void should_treat_windows_linux_and_mac_as_the_pc_family(PlatformFamily platform, bool expected)
+        {
+            GamePlatform.IsPcFamily(platform).Should().Be(expected);
+        }
     }
 }

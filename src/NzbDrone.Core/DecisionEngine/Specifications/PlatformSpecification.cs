@@ -56,7 +56,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
                     return DownloadSpecDecision.Accept();
                 }
 
-                var isPcFamily = gamePlatform is PlatformFamily.PC or PlatformFamily.Linux or PlatformFamily.Mac;
+                var isPcFamily = GamePlatform.IsPcFamily(gamePlatform);
 
                 if (releasePlatform == PlatformFamily.Unknown && isPcFamily)
                 {

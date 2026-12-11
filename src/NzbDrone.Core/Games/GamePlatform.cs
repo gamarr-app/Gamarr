@@ -184,6 +184,17 @@ namespace NzbDrone.Core.Games
                 PlatformFamily.NintendoPokemonMini;
         }
 
+        /// <summary>
+        /// Windows, Linux and macOS. A release for one of them is a "PC" release,
+        /// and scene PC releases rarely carry a platform token at all.
+        /// </summary>
+        public static bool IsPcFamily(PlatformFamily platform)
+        {
+            return platform is PlatformFamily.PC or
+                PlatformFamily.Linux or
+                PlatformFamily.Mac;
+        }
+
         public static bool IsPlayStationFamily(PlatformFamily platform)
         {
             return platform is PlatformFamily.PlayStation or
