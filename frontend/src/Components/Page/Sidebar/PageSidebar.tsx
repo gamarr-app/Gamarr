@@ -239,10 +239,9 @@ function PageSidebar({ isSidebarVisible, isSmallScreen }: PageSidebarProps) {
     height: `${window.innerHeight - HEADER_HEIGHT}px`,
   });
 
-  const urlBase = window.Gamarr.urlBase;
-  const pathname = urlBase
-    ? location.pathname.substr(urlBase.length) || '/'
-    : location.pathname;
+  // The router has the URL base as its basename, so this pathname is already
+  // relative to it.
+  const pathname = location.pathname;
 
   const activeParent = useMemo(() => {
     const activeLink = LINKS.find((link) => {

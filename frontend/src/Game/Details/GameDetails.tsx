@@ -66,7 +66,6 @@ import sortByProp from 'Utilities/Array/sortByProp';
 import { findCommand, isCommandExecuting } from 'Utilities/Command';
 import formatRuntime from 'Utilities/Date/formatRuntime';
 import { getUncoveredPlatforms } from 'Utilities/Game/isExistingGame';
-import getPathWithUrlBase from 'Utilities/getPathWithUrlBase';
 import formatBytes from 'Utilities/Number/formatBytes';
 import {
   registerPagePopulator,
@@ -391,13 +390,13 @@ function GameDetails({ gameId }: GameDetailsProps) {
         currentTouch - touchStart.current > 100 &&
         previousGame !== undefined
       ) {
-        navigate(getPathWithUrlBase(`/game/${previousGame.titleSlug}`));
+        navigate(`/game/${previousGame.titleSlug}`);
       } else if (
         currentTouch < touchStart.current &&
         touchStart.current - currentTouch > 100 &&
         nextGame !== undefined
       ) {
-        navigate(getPathWithUrlBase(`/game/${nextGame.titleSlug}`));
+        navigate(`/game/${nextGame.titleSlug}`);
       }
 
       touchStart.current = null;
@@ -430,11 +429,11 @@ function GameDetails({ gameId }: GameDetailsProps) {
 
       if (event.composedPath && event.composedPath().length === 4) {
         if (event.key === 'ArrowLeft' && previousGame !== undefined) {
-          navigate(getPathWithUrlBase(`/game/${previousGame.titleSlug}`));
+          navigate(`/game/${previousGame.titleSlug}`);
         }
 
         if (event.key === 'ArrowRight' && nextGame !== undefined) {
-          navigate(getPathWithUrlBase(`/game/${nextGame.titleSlug}`));
+          navigate(`/game/${nextGame.titleSlug}`);
         }
       }
     },

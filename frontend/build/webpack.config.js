@@ -94,6 +94,13 @@ module.exports = (env) => {
     },
 
     optimization: {
+      // webpack's built-in HTML minimizer rewrites index.html with every
+      // attribute quote dropped (src=/index-abc.js). The backend rewrites the
+      // asset URLs of that file to add the URL base, so leave the quoting alone:
+      // html-webpack-plugin still minifies it, and keeps the quotes.
+      minimizeOptions: {
+        html: false,
+      },
       moduleIds: 'deterministic',
       chunkIds: isProduction ? 'deterministic' : 'named',
       splitChunks: {

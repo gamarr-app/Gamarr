@@ -11,7 +11,6 @@ import GamePoster from 'Game/GamePoster';
 import useGame from 'Game/useGame';
 import { icons } from 'Helpers/Props';
 import createAjaxRequest from 'Utilities/createAjaxRequest';
-import getPathWithUrlBase from 'Utilities/getPathWithUrlBase';
 import translate from 'Utilities/String/translate';
 import styles from './RecommendationsList.css';
 
@@ -199,7 +198,7 @@ function RecommendationsList({ gameId }: RecommendationsListProps) {
               <Link
                 key={rec.id}
                 className={styles.card}
-                to={getPathWithUrlBase(`/game/${rec.titleSlug}`)}
+                to={`/game/${rec.titleSlug}`}
               >
                 <GamePoster
                   className={styles.poster}
@@ -243,11 +242,11 @@ function RecommendationsList({ gameId }: RecommendationsListProps) {
                   ext.source === 'rawg' ? ext.rawgId : ext.igdbId
                 }`}
                 className={styles.card}
-                to={getPathWithUrlBase(
+                to={
                   ext.source === 'rawg' && ext.rawgId
                     ? `/add/new?term=rawg:${ext.rawgId}`
                     : `/add/new?term=igdb:${ext.igdbId}`
-                )}
+                }
               >
                 <GamePoster
                   className={styles.poster}

@@ -11,7 +11,6 @@ import GamePoster from 'Game/GamePoster';
 import useGame from 'Game/useGame';
 import { icons } from 'Helpers/Props';
 import { toggleGameMonitored } from 'Store/Actions/gameActions';
-import getPathWithUrlBase from 'Utilities/getPathWithUrlBase';
 import translate from 'Utilities/String/translate';
 import styles from './DlcList.css';
 
@@ -117,7 +116,7 @@ function DlcList({ gameId }: DlcListProps) {
           <div className={styles.dlcGrid}>
             <Link
               className={styles.dlcCard}
-              to={getPathWithUrlBase(`/game/${parentGame.titleSlug}`)}
+              to={`/game/${parentGame.titleSlug}`}
             >
               <GamePoster
                 className={styles.dlcPoster}
@@ -199,7 +198,7 @@ function DlcList({ gameId }: DlcListProps) {
               <Link
                 key={dlc.id}
                 className={styles.dlcCard}
-                to={getPathWithUrlBase(`/game/${dlc.titleSlug}`)}
+                to={`/game/${dlc.titleSlug}`}
               >
                 <GamePoster
                   className={styles.dlcPoster}
@@ -276,9 +275,7 @@ function DlcList({ gameId }: DlcListProps) {
           <div className={styles.blankpad}>
             <Link
               className={styles.parentLink}
-              to={getPathWithUrlBase(
-                `/add/new?term=${encodeURIComponent(searchTerm)}`
-              )}
+              to={`/add/new?term=${encodeURIComponent(searchTerm)}`}
             >
               {displayText}
             </Link>

@@ -11,7 +11,14 @@ namespace Gamarr.Http.Frontend.Mappers
     {
         private readonly IDiskProvider _diskProvider;
         private readonly Lazy<ICacheBreakerProvider> _cacheBreakProviderFactory;
-        private static readonly Regex ReplaceRegex = new Regex(@"(?:(?<attribute>href|src)=\"")(?<path>.*?(?<extension>css|js|png|ico|ics|svg|json))(?:\"")(?:\s(?<nohash>data-no-hash))?", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // Matches a href/src attribute pointing at one of our assets. The value is
+        // either quoted ("..." or '...') or bare (href=/Content/styles.css), because
+        // an HTML minifier is free to drop the quotes and the rewrite must not depend
+        // on it: a missed attribute keeps its root-relative URL and ignores UrlBase.
+        private static readonly Regex ReplaceRegex = new Regex(
+            @"(?<attribute>href|src)=(?:(?<quote>[""'])(?<path>.*?(?<extension>css|js|png|ico|ics|svg|json))\k<quote>|(?<path>[^\s""'=<>`]*?\.(?<extension>css|js|png|ico|ics|svg|json))(?=[\s>]))(?:\s(?<nohash>data-no-hash))?",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private string _generatedContent;
 

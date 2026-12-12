@@ -23,7 +23,7 @@ function GameDetailsPage() {
       previousIndex !== -1 &&
       previousIndex !== undefined
     ) {
-      navigate(`${window.Gamarr.urlBase}/`);
+      navigate('/');
     }
   }, [gameIndex, previousIndex, navigate]);
 
