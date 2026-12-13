@@ -153,14 +153,16 @@ namespace NzbDrone.Core.Tags
 
         public Tag Add(Tag tag)
         {
+            // Normalise before the lookup, not after: looking up "Retro" missed the
+            // stored "retro" and the insert then hit the unique index.
+            tag.Label = tag.Label.ToLowerInvariant();
+
             var existingTag = _repo.FindByLabel(tag.Label);
 
             if (existingTag != null)
             {
                 return existingTag;
             }
-
-            tag.Label = tag.Label.ToLowerInvariant();
 
             _repo.Insert(tag);
             _eventAggregator.PublishEvent(new TagsUpdatedEvent());

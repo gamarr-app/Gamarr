@@ -32,9 +32,13 @@ namespace NzbDrone.Core.Tags
             return model;
         }
 
+        // Labels are stored lower-cased (TagService.Add/Update), so the lookup is
+        // too: comparing the caller's casing missed "Retro" when "retro" existed.
         public Tag FindByLabel(string label)
         {
-            return Query(x => x.Label == label).SingleOrDefault();
+            var normalized = label.ToLowerInvariant();
+
+            return Query(x => x.Label == normalized).SingleOrDefault();
         }
 
         public List<Tag> GetTags(HashSet<int> tagIds)

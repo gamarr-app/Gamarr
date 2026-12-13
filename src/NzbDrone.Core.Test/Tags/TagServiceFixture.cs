@@ -126,6 +126,21 @@ namespace NzbDrone.Core.Test.Tags
         }
 
         [Test]
+        public void should_return_existing_tag_when_adding_label_in_another_case()
+        {
+            Mocker.GetMock<ITagRepository>()
+                  .Setup(s => s.FindByLabel("test-tag"))
+                  .Returns(_tag);
+
+            var result = Subject.Add(new Tag { Label = "Test-Tag" });
+
+            result.Should().BeSameAs(_tag);
+
+            Mocker.GetMock<ITagRepository>()
+                  .Verify(s => s.Insert(It.IsAny<Tag>()), Times.Never());
+        }
+
+        [Test]
         public void should_update_tag()
         {
             Subject.Update(_tag);
