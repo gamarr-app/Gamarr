@@ -5,6 +5,11 @@ import platformOptions, {
   isPlatformed,
 } from './platformOptions';
 
+jest.mock('Utilities/String/translate', () => ({
+  __esModule: true,
+  default: (key: string) => key,
+}));
+
 describe('isPlatformed', () => {
   it('is false for "any platform" in every spelling', () => {
     expect(isPlatformed(undefined)).toBe(false);

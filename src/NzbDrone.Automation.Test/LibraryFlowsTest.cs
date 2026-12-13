@@ -85,11 +85,12 @@ namespace NzbDrone.Automation.Test
             await Expect(Page.Locator("div[title='Portal 2']")).ToHaveCountAsync(1);
             await Expect(Page.Locator("div[title='Half-Life 2']")).ToHaveCountAsync(1);
 
-            // Two library entries, one card, one status chip per platform.
+            // Two library entries, one card, one status chip per platform. The chip
+            // shows the short name; its tooltip names the platform in full.
             var eldenRing = Page.Locator("div[title='Elden Ring']");
             await Expect(eldenRing).ToHaveCountAsync(1);
-            await Expect(eldenRing.Locator("a[title^='PC:']")).ToHaveCountAsync(1);
-            await Expect(eldenRing.Locator("a[title^='PS:']")).ToHaveCountAsync(1);
+            await Expect(eldenRing.Locator("a[title^='PC (Windows):']")).ToHaveCountAsync(1);
+            await Expect(eldenRing.Locator("a[title^='PlayStation:']")).ToHaveCountAsync(1);
 
             await TakeScreenshotAsync("index_posters");
         }
