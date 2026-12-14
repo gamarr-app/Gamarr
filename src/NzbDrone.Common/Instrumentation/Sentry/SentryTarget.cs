@@ -46,7 +46,11 @@ namespace NzbDrone.Common.Instrumentation.Sentry
             PostgresErrorCodes.OutOfMemory,
             PostgresErrorCodes.TooManyConnections,
             PostgresErrorCodes.DiskFull,
-            PostgresErrorCodes.ProgramLimitExceeded
+            PostgresErrorCodes.ProgramLimitExceeded,
+
+            // Wrong or missing credentials for the user's own Postgres server
+            PostgresErrorCodes.InvalidPassword,
+            PostgresErrorCodes.InvalidAuthorizationSpecification
         };
 
         // Exceptions defined in assemblies Common cannot reference (Core, Host,
@@ -57,6 +61,11 @@ namespace NzbDrone.Common.Instrumentation.Sentry
         {
             // Core: filter people stuck in boot loops
             "CorruptDatabaseException",
+
+            // Core: the user's Postgres server is unreachable, rejected the credentials
+            // (including no password set) or lacks the configured database. Fixed in
+            // config.xml / GAMARR__POSTGRES__*, and the message says which key.
+            "PostgresConnectionException",
 
             // Kestrel (not referenced by Common): the configured port is already
             // taken (a second instance, an unrelated app on 6767, or a container

@@ -16,6 +16,7 @@ using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Common.Exceptions;
 using NzbDrone.Common.Http;
 using NzbDrone.Common.Instrumentation.Sentry;
+using NzbDrone.Core.Datastore;
 using NzbDrone.Test.Common;
 
 namespace NzbDrone.Common.Test.InstrumentationTests
@@ -295,6 +296,32 @@ namespace NzbDrone.Common.Test.InstrumentationTests
         {
             var ex = new GamarrStartupException("Something else broke");
             _subject.IsSentryMessage(GivenLogEvent(LogLevel.Fatal, ex, "test")).Should().BeTrue();
+        }
+
+        [Test]
+        public void should_filter_event_for_postgres_connection_exception_by_type_name()
+        {
+            // The type lives in Core, so SentryTarget can only match it by name.
+            var ex = new PostgresConnectionException("Gamarr failed to start: wrong password", new NpgsqlException("No password has been provided"));
+
+            _subject.IsSentryMessage(GivenLogEvent(LogLevel.Fatal, ex, "test")).Should().BeFalse();
+        }
+
+        [TestCase(PostgresErrorCodes.InvalidPassword)]
+        [TestCase(PostgresErrorCodes.InvalidAuthorizationSpecification)]
+        public void should_filter_event_for_postgres_bad_credentials(string sqlState)
+        {
+            var ex = new PostgresException("password authentication failed", "FATAL", "FATAL", sqlState);
+
+            _subject.IsSentryMessage(GivenLogEvent(LogLevel.Error, ex, "test")).Should().BeFalse();
+        }
+
+        [Test]
+        public void should_not_filter_event_for_other_postgres_errors()
+        {
+            var ex = new PostgresException("syntax error", "ERROR", "ERROR", PostgresErrorCodes.SyntaxError);
+
+            _subject.IsSentryMessage(GivenLogEvent(LogLevel.Error, ex, "test")).Should().BeTrue();
         }
 
         [Test]
