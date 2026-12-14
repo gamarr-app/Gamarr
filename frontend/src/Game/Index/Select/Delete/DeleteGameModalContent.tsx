@@ -160,11 +160,11 @@ function DeleteGameModalContent(props: DeleteGameModalContentProps) {
         </div>
 
         <ul>
-          {games.map(({ title, path, statistics = {} }) => {
+          {games.map(({ id, title, path, statistics = {} }) => {
             const { gameFileCount = 0, sizeOnDisk = 0 } = statistics;
 
             return (
-              <li key={title}>
+              <li key={id}>
                 <span>{title}</span>
 
                 {deleteFiles && (

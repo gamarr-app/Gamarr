@@ -30,7 +30,7 @@ function OrganizeGamesModalContent(props: OrganizeGamesModalContentProps) {
   const dispatch = useDispatch();
 
   const gameTitles = useMemo(() => {
-    const game = gameIds.reduce((acc: Game[], id) => {
+    const games = gameIds.reduce((acc: Game[], id) => {
       const s = allGames.find((s) => s.id === id);
 
       if (s) {
@@ -40,9 +40,9 @@ function OrganizeGamesModalContent(props: OrganizeGamesModalContentProps) {
       return acc;
     }, []);
 
-    const sorted = orderBy(game, ['sortTitle']);
+    const sorted = orderBy(games, ['sortTitle']);
 
-    return sorted.map((s) => s.title);
+    return sorted.map(({ id, title }) => ({ id, title }));
   }, [gameIds, allGames]);
 
   const onOrganizePress = useCallback(() => {
@@ -71,8 +71,8 @@ function OrganizeGamesModalContent(props: OrganizeGamesModalContentProps) {
         </div>
 
         <ul>
-          {gameTitles.map((title) => {
-            return <li key={title}>{title}</li>;
+          {gameTitles.map(({ id, title }) => {
+            return <li key={id}>{title}</li>;
           })}
         </ul>
       </ModalBody>
