@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
@@ -38,7 +39,7 @@ namespace NzbDrone.Core.Datastore
             _gotConcreteValue = true;
             _paramCount++;
             var name = _paramNamePrefix + "_P" + _paramCount;
-            Parameters.Add(name, value, dbType);
+            Parameters.Add(name, NormalizeEnumerable(value), dbType);
             return '@' + name;
         }
 
@@ -332,10 +333,10 @@ namespace NzbDrone.Core.Datastore
                 throw new NotSupportedException("Unexpected form of Contains expression");
             }
 
-            // hardcode the integer list if it exists to bypass parameter limit
-            if (item.Type == typeof(int) && TryGetRightValue(list, out var value) && value is IEnumerable<int> ints)
+            // hardcode the integer (or enum, stored as integer) list if it exists to bypass parameter limit
+            if ((item.Type == typeof(int) || item.Type.IsEnum) && TryGetRightValue(list, out var value) && value is IEnumerable values and not string)
             {
-                var items = ints.ToList();
+                var items = values.Cast<object>().Select(v => Convert.ToInt64(v)).ToList();
 
                 if (items.Count == 0)
                 {
@@ -426,6 +427,40 @@ namespace NzbDrone.Core.Datastore
             }
 
             return sql;
+        }
+
+        // Npgsql can only write arrays or IList<T> for a collection parameter (not HashSet<T> or
+        // lazy sequences), and enums are stored as their underlying integer, so materialize every
+        // collection to an array of the underlying type. All parameter paths go through AddParameter.
+        private static object NormalizeEnumerable(object value)
+        {
+            if (value == null || value is string || value is byte[] || value is not IEnumerable source)
+            {
+                return value;
+            }
+
+            var elementType = value.GetType().GetInterfaces()
+                .Concat(new[] { value.GetType() })
+                .Where(t => t.IsGenericType && t.GetGenericTypeDefinition() == typeof(IEnumerable<>))
+                .Select(t => t.GetGenericArguments()[0])
+                .FirstOrDefault();
+
+            if (elementType == null)
+            {
+                return value;
+            }
+
+            var targetType = elementType.IsEnum ? Enum.GetUnderlyingType(elementType) : elementType;
+            var items = source.Cast<object>().ToList();
+            var array = Array.CreateInstance(targetType, items.Count);
+
+            for (var i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                array.SetValue(elementType.IsEnum && item != null ? Convert.ChangeType(item, targetType) : item, i);
+            }
+
+            return array;
         }
     }
 }

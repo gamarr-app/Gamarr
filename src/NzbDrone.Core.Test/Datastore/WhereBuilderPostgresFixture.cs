@@ -196,7 +196,8 @@ namespace NzbDrone.Core.Test.Datastore
             var allowed = new List<GameStatusType> { GameStatusType.Announced, GameStatusType.EarlyAccess };
             _subject = WhereMeta(x => allowed.Contains(x.Status));
 
-            _subject.ToString().Should().Be($"(\"GameMetadata\".\"Status\" = ANY (@Clause1_P1))");
+            _subject.ToString().Should().Be($"(\"GameMetadata\".\"Status\" = ANY (('{{{(int)GameStatusType.Announced}, {(int)GameStatusType.EarlyAccess}}}')))");
+            _subject.Parameters.ParameterNames.Should().BeEmpty();
         }
 
         [Test]
@@ -205,7 +206,8 @@ namespace NzbDrone.Core.Test.Datastore
             var allowed = new GameStatusType[] { GameStatusType.Announced, GameStatusType.EarlyAccess };
             _subject = WhereMeta(x => allowed.Contains(x.Status));
 
-            _subject.ToString().Should().Be($"(\"GameMetadata\".\"Status\" = ANY (@Clause1_P1))");
+            _subject.ToString().Should().Be($"(\"GameMetadata\".\"Status\" = ANY (('{{{(int)GameStatusType.Announced}, {(int)GameStatusType.EarlyAccess}}}')))");
+            _subject.Parameters.ParameterNames.Should().BeEmpty();
         }
 
         [Test]
@@ -264,6 +266,45 @@ namespace NzbDrone.Core.Test.Datastore
             _subject = WhereMeta(x => list.Contains(x.SecondaryYear));
 
             _subject.ToString().Should().Be($"(\"GameMetadata\".\"SecondaryYear\" = ANY (@Clause1_P1))");
+        }
+
+        [Test]
+        public void where_in_int_hashset()
+        {
+            var set = new HashSet<int> { 1, 2, 3 };
+            _subject = Where(x => set.Contains(x.Id));
+
+            _subject.ToString().Should().Be($"(\"Games\".\"Id\" = ANY (('{{1, 2, 3}}')))");
+            _subject.Parameters.ParameterNames.Should().BeEmpty();
+        }
+
+        [Test]
+        public void where_in_enum_hashset()
+        {
+            var set = new HashSet<GameStatusType> { GameStatusType.Announced };
+            _subject = WhereMeta(x => set.Contains(x.Status));
+
+            _subject.ToString().Should().Be($"(\"GameMetadata\".\"Status\" = ANY (('{{{(int)GameStatusType.Announced}}}')))");
+            _subject.Parameters.ParameterNames.Should().BeEmpty();
+        }
+
+        [Test]
+        public void where_in_empty_enum_hashset()
+        {
+            var set = new HashSet<GameStatusType>();
+            _subject = WhereMeta(x => set.Contains(x.Status));
+
+            _subject.ToString().Should().Be($"(1 = 0)");
+        }
+
+        [Test]
+        public void where_in_string_hashset_is_passed_as_array()
+        {
+            var set = new HashSet<string> { "first" };
+            _subject = WhereMeta(x => set.Contains(x.CleanTitle));
+
+            _subject.ToString().Should().Be($"(\"GameMetadata\".\"CleanTitle\" = ANY (@Clause1_P1))");
+            _subject.Parameters.Get<object>("Clause1_P1").Should().BeOfType<string[]>();
         }
     }
 }
