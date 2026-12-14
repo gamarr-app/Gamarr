@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using NLog;
 using NzbDrone.Common.Cache;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Http;
@@ -23,9 +24,11 @@ namespace NzbDrone.Core.MediaCover
         private readonly IHttpClient _httpClient;
         private readonly IConfigFileProvider _configFileProvider;
         private readonly ICached<string> _cache;
+        private readonly Logger _logger;
 
-        public MediaCoverProxy(IHttpClient httpClient, IConfigFileProvider configFileProvider, ICacheManager cacheManager)
+        public MediaCoverProxy(IHttpClient httpClient, IConfigFileProvider configFileProvider, ICacheManager cacheManager, Logger logger)
         {
+            _logger = logger;
             _httpClient = httpClient;
             _configFileProvider = configFileProvider;
             _cache = cacheManager.GetCache<string>(GetType());
@@ -68,9 +71,27 @@ namespace NzbDrone.Core.MediaCover
 
             // HttpClient takes no token, so a client abort can't cancel the fetch itself;
             // WaitAsync lets the request thread stop waiting on it as soon as the caller goes away.
-            var response = await _httpClient.GetAsync(request).WaitAsync(cancellationToken);
+            var fetch = _httpClient.GetAsync(request);
 
-            return response.ResponseData;
+            try
+            {
+                var response = await fetch.WaitAsync(cancellationToken);
+
+                return response.ResponseData;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // Nobody awaits the abandoned fetch now, so a later failure (the image host
+                // resetting the connection) would be rethrown unobserved by the finalizer.
+                // The browser that wanted the image is gone, so it is only worth a debug line.
+                _ = fetch.ContinueWith(
+                    t => _logger.Debug(t.Exception, "Image fetch for {0} failed after the request was cancelled", url),
+                    CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+
+                throw;
+            }
         }
     }
 }
