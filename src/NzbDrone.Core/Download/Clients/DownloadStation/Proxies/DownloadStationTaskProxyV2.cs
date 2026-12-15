@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
@@ -91,53 +90,51 @@ namespace NzbDrone.Core.Download.Clients.DownloadStation.Proxies
 
         public IEnumerable<DownloadStationTask> GetTasks(DownloadStationSettings settings)
         {
-            try
+            var result = new List<DownloadStationTask>();
+
+            var requestBuilder = BuildRequest(settings, "list", 1);
+            requestBuilder.AddQueryParam("additional", "detail");
+
+            var response = ProcessRequest<DownloadStation2TaskInfoResponse>(requestBuilder, "get tasks with additional detail", settings);
+
+            if (response.Success && response.Data.Total > 0)
             {
-                var result = new List<DownloadStationTask>();
+                requestBuilder.AddQueryParam("additional", "transfer");
+                var responseTransfer = ProcessRequest<DownloadStation2TaskInfoResponse>(requestBuilder, "get tasks with additional transfer", settings);
 
-                var requestBuilder = BuildRequest(settings, "list", 1);
-                requestBuilder.AddQueryParam("additional", "detail");
-
-                var response = ProcessRequest<DownloadStation2TaskInfoResponse>(requestBuilder, "get tasks with additional detail", settings);
-
-                if (response.Success && response.Data.Total > 0)
+                if (responseTransfer.Success)
                 {
-                    requestBuilder.AddQueryParam("additional", "transfer");
-                    var responseTransfer = ProcessRequest<DownloadStation2TaskInfoResponse>(requestBuilder, "get tasks with additional transfer", settings);
-
-                    if (responseTransfer.Success)
+                    foreach (var task in response.Data.Task)
                     {
-                        foreach (var task in response.Data.Task)
+                        var taskTransfer = responseTransfer.Data.Task.FirstOrDefault(t => t.Id == task.Id);
+
+                        // Removed from Download Station between the two requests.
+                        if (taskTransfer == null)
                         {
-                            var taskTransfer = responseTransfer.Data.Task.Where(t => t.Id == task.Id).First();
-
-                            var combinedTask = new DownloadStationTask
-                            {
-                                Username = task.Username,
-                                Id = task.Id,
-                                Title = task.Title,
-                                Size = task.Size,
-                                Status = (DownloadStationTaskStatus)task.Status,
-                                Type = task.Type,
-                                Additional = new DownloadStationTaskAdditional
-                                {
-                                    Detail = task.Additional.Detail,
-                                    Transfer = taskTransfer.Additional.Transfer
-                                }
-                            };
-
-                            result.Add(combinedTask);
+                            continue;
                         }
+
+                        var combinedTask = new DownloadStationTask
+                        {
+                            Username = task.Username,
+                            Id = task.Id,
+                            Title = task.Title,
+                            Size = task.Size,
+                            Status = (DownloadStationTaskStatus)task.Status,
+                            Type = task.Type,
+                            Additional = new DownloadStationTaskAdditional
+                            {
+                                Detail = task.Additional.Detail,
+                                Transfer = taskTransfer.Additional.Transfer
+                            }
+                        };
+
+                        result.Add(combinedTask);
                     }
                 }
+            }
 
-                return result;
-            }
-            catch (DownloadClientException e)
-            {
-                _logger.Error(e);
-                return Array.Empty<DownloadStationTask>();
-            }
+            return result;
         }
 
         public void RemoveTask(string downloadId, DownloadStationSettings settings)

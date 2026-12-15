@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using NLog;
@@ -50,20 +49,12 @@ namespace NzbDrone.Core.Download.Clients.DownloadStation.Proxies
 
         public IEnumerable<DownloadStationTask> GetTasks(DownloadStationSettings settings)
         {
-            try
-            {
-                var requestBuilder = BuildRequest(settings, "list", 1);
-                requestBuilder.AddQueryParam("additional", "detail,transfer");
+            var requestBuilder = BuildRequest(settings, "list", 1);
+            requestBuilder.AddQueryParam("additional", "detail,transfer");
 
-                var response = ProcessRequest<DownloadStationTaskInfoResponse>(requestBuilder, "get tasks", settings);
+            var response = ProcessRequest<DownloadStationTaskInfoResponse>(requestBuilder, "get tasks", settings);
 
-                return response.Data.Tasks;
-            }
-            catch (DownloadClientException e)
-            {
-                _logger.Error(e);
-                return Array.Empty<DownloadStationTask>();
-            }
+            return response.Data.Tasks;
         }
 
         public void RemoveTask(string downloadId, DownloadStationSettings settings)

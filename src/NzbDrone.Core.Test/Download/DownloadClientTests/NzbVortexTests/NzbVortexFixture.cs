@@ -101,6 +101,16 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.NzbVortexTests
         }
 
         [Test]
+        public void GetItems_should_throw_when_queue_cannot_be_read()
+        {
+            Mocker.GetMock<INzbVortexProxy>()
+                .Setup(s => s.GetQueue(It.IsAny<int>(), It.IsAny<NzbVortexSettings>()))
+                .Throws(new DownloadClientUnavailableException("down"));
+
+            Assert.Throws<DownloadClientUnavailableException>(() => Subject.GetItems());
+        }
+
+        [Test]
         public void queued_item_should_have_required_properties()
         {
             GivenQueue(_queued);

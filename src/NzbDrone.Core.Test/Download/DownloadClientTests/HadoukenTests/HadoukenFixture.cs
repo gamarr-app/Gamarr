@@ -7,6 +7,7 @@ using Moq;
 using NUnit.Framework;
 using NzbDrone.Common.Http;
 using NzbDrone.Core.Download;
+using NzbDrone.Core.Download.Clients;
 using NzbDrone.Core.Download.Clients.Hadouken;
 using NzbDrone.Core.Download.Clients.Hadouken.Models;
 using NzbDrone.Core.MediaFiles.TorrentInfo;
@@ -159,6 +160,16 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.HadoukenTests
                 {
                     _completed
                 });
+        }
+
+        [Test]
+        public void GetItems_should_throw_when_torrents_cannot_be_read()
+        {
+            Mocker.GetMock<IHadoukenProxy>()
+                .Setup(s => s.GetTorrents(It.IsAny<HadoukenSettings>()))
+                .Throws(new DownloadClientUnavailableException("down"));
+
+            Assert.Throws<DownloadClientUnavailableException>(() => Subject.GetItems());
         }
 
         [Test]
