@@ -172,6 +172,10 @@ namespace NzbDrone.Core.Test.MediaFiles
                   .Setup(s => s.FileExists(It.IsAny<string>()))
                   .Returns(true);
 
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.FileExists(@"C:\Games\TestGame\TestGame.exe".AsOsAgnostic()))
+                  .Returns(false);
+
             var rootFolder = @"C:\Games".AsOsAgnostic();
             Mocker.GetMock<IRootFolderService>()
                   .Setup(s => s.GetBestRootFolderPath(It.IsAny<string>(), It.IsAny<List<RootFolder>>()))

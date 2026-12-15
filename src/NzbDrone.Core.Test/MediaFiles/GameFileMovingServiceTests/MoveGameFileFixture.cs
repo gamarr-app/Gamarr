@@ -211,6 +211,23 @@ namespace NzbDrone.Core.Test.MediaFiles.GameFileMovingServiceTests
         }
 
         [Test]
+        public void should_move_next_to_other_files_of_the_game_with_different_names()
+        {
+            Mocker.GetMock<IMediaFileService>()
+                  .Setup(s => s.GetFilesByGame(_game.Id))
+                  .Returns(new List<GameFile>
+                  {
+                      new GameFile { Id = _gameFile.Id + 50, GameId = _game.Id, RelativePath = "Other Name.avi" },
+                      new GameFile { Id = _gameFile.Id + 51, GameId = _game.Id, RelativePath = "Updates/v1.1" }
+                  });
+
+            Subject.MoveGameFile(_gameFile, _localGame);
+
+            Mocker.GetMock<IDiskTransferService>()
+                  .Verify(v => v.TransferFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<TransferMode>(), It.IsAny<bool>()), Times.Once());
+        }
+
+        [Test]
         public void should_not_count_the_file_itself_as_holding_the_destination()
         {
             Mocker.GetMock<IMediaFileService>()

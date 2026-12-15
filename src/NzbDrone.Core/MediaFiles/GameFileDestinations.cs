@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
 
 namespace NzbDrone.Core.MediaFiles
@@ -25,9 +27,21 @@ namespace NzbDrone.Core.MediaFiles
                 return false;
             }
 
+            var wanted = Canonicalize(relativePath);
+
             return gameFiles.Any(f => f.Id != gameFile.Id &&
                                       f.RelativePath.IsNotNullOrWhiteSpace() &&
-                                      f.RelativePath.PathEquals(relativePath));
+                                      Canonicalize(f.RelativePath).Equals(wanted, DiskProviderBase.PathStringComparison));
+        }
+
+        // PathEquals only accepts full paths and throws on any two relative
+        // names that differ, so names inside a game folder are compared here by
+        // the same rules: one Unicode form, one separator, the disk's casing.
+        private static string Canonicalize(string relativePath)
+        {
+            return relativePath.Normalize()
+                               .Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar)
+                               .Trim(Path.DirectorySeparatorChar);
         }
     }
 }
