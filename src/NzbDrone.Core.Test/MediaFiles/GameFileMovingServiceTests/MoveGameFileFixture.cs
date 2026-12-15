@@ -72,6 +72,12 @@ namespace NzbDrone.Core.Test.MediaFiles.GameFileMovingServiceTests
             Mocker.GetMock<IDiskProvider>()
                   .Setup(s => s.FileExists(@"C:\Test\Games\Game\File Name.avi".AsOsAgnostic()))
                   .Returns(false);
+
+            // No import script: an unset mock answers MoveComplete, which would
+            // skip the transfer.
+            Mocker.GetMock<IImportScript>()
+                  .Setup(s => s.TryImport(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<LocalGame>(), It.IsAny<GameFile>(), It.IsAny<TransferMode>()))
+                  .Returns(ScriptImportDecision.DeferMove);
         }
 
         [Test]
@@ -166,12 +172,6 @@ namespace NzbDrone.Core.Test.MediaFiles.GameFileMovingServiceTests
             Mocker.GetMock<IDiskProvider>()
                   .Setup(s => s.FileExists(destination))
                   .Returns(false);
-
-            // No import script: an unset mock answers MoveComplete, which would
-            // skip the transfer.
-            Mocker.GetMock<IImportScript>()
-                  .Setup(s => s.TryImport(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<LocalGame>(), It.IsAny<GameFile>(), It.IsAny<TransferMode>()))
-                  .Returns(ScriptImportDecision.DeferMove);
 
             var result = Subject.MoveGameFile(_gameFile, _localGame);
 
