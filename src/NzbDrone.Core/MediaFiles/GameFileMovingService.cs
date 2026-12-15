@@ -34,6 +34,7 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IGameArchiveService _gameArchiveService;
         private readonly IIgnoredExtensionService _ignoredExtensionService;
         private readonly IRootFolderService _rootFolderService;
+        private readonly IMediaFileService _mediaFileService;
         private readonly IEventAggregator _eventAggregator;
         private readonly IConfigService _configService;
         private readonly Logger _logger;
@@ -47,6 +48,7 @@ namespace NzbDrone.Core.MediaFiles
                                 IGameArchiveService gameArchiveService,
                                 IIgnoredExtensionService ignoredExtensionService,
                                 IRootFolderService rootFolderService,
+                                IMediaFileService mediaFileService,
                                 IEventAggregator eventAggregator,
                                 IConfigService configService,
                                 Logger logger)
@@ -60,6 +62,7 @@ namespace NzbDrone.Core.MediaFiles
             _gameArchiveService = gameArchiveService;
             _ignoredExtensionService = ignoredExtensionService;
             _rootFolderService = rootFolderService;
+            _mediaFileService = mediaFileService;
             _eventAggregator = eventAggregator;
             _configService = configService;
             _logger = logger;
@@ -140,6 +143,13 @@ namespace NzbDrone.Core.MediaFiles
                 destinationPath = localGame.ImportSubfolder.IsNotNullOrWhiteSpace()
                     ? Path.Combine(localGame.Game.Path, localGame.ImportSubfolder)
                     : localGame.Game.Path;
+            }
+            else if (localGame.SetRole != ImportSetRole.None)
+            {
+                // A part of a multi-file release keeps its own name: the naming
+                // format renders every part the same, so formatting would make
+                // each part replace the one before it.
+                destinationPath = Path.Combine(localGame.Game.Path, Path.GetFileName(localGame.Path));
             }
             else
             {
@@ -234,7 +244,11 @@ namespace NzbDrone.Core.MediaFiles
                 throw new SameFilenameException("File not moved, source and destination are the same", gameFilePath);
             }
 
-            gameFile.RelativePath = game.Path.GetRelativePath(destinationFilePath);
+            var destinationRelativePath = game.Path.GetRelativePath(destinationFilePath);
+
+            EnsureDestinationFree(gameFile, game, gameFilePath, destinationFilePath, destinationRelativePath);
+
+            gameFile.RelativePath = destinationRelativePath;
 
             if (localGame is not null)
             {
@@ -282,6 +296,29 @@ namespace NzbDrone.Core.MediaFiles
             _mediaFileAttributeService.SetFilePermissions(destinationFilePath);
 
             return gameFile;
+        }
+
+        // The single guard against two files of one game sharing a destination,
+        // for every way a file gets there: import (move, copy, script, archive
+        // entry) and rename. The disk transfer refuses an existing target on its
+        // own, but an archive entry is extracted over whatever is there, and a
+        // tracked file whose bytes are gone from disk would otherwise be given a
+        // different file's name.
+        private void EnsureDestinationFree(GameFile gameFile, Game game, string sourcePath, string destinationFilePath, string destinationRelativePath)
+        {
+            // A rename that only changes case reaches the same file on a
+            // case-insensitive disk; it is the file itself, not a second one.
+            var isSameFile = sourcePath.PathEquals(destinationFilePath, StringComparison.InvariantCultureIgnoreCase);
+
+            if (!isSameFile && _diskProvider.FileExists(destinationFilePath))
+            {
+                throw new DestinationAlreadyExistsException($"Destination {destinationFilePath} already exists.");
+            }
+
+            if (GameFileDestinations.IsHeldByAnotherFile(_mediaFileService.GetFilesByGame(game.Id), gameFile, destinationRelativePath))
+            {
+                throw new DestinationAlreadyExistsException($"Destination {destinationFilePath} already belongs to another file of {game.Title}.");
+            }
         }
 
         private static bool IsWholeArchiveExtraction(LocalGame localGame)

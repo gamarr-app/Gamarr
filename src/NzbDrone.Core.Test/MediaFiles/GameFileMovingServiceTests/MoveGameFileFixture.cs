@@ -10,6 +10,7 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.Events;
+using NzbDrone.Core.MediaFiles.GameImport;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Organizer;
@@ -42,6 +43,7 @@ namespace NzbDrone.Core.Test.MediaFiles.GameFileMovingServiceTests
             _localGame = Builder<LocalGame>.CreateNew()
                                                  .With(l => l.Game = _game)
                                                  .With(l => l.ImportSubfolder = null)
+                                                 .With(l => l.SetRole = ImportSetRole.None)
                                                  .Build();
 
             Mocker.GetMock<IBuildFileNames>()
@@ -65,6 +67,11 @@ namespace NzbDrone.Core.Test.MediaFiles.GameFileMovingServiceTests
             Mocker.GetMock<IDiskProvider>()
                   .Setup(s => s.FileExists(It.IsAny<string>()))
                   .Returns(true);
+
+            // Everything exists except the place the file is going to.
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.FileExists(@"C:\Test\Games\Game\File Name.avi".AsOsAgnostic()))
+                  .Returns(false);
         }
 
         [Test]
@@ -141,6 +148,92 @@ namespace NzbDrone.Core.Test.MediaFiles.GameFileMovingServiceTests
             Mocker.GetMock<IEventAggregator>()
                   .Verify(s => s.PublishEvent<GameFolderCreatedEvent>(It.Is<GameFolderCreatedEvent>(p =>
                       p.GameFolder.IsNotNullOrWhiteSpace())), Times.Never());
+        }
+
+        [TestCase(ImportSetRole.Lead)]
+        [TestCase(ImportSetRole.Member)]
+        public void should_keep_the_own_name_of_a_file_that_is_part_of_a_release(ImportSetRole role)
+        {
+            // The naming format renders every part of a release the same name,
+            // so each part replaced the one imported before it.
+            var source = @"C:\Drop\Game\Game-2.bin".AsOsAgnostic();
+            var destination = @"C:\Test\Games\Game\Game-2.bin".AsOsAgnostic();
+
+            _gameFile.Path = source;
+            _localGame.Path = source;
+            _localGame.SetRole = role;
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.FileExists(destination))
+                  .Returns(false);
+
+            // No import script: an unset mock answers MoveComplete, which would
+            // skip the transfer.
+            Mocker.GetMock<IImportScript>()
+                  .Setup(s => s.TryImport(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<LocalGame>(), It.IsAny<GameFile>(), It.IsAny<TransferMode>()))
+                  .Returns(ScriptImportDecision.DeferMove);
+
+            var result = Subject.MoveGameFile(_gameFile, _localGame);
+
+            result.RelativePath.Should().Be("Game-2.bin");
+
+            Mocker.GetMock<IDiskTransferService>()
+                  .Verify(v => v.TransferFile(source, destination, TransferMode.Move, false), Times.Once());
+
+            Mocker.GetMock<IBuildFileNames>()
+                  .Verify(v => v.BuildFileName(It.IsAny<Game>(), It.IsAny<GameFile>(), It.IsAny<NamingConfig>(), It.IsAny<List<CustomFormat>>()), Times.Never());
+        }
+
+        [Test]
+        public void should_refuse_a_destination_that_another_file_of_the_game_already_holds()
+        {
+            Mocker.GetMock<IMediaFileService>()
+                  .Setup(s => s.GetFilesByGame(_game.Id))
+                  .Returns(new List<GameFile> { new GameFile { Id = _gameFile.Id + 50, GameId = _game.Id, RelativePath = "File Name.avi" } });
+
+            Assert.Throws<DestinationAlreadyExistsException>(() => Subject.MoveGameFile(_gameFile, _localGame));
+
+            Mocker.GetMock<IDiskTransferService>()
+                  .Verify(v => v.TransferFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<TransferMode>(), It.IsAny<bool>()), Times.Never());
+        }
+
+        [Test]
+        public void should_refuse_a_rename_onto_the_name_of_another_file_of_the_game()
+        {
+            Mocker.GetMock<IMediaFileService>()
+                  .Setup(s => s.GetFilesByGame(_game.Id))
+                  .Returns(new List<GameFile> { new GameFile { Id = _gameFile.Id + 50, GameId = _game.Id, RelativePath = "File Name.avi" } });
+
+            Assert.Throws<DestinationAlreadyExistsException>(() => Subject.MoveGameFile(_gameFile, _game));
+
+            Mocker.GetMock<IDiskTransferService>()
+                  .Verify(v => v.TransferFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<TransferMode>(), It.IsAny<bool>()), Times.Never());
+        }
+
+        [Test]
+        public void should_not_count_the_file_itself_as_holding_the_destination()
+        {
+            Mocker.GetMock<IMediaFileService>()
+                  .Setup(s => s.GetFilesByGame(_game.Id))
+                  .Returns(new List<GameFile> { new GameFile { Id = _gameFile.Id, GameId = _game.Id, RelativePath = "File Name.avi" } });
+
+            Assert.DoesNotThrow(() => Subject.MoveGameFile(_gameFile, _game));
+
+            Mocker.GetMock<IDiskTransferService>()
+                  .Verify(v => v.TransferFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<TransferMode>(), It.IsAny<bool>()), Times.Once());
+        }
+
+        [Test]
+        public void should_refuse_a_destination_that_already_exists_on_disk()
+        {
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.FileExists(@"C:\Test\Games\Game\File Name.avi".AsOsAgnostic()))
+                  .Returns(true);
+
+            Assert.Throws<DestinationAlreadyExistsException>(() => Subject.MoveGameFile(_gameFile, _localGame));
+
+            Mocker.GetMock<IDiskTransferService>()
+                  .Verify(v => v.TransferFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<TransferMode>(), It.IsAny<bool>()), Times.Never());
         }
     }
 

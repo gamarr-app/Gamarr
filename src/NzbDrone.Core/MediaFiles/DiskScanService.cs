@@ -681,11 +681,30 @@ namespace NzbDrone.Core.MediaFiles
             _eventAggregator.PublishEvent(new GameScannedEvent(game, possibleExtraFiles));
         }
 
+        // A folder that is not there holds no files. A game that was just added
+        // has no folder until something is imported into it, and a folder can
+        // vanish between the caller's check and the enumeration; either one used
+        // to surface as a DirectoryNotFoundException from the enumerator (a 500
+        // from the manual import listing).
+        private List<string> GetFilesOnDisk(string path, bool allDirectories)
+        {
+            try
+            {
+                return _diskProvider.GetFiles(path, allDirectories).ToList();
+            }
+            catch (DirectoryNotFoundException)
+            {
+                _logger.Debug("Folder '{0}' does not exist, treating it as empty", CleanseLogMessage.SanitizeLogParam(path));
+
+                return new List<string>();
+            }
+        }
+
         public string[] GetVideoFiles(string path, bool allDirectories = true)
         {
             _logger.Debug("Scanning '{0}' for game files", CleanseLogMessage.SanitizeLogParam(path));
 
-            var filesOnDisk = _diskProvider.GetFiles(path, allDirectories).ToList();
+            var filesOnDisk = GetFilesOnDisk(path, allDirectories);
 
             // The later volumes of a multi-volume archive are fragments of the
             // set the first volume stands for, never game files of their own.
@@ -704,7 +723,7 @@ namespace NzbDrone.Core.MediaFiles
         {
             _logger.Debug("Scanning '{0}' for non-game files", CleanseLogMessage.SanitizeLogParam(path));
 
-            var filesOnDisk = _diskProvider.GetFiles(path, allDirectories).ToList();
+            var filesOnDisk = GetFilesOnDisk(path, allDirectories);
 
             // Fragments of a multi-volume archive are not extras either.
             var fragments = ArchiveVolumes.GetNonFirstVolumes(filesOnDisk);

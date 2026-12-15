@@ -66,6 +66,33 @@ namespace NzbDrone.Core.Test.MediaFiles
         }
 
         [Test]
+        public void should_not_recycle_the_existing_base_for_a_further_file_of_the_same_release()
+        {
+            // The lead file of the release replaced the old base. The parts that
+            // follow must not recycle the lead (and each other) as "the old base".
+            GivenSingleGameWithSingleGameFile();
+            _localGame.SetRole = ImportSetRole.Member;
+
+            Subject.UpgradeGameFile(_gameFile, _localGame);
+
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFile(It.IsAny<string>(), It.IsAny<string>()), Times.Never());
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFolder(It.IsAny<string>()), Times.Never());
+            Mocker.GetMock<IMediaFileService>().Verify(v => v.Delete(It.IsAny<GameFile>(), It.IsAny<DeleteMediaFileReason>()), Times.Never());
+            Mocker.GetMock<IMoveGameFiles>().Verify(v => v.MoveGameFile(_gameFile, _localGame), Times.Once());
+        }
+
+        [Test]
+        public void should_still_replace_the_existing_base_for_the_lead_file_of_a_release()
+        {
+            GivenSingleGameWithSingleGameFile();
+            _localGame.SetRole = ImportSetRole.Lead;
+
+            Subject.UpgradeGameFile(_gameFile, _localGame);
+
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFile(It.IsAny<string>(), It.IsAny<string>()), Times.Once());
+        }
+
+        [Test]
         public void should_refuse_to_recycle_existing_file_that_is_the_import_source_through_another_path()
         {
             // A share and the drive mapped to it: recycling "the old file" would

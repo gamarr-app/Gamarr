@@ -4,6 +4,7 @@ using NzbDrone.Core.Download;
 using NzbDrone.Core.Languages;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.Archives;
+using NzbDrone.Core.MediaFiles.GameImport;
 using NzbDrone.Core.MediaFiles.MediaInfo;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Qualities;
@@ -53,6 +54,10 @@ namespace NzbDrone.Core.Parser.Model
         // subfolder of the game folder (update-alongside imports, #149 phase 0)
         // instead of the game folder root.
         public string ImportSubfolder { get; set; }
+
+        // Transient: set by manual import when several loose files are imported
+        // for one game in the same run. See ImportSetRole.
+        public ImportSetRole SetRole { get; set; }
 
         // Transient: set by the import decision peek when this release is just
         // an archive — either wrapping a single game file, or (PC/unknown

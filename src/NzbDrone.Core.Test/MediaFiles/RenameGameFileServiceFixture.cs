@@ -123,6 +123,56 @@ namespace NzbDrone.Core.Test.MediaFiles
         }
 
         [Test]
+        public void should_not_rename_a_file_onto_the_name_of_another_file()
+        {
+            GivenGameFiles();
+
+            Mocker.GetMock<IMoveGameFiles>()
+                  .Setup(s => s.MoveGameFile(It.IsAny<GameFile>(), It.IsAny<Game>()))
+                  .Throws(new DestinationAlreadyExistsException("Destination already belongs to another file."));
+
+            Assert.DoesNotThrow(() => Subject.Execute(new RenameFilesCommand(_game.Id, new List<int> { _gameFiles[0].Id })));
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Update(It.IsAny<GameFile>()), Times.Never());
+
+            Mocker.GetMock<IEventAggregator>()
+                  .Verify(v => v.PublishEvent(It.IsAny<GameRenamedEvent>()), Times.Never());
+
+            ExceptionVerification.ExpectedWarns(1);
+        }
+
+        [Test]
+        public void should_offer_only_one_of_several_files_that_would_get_the_same_name()
+        {
+            // The naming format has no token that tells the parts of a release
+            // apart, so every part would be renamed to the same name.
+            _game.Path = @"C:\Games\Game".AsOsAgnostic();
+
+            Mocker.GetMock<IGameService>()
+                .Setup(s => s.FindGames(It.IsAny<IEnumerable<int>>()))
+                .Returns(new List<Game> { _game });
+
+            Mocker.GetMock<IMediaFileService>()
+                .Setup(s => s.GetFilesByGames(It.IsAny<IEnumerable<int>>()))
+                .Returns(_gameFiles);
+
+            Mocker.GetMock<IBuildFileNames>()
+                .Setup(s => s.BuildFileName(It.IsAny<Game>(), It.IsAny<GameFile>(), null, null))
+                .Returns("Same Name");
+
+            Mocker.GetMock<IBuildFileNames>()
+                .Setup(s => s.BuildFilePath(It.IsAny<Game>(), "Same Name", ".exe"))
+                .Returns(System.IO.Path.Combine(_game.Path, "Same Name.exe"));
+
+            var previews = Subject.GetRenamePreviews(new List<int> { _game.Id });
+
+            previews.Should().ContainSingle();
+            previews.Single().GameFileId.Should().Be(_gameFiles[0].Id);
+            previews.Single().NewPath.Should().Be("Same Name.exe");
+        }
+
+        [Test]
         public void should_only_rename_selected_gamefiles()
         {
             GivenGameFiles();

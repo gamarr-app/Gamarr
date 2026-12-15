@@ -82,7 +82,11 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
 
             var items = gameFiles.Select(gameFile => MapItem(gameFile, game, directoryInfo.Name)).ToList();
 
-            var mediaFiles = _diskScanService.FilterPaths(game.Path, _diskScanService.GetVideoFiles(game.Path)).ToList();
+            // A game that was just added has no folder yet; it has no loose files
+            // either, so list only what is tracked instead of failing the request.
+            var mediaFiles = _diskProvider.FolderExists(game.Path)
+                ? _diskScanService.FilterPaths(game.Path, _diskScanService.GetVideoFiles(game.Path)).ToList()
+                : new List<string>();
             var unmappedFiles = MediaFileService.FilterExistingFiles(mediaFiles, gameFiles, game);
 
             items.AddRange(unmappedFiles.Select(file =>
@@ -515,6 +519,18 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
             var imported = new List<ImportResult>();
             var importedTrackedDownload = new List<ManuallyImportedFile>();
 
+            // Loose files picked for one game are the parts of one release (a
+            // .exe and its .bin files), not alternatives for each other: the
+            // first replaces the existing base like any base import, and the
+            // rest join it under their own names.
+            var looseFileCounts = message.Files
+                .Where(f => _diskProvider.FileExists(f.Path))
+                .Select(f => (f.GameId, f.Path))
+                .Distinct()
+                .GroupBy(f => f.GameId)
+                .ToDictionary(g => g.Key, g => g.Count());
+            var gamesWithImportedLead = new HashSet<int>();
+
             for (var i = 0; i < message.Files.Count; i++)
             {
                 _logger.ProgressTrace("Processing file {0} of {1}", i + 1, message.Files.Count);
@@ -617,17 +633,22 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                     continue;
                 }
 
+                localGame.SetRole = GetSetRole(localGame, file, existingFile, looseFileCounts, gamesWithImportedLead);
+
                 // TODO: Cleanup non-tracked downloads
                 var importDecision = new ImportDecision(localGame);
+                var importedNow = new List<ImportResult>();
 
                 if (trackedDownload == null)
                 {
-                    imported.AddRange(_importApprovedGame.Import(new List<ImportDecision> { importDecision }, !existingFile, null, message.ImportMode));
+                    importedNow.AddRange(_importApprovedGame.Import(new List<ImportDecision> { importDecision }, !existingFile, null, message.ImportMode));
+                    imported.AddRange(importedNow);
                 }
                 else
                 {
                     var importResult = _importApprovedGame.Import(new List<ImportDecision> { importDecision }, true, trackedDownload.DownloadItem, message.ImportMode).First();
 
+                    importedNow.Add(importResult);
                     imported.Add(importResult);
 
                     importedTrackedDownload.Add(new ManuallyImportedFile
@@ -635,6 +656,13 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                         TrackedDownload = trackedDownload,
                         ImportResult = importResult
                     });
+                }
+
+                // The set only has a lead once one actually landed; if it failed,
+                // the next file takes the lead instead of joining nothing.
+                if (localGame.SetRole == ImportSetRole.Lead && importedNow.Any(r => r.Result == ImportResultType.Imported))
+                {
+                    gamesWithImportedLead.Add(game.Id);
                 }
             }
 
@@ -693,6 +721,25 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                     _eventAggregator.PublishEvent(new DownloadCompletedEvent(trackedDownload, importGame.Id));
                 }
             }
+        }
+
+        // Which part a loose file plays when several are imported for one game in
+        // one run. Only a plain base import takes part: folders import whole,
+        // files already inside the game folder are not moved, components land in
+        // their own subfolder and an archive entry is named from the archive.
+        private ImportSetRole GetSetRole(LocalGame localGame, ManualImportFile file, bool existingFile, Dictionary<int, int> looseFileCounts, HashSet<int> gamesWithImportedLead)
+        {
+            if (existingFile || localGame.IsComponentRelease || localGame.ArchiveInspection != null)
+            {
+                return ImportSetRole.None;
+            }
+
+            if (!looseFileCounts.TryGetValue(file.GameId, out var count) || count < 2)
+            {
+                return ImportSetRole.None;
+            }
+
+            return gamesWithImportedLead.Contains(file.GameId) ? ImportSetRole.Member : ImportSetRole.Lead;
         }
 
         private static string GetVersionString(LocalGame localGame)

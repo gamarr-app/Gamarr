@@ -77,6 +77,22 @@ namespace NzbDrone.Core.MediaFiles
                 return moveFileResult;
             }
 
+            // A further file of a multi-file release is a part of the base the lead
+            // file just replaced, not a replacement for it: recycling the existing
+            // base here would delete the lead (and every part before this one).
+            if (localGame.SetRole == ImportSetRole.Member)
+            {
+                _logger.Debug("Importing {0} as a further part of the release alongside the files already imported", localGame.Path);
+
+                localGame.OldFiles = moveFileResult.OldFiles;
+
+                moveFileResult.GameFile = copyOnly
+                    ? _gameFileMover.CopyGameFile(gameFile, localGame)
+                    : _gameFileMover.MoveGameFile(gameFile, localGame);
+
+                return moveFileResult;
+            }
+
             // The primary pointer is not a base test: it can sit on a DLC or update
             // unit. A base import must never recycle one of those as "the old
             // base", so only a base-unit record is ever replaced here.

@@ -352,5 +352,180 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Manual
 
             items.Should().ContainSingle(i => i.GameFileId == 7 && i.Size == 12345);
         }
+
+        [Test]
+        public void should_list_only_tracked_files_when_the_game_folder_does_not_exist()
+        {
+            // A game that was just added has no folder yet. Listing it for manual
+            // import failed with DirectoryNotFoundException (a 500).
+            var game = new Game { Id = 1, Path = @"C:\Games\Game".AsOsAgnostic() };
+            var gameFile = new GameFile
+            {
+                Id = 7,
+                GameId = 1,
+                RelativePath = "Game.exe",
+                Size = 12345,
+                Quality = new QualityModel(Quality.Unknown),
+                Languages = new List<Language> { Language.Unknown }
+            };
+
+            Mocker.GetMock<IGameService>()
+                  .Setup(s => s.GetGame(1))
+                  .Returns(game);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Setup(s => s.GetFilesByGame(1))
+                  .Returns(new List<GameFile> { gameFile });
+
+            Mocker.GetMock<IDiskScanService>()
+                  .Setup(s => s.GetVideoFiles(game.Path, It.IsAny<bool>()))
+                  .Throws<DirectoryNotFoundException>();
+
+            var items = Subject.GetMediaFiles(1);
+
+            items.Should().ContainSingle(i => i.GameFileId == 7);
+
+            Mocker.GetMock<IDiskScanService>()
+                  .Verify(v => v.GetVideoFiles(It.IsAny<string>(), It.IsAny<bool>()), Times.Never());
+        }
+
+        [Test]
+        public void should_list_nothing_when_the_game_folder_does_not_exist_and_nothing_is_tracked()
+        {
+            var game = new Game { Id = 1, Path = @"C:\Games\Game".AsOsAgnostic() };
+
+            Mocker.GetMock<IGameService>()
+                  .Setup(s => s.GetGame(1))
+                  .Returns(game);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Setup(s => s.GetFilesByGame(1))
+                  .Returns(new List<GameFile>());
+
+            Subject.GetMediaFiles(1).Should().BeEmpty();
+        }
+
+        private List<ImportSetRole> GivenLooseFilesImported(Game game, string[] paths, params bool[] imports)
+        {
+            var roles = new List<ImportSetRole>();
+            var call = 0;
+
+            Mocker.GetMock<IGameService>()
+                  .Setup(s => s.GetGame(It.IsAny<int>()))
+                  .Returns(game);
+
+            foreach (var path in paths)
+            {
+                Mocker.GetMock<IDiskProvider>()
+                      .Setup(s => s.FileExists(path))
+                      .Returns(true);
+            }
+
+            Mocker.GetMock<IAggregationService>()
+                  .Setup(s => s.Augment(It.IsAny<LocalGame>(), It.IsAny<DownloadClientItem>()))
+                  .Returns<LocalGame, DownloadClientItem>((l, d) => l);
+
+            Mocker.GetMock<IImportApprovedGame>()
+                  .Setup(s => s.Import(It.IsAny<List<ImportDecision>>(), It.IsAny<bool>(), It.IsAny<DownloadClientItem>(), It.IsAny<ImportMode>()))
+                  .Returns<List<ImportDecision>, bool, DownloadClientItem, ImportMode>((decisions, newDownload, item, mode) =>
+                  {
+                      var localGame = decisions.Single().LocalGame;
+                      var succeeded = imports[call++];
+
+                      roles.Add(localGame.SetRole);
+
+                      return new List<ImportResult>
+                      {
+                          succeeded
+                              ? new ImportResult(new ImportDecision(localGame))
+                              : new ImportResult(new ImportDecision(localGame), "Failed to import game")
+                      };
+                  });
+
+            return roles;
+        }
+
+        private static ManualImportCommand CommandFor(int gameId, params string[] paths)
+        {
+            return new ManualImportCommand
+            {
+                Files = paths.Select(path => new ManualImportFile
+                {
+                    Path = path,
+                    GameId = gameId,
+                    Quality = new QualityModel(Quality.Unknown),
+                    Languages = new List<Language> { Language.Unknown }
+                }).ToList()
+            };
+        }
+
+        [Test]
+        public void should_import_several_loose_files_of_one_game_as_one_set()
+        {
+            var game = new Game { Id = 1, Path = @"C:\Games\Game".AsOsAgnostic() };
+            var paths = new[]
+            {
+                @"C:\Drop\Game\Game.exe".AsOsAgnostic(),
+                @"C:\Drop\Game\Game-1.bin".AsOsAgnostic(),
+                @"C:\Drop\Game\Game-2.bin".AsOsAgnostic()
+            };
+
+            var roles = GivenLooseFilesImported(game, paths, true, true, true);
+
+            Subject.Execute(CommandFor(1, paths));
+
+            roles.Should().Equal(ImportSetRole.Lead, ImportSetRole.Member, ImportSetRole.Member);
+        }
+
+        [Test]
+        public void should_not_make_a_set_of_a_single_file()
+        {
+            var game = new Game { Id = 1, Path = @"C:\Games\Game".AsOsAgnostic() };
+            var paths = new[] { @"C:\Drop\Game\Game.exe".AsOsAgnostic() };
+
+            var roles = GivenLooseFilesImported(game, paths, true);
+
+            Subject.Execute(CommandFor(1, paths));
+
+            roles.Should().Equal(ImportSetRole.None);
+        }
+
+        [Test]
+        public void should_not_make_a_set_of_files_for_different_games()
+        {
+            var game = new Game { Id = 1, Path = @"C:\Games\Game".AsOsAgnostic() };
+            var paths = new[]
+            {
+                @"C:\Drop\A\Game.exe".AsOsAgnostic(),
+                @"C:\Drop\B\Other.exe".AsOsAgnostic()
+            };
+
+            var roles = GivenLooseFilesImported(game, paths, true, true);
+
+            var command = CommandFor(1, paths);
+            command.Files[1].GameId = 2;
+
+            Subject.Execute(command);
+
+            roles.Should().Equal(ImportSetRole.None, ImportSetRole.None);
+        }
+
+        [Test]
+        public void should_hand_the_lead_to_the_next_file_when_the_lead_fails_to_import()
+        {
+            var game = new Game { Id = 1, Path = @"C:\Games\Game".AsOsAgnostic() };
+            var paths = new[]
+            {
+                @"C:\Drop\Game\Game.exe".AsOsAgnostic(),
+                @"C:\Drop\Game\Game-1.bin".AsOsAgnostic(),
+                @"C:\Drop\Game\Game-2.bin".AsOsAgnostic()
+            };
+
+            var roles = GivenLooseFilesImported(game, paths, false, true, true);
+
+            Subject.Execute(CommandFor(1, paths));
+
+            roles.Should().Equal(ImportSetRole.Lead, ImportSetRole.Lead, ImportSetRole.Member);
+        }
     }
 }

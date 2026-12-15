@@ -85,6 +85,11 @@ namespace NzbDrone.Core.Test.MediaFiles.GameFileMovingServiceTests
             Mocker.GetMock<IDiskProvider>()
                   .Setup(s => s.FileExists(It.IsAny<string>()))
                   .Returns(true);
+
+            // Everything exists except the place the entry is extracted to.
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.FileExists(_destinationPath))
+                  .Returns(false);
         }
 
         [Test]
@@ -100,6 +105,19 @@ namespace NzbDrone.Core.Test.MediaFiles.GameFileMovingServiceTests
 
             Mocker.GetMock<IDiskTransferService>()
                   .Verify(s => s.TransferFolder(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<TransferMode>(), It.IsAny<Func<string, bool>>()), Times.Never());
+        }
+
+        [Test]
+        public void should_not_extract_over_a_file_that_is_already_at_the_destination()
+        {
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.FileExists(_destinationPath))
+                  .Returns(true);
+
+            Assert.Throws<DestinationAlreadyExistsException>(() => Subject.MoveGameFile(_gameFile, _localGame));
+
+            Mocker.GetMock<IGameArchiveService>()
+                  .Verify(s => s.ExtractEntry(It.IsAny<GameArchiveInspection>(), It.IsAny<string>()), Times.Never());
         }
 
         [Test]

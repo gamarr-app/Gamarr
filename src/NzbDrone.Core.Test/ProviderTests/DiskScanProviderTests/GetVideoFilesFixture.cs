@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -7,6 +8,7 @@ using NUnit.Framework;
 using NzbDrone.Common.Disk;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Test.Framework;
+using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.ProviderTests.DiskScanProviderTests
 {
@@ -58,6 +60,33 @@ namespace NzbDrone.Core.Test.ProviderTests.DiskScanProviderTests
             video.Should().NotContain("Game4.zip");
             video.Should().Contain("Game1.iso");
             other.Should().NotContain("readme.txt");
+        }
+
+        [Test]
+        public void should_treat_a_missing_folder_as_empty()
+        {
+            // A game that was just added has no folder yet; the enumerator throws
+            // DirectoryNotFoundException for it.
+            var path = @"C:\Test\Missing\".AsOsAgnostic();
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.GetFiles(path, It.IsAny<bool>()))
+                  .Throws<DirectoryNotFoundException>();
+
+            Subject.GetVideoFiles(path).Should().BeEmpty();
+            Subject.GetNonVideoFiles(path).Should().BeEmpty();
+        }
+
+        [Test]
+        public void should_not_swallow_other_enumeration_errors()
+        {
+            var path = @"C:\Test\Denied\".AsOsAgnostic();
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.GetFiles(path, It.IsAny<bool>()))
+                  .Throws<UnauthorizedAccessException>();
+
+            Assert.Throws<UnauthorizedAccessException>(() => Subject.GetVideoFiles(path));
         }
 
         [Test]

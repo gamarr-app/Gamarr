@@ -66,6 +66,10 @@ namespace NzbDrone.Core.MediaFiles
 
         private IEnumerable<RenameGameFilePreview> GetPreviews(Game game, List<GameFile> files)
         {
+            // Names as they will stand once the offered renames are applied in
+            // order: every file keeps its own name until it is given a new one.
+            var heldNames = files.ToList();
+
             foreach (var file in files)
             {
                 // Skip folder-based GameFiles (they represent the game folder itself)
@@ -101,13 +105,28 @@ namespace NzbDrone.Core.MediaFiles
 
                 if (!gameFilePath.PathEquals(newPath, StringComparison.Ordinal))
                 {
+                    var newRelativePath = game.Path.GetRelativePath(newPath);
+
+                    // Several files can render to one name (the format has no
+                    // token that tells parts of a release apart). Offering that
+                    // rename would only fail when it runs, so leave the file as
+                    // it is.
+                    if (GameFileDestinations.IsHeldByAnotherFile(heldNames, file, newRelativePath))
+                    {
+                        _logger.Debug("Not offering to rename {0} to {1}: another file of {2} already has that name", file.RelativePath, newRelativePath, game.Title);
+                        continue;
+                    }
+
+                    heldNames.Remove(file);
+                    heldNames.Add(new GameFile { Id = file.Id, RelativePath = newRelativePath });
+
                     yield return new RenameGameFilePreview
                     {
                         GameId = game.Id,
                         GameFileId = file.Id,
                         ExistingPath = file.RelativePath,
 
-                        NewPath = game.Path.GetRelativePath(newPath)
+                        NewPath = newRelativePath
                     };
                 }
             }
@@ -167,6 +186,12 @@ namespace NzbDrone.Core.MediaFiles
                 catch (FileAlreadyExistsException ex)
                 {
                     _logger.Warn("File not renamed, there is already a file at the destination: {0}", ex.Filename);
+                }
+                catch (DestinationAlreadyExistsException ex)
+                {
+                    // Another file of this game already has the name this one
+                    // would get. Keep the file under the name it has.
+                    _logger.Warn("File not renamed, the destination is already taken by another file: {0}", ex.Message);
                 }
                 catch (SameFilenameException ex)
                 {
