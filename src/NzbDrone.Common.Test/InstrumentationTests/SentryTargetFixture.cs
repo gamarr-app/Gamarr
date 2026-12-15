@@ -28,6 +28,12 @@ namespace NzbDrone.Common.Test.InstrumentationTests
     [TestFixture]
     public class SentryTargetFixture : TestBase
     {
+        private static readonly string[] SelfCapturingIntegrations =
+        {
+            "AppDomainUnhandledExceptionIntegration",
+            "UnobservedTaskExceptionIntegration"
+        };
+
         private SentryTarget _subject;
 
         private static LogLevel[] AllLevels = LogLevel.AllLevels.ToArray();
@@ -54,12 +60,6 @@ namespace NzbDrone.Common.Test.InstrumentationTests
                 new UnauthorizedAccessException(),
                 new NotImplementedException()
             })
-        };
-
-        private static readonly string[] SelfCapturingIntegrations =
-        {
-            "AppDomainUnhandledExceptionIntegration",
-            "UnobservedTaskExceptionIntegration"
         };
 
         [SetUp]
