@@ -1,10 +1,13 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
+using System.Reflection;
 using System.Threading.Tasks;
 using DryIoc;
 using FluentAssertions;
@@ -18,6 +21,7 @@ using NzbDrone.Common.Http;
 using NzbDrone.Common.Instrumentation.Sentry;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Test.Common;
+using Sentry;
 
 namespace NzbDrone.Common.Test.InstrumentationTests
 {
@@ -50,6 +54,12 @@ namespace NzbDrone.Common.Test.InstrumentationTests
                 new UnauthorizedAccessException(),
                 new NotImplementedException()
             })
+        };
+
+        private static readonly string[] SelfCapturingIntegrations =
+        {
+            "AppDomainUnhandledExceptionIntegration",
+            "UnobservedTaskExceptionIntegration"
         };
 
         [SetUp]
@@ -475,6 +485,25 @@ namespace NzbDrone.Common.Test.InstrumentationTests
             var ex = new FileNotFoundException("Required assembly 'Gamarr.Windows.dll' is missing");
 
             SentryTarget.IsSelfBuiltMissingAssembly(ex, "Release-dev").Should().BeFalse();
+        }
+
+        [Test]
+        public void should_not_let_the_sdk_capture_exceptions_past_the_filters()
+        {
+            var options = new SentryOptions();
+            IntegrationNames(options).Should().Contain(SelfCapturingIntegrations);
+
+            SentryTarget.CaptureOnlyThroughLogger(options);
+
+            IntegrationNames(options).Should().NotContain(SelfCapturingIntegrations);
+        }
+
+        // The SDK keeps its integration list internal.
+        private static List<string> IntegrationNames(SentryOptions options)
+        {
+            var property = typeof(SentryOptions).GetProperty("Integrations", BindingFlags.Instance | BindingFlags.NonPublic);
+
+            return ((IEnumerable)property.GetValue(options)).Cast<object>().Select(x => x.GetType().Name).ToList();
         }
 
         private class ErrnoIOException : IOException

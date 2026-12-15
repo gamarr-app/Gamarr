@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using NLog;
+using Sentry;
 
 namespace NzbDrone.Common.Instrumentation
 {
@@ -47,6 +48,12 @@ namespace NzbDrone.Common.Instrumentation
 
             Console.WriteLine("EPIC FAIL: {0}", exception);
             Logger.Fatal(exception, "EPIC FAIL.");
+
+            if (e.IsTerminating)
+            {
+                // Sentry sends in the background, and the process is about to end.
+                SentrySdk.Flush(TimeSpan.FromSeconds(2));
+            }
         }
     }
 }

@@ -347,6 +347,7 @@ namespace NzbDrone.Common.Instrumentation.Sentry
                                       o.Dsn = dsn;
                                       o.AttachStacktrace = true;
                                       o.MaxBreadcrumbs = 200;
+                                      CaptureOnlyThroughLogger(o);
                                       o.Release = $"{BuildInfo.AppName}@{BuildInfo.Release}";
                                       o.SetBeforeSend(x => SentryCleanser.CleanseEvent(x));
                                       o.SetBeforeBreadcrumb(x => SentryCleanser.CleanseBreadcrumb(x));
@@ -386,6 +387,16 @@ namespace NzbDrone.Common.Instrumentation.Sentry
             // before config file gets read will not be filtered
             FilterEvents = true;
             SentryEnabled = true;
+        }
+
+        // The SDK also captures unhandled and unobserved exceptions by itself. Those
+        // events never reach Write, so they skip SentryEnabled (the analytics
+        // setting), every filter and the debounce. GlobalExceptionHandlers already
+        // logs both kinds, so this target sees them without the SDK's help.
+        public static void CaptureOnlyThroughLogger(SentryOptions options)
+        {
+            options.DisableAppDomainUnhandledExceptionCapture();
+            options.DisableUnobservedTaskExceptionCapture();
         }
 
         public void InitializeScope()
