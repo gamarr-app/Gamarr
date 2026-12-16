@@ -16,7 +16,7 @@ LOG=$(mktemp)
 trap 'rm -f "$LOG"' EXIT
 
 JOBS=$(gh run view "$RUN_ID" --json jobs --jq \
-    '.jobs[] | select((.conclusion == "failure" and .name != "Build Complete") or .name == "Unit Tests (macos-latest)") | .databaseId')
+    '.jobs[] | select((.conclusion == "failure" and .name != "Build Complete") or (.name | startswith("Unit Tests (macos"))) | .databaseId')
 if [ -z "$JOBS" ]; then
     echo "no failed jobs found for run $RUN_ID" >&2
     exit 1

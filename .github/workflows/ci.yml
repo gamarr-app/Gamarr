@@ -244,7 +244,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        # Intel, because macos-latest is Apple silicon and GitHub often has no
+        # such runner free: the job is cancelled after 15 minutes and blocks the
+        # release. GitHub retires its Intel images in fall 2027.
+        os: [windows-latest, macos-15-intel]
     steps:
       - name: Checkout
         uses: actions/checkout@v6
