@@ -158,10 +158,15 @@ jobs:
             os: ubuntu-latest
           - runtime: linux-musl-arm64
             os: ubuntu-latest
+          # osx is cross-built on Linux, like every other Unix RID. GitHub's
+          # macOS runners are scarce enough that osx jobs were repeatedly
+          # cancelled unacquired, which skipped the release and Docker jobs.
+          # The .NET SDK ad-hoc signs the osx apphost itself on any host
+          # (the "Verify macOS executables are signed" step checks it).
           - runtime: osx-x64
-            os: macos-latest
+            os: ubuntu-latest
           - runtime: osx-arm64
-            os: macos-latest
+            os: ubuntu-latest
           # freebsd-x64 disabled: .NET 8.0.25 runtime not yet available in dotnet-bsd-crossbuild feed (latest: 8.0.12)
 
     steps:
@@ -217,10 +222,11 @@ jobs:
       - name: Update version in project
         shell: bash
         run: |
-          # Patterns must stay POSIX: half this matrix runs on macOS, whose BSD
-          # sed reads "\+" as a literal plus and substitutes nothing at all —
-          # silently, so the osx artifacts shipped as AssemblyVersion 0.0.1.0
-          # and reported that to Sentry. "[^<]*" works on both seds.
+          # Patterns must stay POSIX: BSD sed (macOS, and anyone running these
+          # steps locally) reads "\+" as a literal plus and substitutes nothing
+          # at all — silently, so the osx artifacts once shipped as
+          # AssemblyVersion 0.0.1.0 and reported that to Sentry. "[^<]*" works
+          # on both seds.
           sed -i.bak "s|<AssemblyVersion>[^<]*</AssemblyVersion>|<AssemblyVersion>${{ steps.version.outputs.version }}</AssemblyVersion>|g" src/Directory.Build.props
 
           # BuildInfo.Branch reads this attribute, and it is the only thing
@@ -310,6 +316,61 @@ jobs:
           else
             rm -f _artifacts/$runtime/Gamarr/Gamarr.Windows.* 2>/dev/null || true
           fi
+
+      # Apple silicon refuses to run an unsigned arm64 executable. The SDK
+      # ad-hoc signs the apphost on every host OS (dotnet/sdk#45019), but
+      # nothing else would notice if that stopped happening. Walk the Mach-O
+      # load commands for LC_CODE_SIGNATURE (0x1d), the same property the
+      # SDK's own tests assert, and check the apphosts kept their exec bit.
+      - name: Verify macOS executables are signed
+        if: ${{ startsWith(matrix.runtime, 'osx-') }}
+        shell: bash
+        run: |
+          python3 -I - "_artifacts/${{ matrix.runtime }}/Gamarr" <<'PY'
+          import os, struct, sys
+
+          root = sys.argv[1]
+          apphosts = [os.path.join(root, "Gamarr"), os.path.join(root, "Gamarr.Update", "Gamarr.Update")]
+          LC_CODE_SIGNATURE = 0x1d
+
+          def signed(path):
+              """True/False for a thin 64-bit Mach-O, None for any other file."""
+              with open(path, "rb") as f:
+                  head = f.read(32)
+                  if len(head) < 32 or struct.unpack("<I", head[:4])[0] != 0xfeedfacf:
+                      return None
+                  ncmds, sizeofcmds = struct.unpack("<II", head[16:24])
+                  cmds = f.read(sizeofcmds)
+              off = 0
+              for _ in range(ncmds):
+                  cmd, size = struct.unpack("<II", cmds[off:off + 8])
+                  if cmd == LC_CODE_SIGNATURE:
+                      return True
+                  off += size
+              return False
+
+          failed = False
+          for path in apphosts:
+              result = signed(path)
+              if result is not True:
+                  print(f"::error::{path} is {'unsigned' if result is False else 'not a 64-bit Mach-O file'}; it will not start on Apple silicon")
+                  failed = True
+              elif not os.access(path, os.X_OK):
+                  print(f"::error::{path} is signed but not executable")
+                  failed = True
+              else:
+                  print(f"OK: {path} is signed and executable")
+
+          # Native libraries come from NuGet packages, already signed or not
+          # as their publishers shipped them; report, don't fail.
+          for dirpath, _, names in os.walk(root):
+              for name in names:
+                  path = os.path.join(dirpath, name)
+                  if path not in apphosts and not os.path.islink(path) and signed(path) is False:
+                      print(f"::warning::{path} is a Mach-O file without a code signature")
+
+          sys.exit(1 if failed else 0)
+          PY
 
       - name: Create archive (Unix)
         if: ${{ !startsWith(matrix.runtime, 'win-') }}
