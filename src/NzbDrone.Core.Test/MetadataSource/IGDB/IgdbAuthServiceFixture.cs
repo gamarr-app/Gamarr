@@ -1,4 +1,5 @@
 using System;
+using System.Net;
 using FluentAssertions;
 using Moq;
 using NUnit.Framework;
@@ -55,7 +56,7 @@ namespace NzbDrone.Core.Test.MetadataSource.IGDB
         [Test]
         public void should_return_null_when_no_credentials()
         {
-            _cacheMock.Setup(s => s.Find("igdb_token"))
+            _cacheMock.Setup(s => s.Find(It.IsAny<string>()))
                 .Returns((IgdbToken)null);
 
             Mocker.GetMock<IConfigService>()
@@ -82,7 +83,7 @@ namespace NzbDrone.Core.Test.MetadataSource.IGDB
                 ObtainedAt = DateTime.UtcNow
             };
 
-            _cacheMock.Setup(s => s.Find("igdb_token"))
+            _cacheMock.Setup(s => s.Find(It.IsAny<string>()))
                 .Returns(cachedToken);
 
             Subject.GetAccessToken().Should().Be("cached_token");
@@ -91,7 +92,7 @@ namespace NzbDrone.Core.Test.MetadataSource.IGDB
         [Test]
         public void should_fetch_new_token_when_cache_empty()
         {
-            _cacheMock.Setup(s => s.Find("igdb_token"))
+            _cacheMock.Setup(s => s.Find(It.IsAny<string>()))
                 .Returns((IgdbToken)null);
 
             Mocker.GetMock<IConfigService>()
@@ -111,7 +112,7 @@ namespace NzbDrone.Core.Test.MetadataSource.IGDB
             var result = Subject.GetAccessToken();
 
             result.Should().Be("new_token");
-            _cacheMock.Verify(s => s.Set("igdb_token", It.Is<IgdbToken>(t => t.AccessToken == "new_token"), It.IsAny<TimeSpan>()), Times.Once());
+            _cacheMock.Verify(s => s.Set("test_client_id:test_client_secret", It.Is<IgdbToken>(t => t.AccessToken == "new_token"), It.IsAny<TimeSpan>()), Times.Once());
         }
 
         // #186: HttpClient logs the outgoing request (including its query
@@ -121,7 +122,7 @@ namespace NzbDrone.Core.Test.MetadataSource.IGDB
         [Test]
         public void should_not_send_credentials_as_query_params()
         {
-            _cacheMock.Setup(s => s.Find("igdb_token"))
+            _cacheMock.Setup(s => s.Find(It.IsAny<string>()))
                 .Returns((IgdbToken)null);
 
             Mocker.GetMock<IConfigService>()
@@ -146,6 +147,91 @@ namespace NzbDrone.Core.Test.MetadataSource.IGDB
             capturedRequest.Should().NotBeNull();
             capturedRequest.Url.ToString().Should().NotContain("test_client_id");
             capturedRequest.Url.ToString().Should().NotContain("test_client_secret");
+        }
+
+        private void GivenRealCache()
+        {
+            Mocker.GetMock<ICacheManager>()
+                .Setup(s => s.GetCache<IgdbToken>(It.IsAny<Type>()))
+                .Returns(new Cached<IgdbToken>());
+        }
+
+        private void GivenCredentials(string clientId, string clientSecret)
+        {
+            Mocker.GetMock<IConfigService>().SetupGet(s => s.IgdbClientId).Returns(clientId);
+            Mocker.GetMock<IConfigService>().SetupGet(s => s.IgdbClientSecret).Returns(clientSecret);
+        }
+
+        private void GivenNumberedTokens()
+        {
+            var issued = 0;
+
+            Mocker.GetMock<IHttpClient>()
+                .Setup(s => s.Execute(It.IsAny<HttpRequest>()))
+                .Returns<HttpRequest>(r =>
+                {
+                    issued++;
+                    return new HttpResponse(r, new HttpHeader(), $"{{\"access_token\":\"token{issued}\",\"expires_in\":7200}}");
+                });
+        }
+
+        [Test]
+        public void should_fetch_new_token_when_credentials_change()
+        {
+            GivenRealCache();
+            GivenNumberedTokens();
+
+            GivenCredentials("first_id", "first_secret");
+            Subject.GetAccessToken().Should().Be("token1");
+            Subject.GetAccessToken().Should().Be("token1");
+
+            GivenCredentials("second_id", "second_secret");
+            Subject.GetAccessToken().Should().Be("token2");
+        }
+
+        [Test]
+        public void should_fetch_new_token_after_the_cached_one_is_rejected()
+        {
+            GivenRealCache();
+            GivenNumberedTokens();
+            GivenCredentials("id", "secret");
+
+            Subject.GetAccessToken().Should().Be("token1");
+            Subject.InvalidateAccessToken("token1");
+            Subject.GetAccessToken().Should().Be("token2");
+        }
+
+        [Test]
+        public void should_keep_a_token_that_already_replaced_the_rejected_one()
+        {
+            GivenRealCache();
+            GivenNumberedTokens();
+            GivenCredentials("id", "secret");
+
+            Subject.GetAccessToken();
+            Subject.InvalidateAccessToken("token1");
+            Subject.GetAccessToken().Should().Be("token2");
+
+            Subject.InvalidateAccessToken("token1");
+            Subject.GetAccessToken().Should().Be("token2");
+        }
+
+        [Test]
+        public void should_warn_when_twitch_refuses_the_credentials()
+        {
+            GivenRealCache();
+            GivenCredentials("id", "wrong_secret");
+
+            var request = new HttpRequest("https://id.twitch.tv/oauth2/token");
+
+            Mocker.GetMock<IHttpClient>()
+                .Setup(s => s.Execute(It.IsAny<HttpRequest>()))
+                .Throws(new HttpException(request, new HttpResponse(request, new HttpHeader(), string.Empty, HttpStatusCode.Forbidden)));
+
+            Subject.GetAccessToken().Should().BeNull();
+
+            ExceptionVerification.ExpectedWarns(1);
+            ExceptionVerification.ExpectedErrors(1);
         }
     }
 }

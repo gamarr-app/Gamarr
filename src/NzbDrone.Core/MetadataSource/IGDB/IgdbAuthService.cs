@@ -1,4 +1,7 @@
 using System;
+using System.Net;
+using System.Net.Http;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
 using NLog;
 using NzbDrone.Common.Cache;
@@ -15,6 +18,7 @@ namespace NzbDrone.Core.MetadataSource.IGDB
     public interface IIgdbAuthService
     {
         string GetAccessToken();
+        void InvalidateAccessToken(string rejectedToken);
         string ClientId { get; }
     }
 
@@ -51,7 +55,10 @@ namespace NzbDrone.Core.MetadataSource.IGDB
                 return "mock_access_token";
             }
 
-            var cachedToken = _tokenCache.Find("igdb_token");
+            var clientId = _configService.IgdbClientId;
+            var clientSecret = _configService.IgdbClientSecret;
+            var cacheKey = GetCacheKey(clientId, clientSecret);
+            var cachedToken = _tokenCache.Find(cacheKey);
 
             if (cachedToken != null && !cachedToken.IsExpired)
             {
@@ -61,19 +68,19 @@ namespace NzbDrone.Core.MetadataSource.IGDB
             lock (_fetchLock)
             {
                 // Another thread may have refreshed the token while we waited for the lock
-                cachedToken = _tokenCache.Find("igdb_token");
+                cachedToken = _tokenCache.Find(cacheKey);
                 if (cachedToken != null && !cachedToken.IsExpired)
                 {
                     return cachedToken.AccessToken;
                 }
 
-                var newToken = FetchNewToken();
+                var newToken = FetchNewToken(clientId, clientSecret);
                 if (newToken != null)
                 {
                     // Refresh 1 hour before expiry (Twitch tokens usually last ~60 days),
                     // but never cache for less than a minute
                     var cacheSeconds = Math.Max(newToken.ExpiresIn - 3600, 60);
-                    _tokenCache.Set("igdb_token", newToken, TimeSpan.FromSeconds(cacheSeconds));
+                    _tokenCache.Set(cacheKey, newToken, TimeSpan.FromSeconds(cacheSeconds));
                     return newToken.AccessToken;
                 }
             }
@@ -82,11 +89,29 @@ namespace NzbDrone.Core.MetadataSource.IGDB
             return null;
         }
 
-        private IgdbToken FetchNewToken()
+        public void InvalidateAccessToken(string rejectedToken)
         {
-            var clientId = _configService.IgdbClientId;
-            var clientSecret = _configService.IgdbClientSecret;
+            lock (_fetchLock)
+            {
+                var cacheKey = GetCacheKey(_configService.IgdbClientId, _configService.IgdbClientSecret);
 
+                // Another thread may already have replaced the rejected token
+                if (_tokenCache.Find(cacheKey)?.AccessToken == rejectedToken)
+                {
+                    _tokenCache.Remove(cacheKey);
+                }
+            }
+        }
+
+        // A token only works with the client it was issued to, so changing the credentials in
+        // settings must not keep serving the previous client's token until it expires.
+        private static string GetCacheKey(string clientId, string clientSecret)
+        {
+            return $"{clientId}:{clientSecret}";
+        }
+
+        private IgdbToken FetchNewToken(string clientId, string clientSecret)
+        {
             if (string.IsNullOrEmpty(clientId) || string.IsNullOrEmpty(clientSecret))
             {
                 _logger.Warn("IGDB credentials not configured. Please set IgdbClientId and IgdbClientSecret in settings.");
@@ -123,6 +148,12 @@ namespace NzbDrone.Core.MetadataSource.IGDB
 
                 _logger.Debug("Successfully obtained IGDB access token");
                 return token;
+            }
+            catch (Exception ex) when (ex is HttpException or HttpRequestException or WebException or TaskCanceledException)
+            {
+                // Twitch being unreachable or refusing the credentials is not a fault in Gamarr
+                _logger.Warn(ex, "Unable to get an IGDB access token from Twitch. Please check your IGDB credentials.");
+                return null;
             }
             catch (Exception ex)
             {

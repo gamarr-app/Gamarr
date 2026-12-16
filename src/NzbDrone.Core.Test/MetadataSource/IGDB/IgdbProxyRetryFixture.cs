@@ -287,6 +287,54 @@ namespace NzbDrone.Core.Test.MetadataSource.IGDB
         }
 
         [Test]
+        public void should_retry_once_with_a_new_token_when_the_cached_one_is_rejected()
+        {
+            var authorizations = new List<string>();
+
+            Mocker.GetMock<IIgdbAuthService>()
+                  .SetupSequence(s => s.GetAccessToken())
+                  .Returns("revoked-token")
+                  .Returns("new-token");
+
+            Mocker.GetMock<IHttpClient>()
+                  .Setup(s => s.Post<List<IgdbGameResource>>(It.IsAny<HttpRequest>()))
+                  .Returns<HttpRequest>(r =>
+                  {
+                      authorizations.Add(r.Headers["Authorization"]);
+                      return authorizations.Count == 1 ? CreateTypedResponse(HttpStatusCode.Unauthorized) : CreateSuccessResponse(100);
+                  });
+
+            Subject.GetGameInfoByIgdbId(100).Should().NotBeNull();
+
+            authorizations.Should().Equal("Bearer revoked-token", "Bearer new-token");
+
+            Mocker.GetMock<IIgdbAuthService>()
+                  .Verify(v => v.InvalidateAccessToken("revoked-token"), Times.Once());
+        }
+
+        [Test]
+        public void should_give_up_when_the_new_token_is_rejected_too()
+        {
+            Mocker.GetMock<IIgdbAuthService>()
+                  .SetupSequence(s => s.GetAccessToken())
+                  .Returns("revoked-token")
+                  .Returns("new-token");
+
+            Mocker.GetMock<IHttpClient>()
+                  .Setup(s => s.Post<List<IgdbGameResource>>(It.IsAny<HttpRequest>()))
+                  .Returns(CreateTypedResponse(HttpStatusCode.Unauthorized));
+
+            // The search must surface the HttpException itself, so the aggregate proxy can tell
+            // a provider failure from a bug in Gamarr.
+            Assert.Throws<HttpException>(() => Subject.SearchForNewGame("poe"));
+
+            Mocker.GetMock<IHttpClient>()
+                  .Verify(v => v.Post<List<IgdbGameResource>>(It.IsAny<HttpRequest>()), Times.Exactly(2));
+
+            ExceptionVerification.ExpectedErrors(1);
+        }
+
+        [Test]
         public void should_return_empty_on_not_found()
         {
             Mocker.GetMock<IHttpClient>()

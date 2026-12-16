@@ -9,7 +9,6 @@ using Newtonsoft.Json;
 using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Http;
-using NzbDrone.Common.Instrumentation;
 using NzbDrone.Common.TPL;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Exceptions;
@@ -320,103 +319,95 @@ namespace NzbDrone.Core.MetadataSource.IGDB
 
         public List<Game> SearchForNewGame(string title)
         {
-            try
+            // Check for direct ID lookups
+            var lowerTitle = title.ToLower().Trim();
+
+            if (lowerTitle.StartsWith("igdb:") || lowerTitle.StartsWith("igdbid:"))
             {
-                // Check for direct ID lookups
-                var lowerTitle = title.ToLower().Trim();
+                var idStr = lowerTitle.Split(':')[1].Trim();
 
-                if (lowerTitle.StartsWith("igdb:") || lowerTitle.StartsWith("igdbid:"))
+                // Support comma-separated IDs like igdb:123,456,789 — single batched query
+                if (idStr.Contains(','))
                 {
-                    var idStr = lowerTitle.Split(':')[1].Trim();
+                    var ids = idStr.Split(',')
+                        .Select(p => int.TryParse(p.Trim(), out var n) ? n : 0)
+                        .Where(n => n > 0)
+                        .Distinct()
+                        .Take(25)
+                        .ToList();
 
-                    // Support comma-separated IDs like igdb:123,456,789 — single batched query
-                    if (idStr.Contains(','))
+                    if (!ids.Any())
                     {
-                        var ids = idStr.Split(',')
-                            .Select(p => int.TryParse(p.Trim(), out var n) ? n : 0)
-                            .Where(n => n > 0)
-                            .Distinct()
-                            .Take(25)
-                            .ToList();
-
-                        if (!ids.Any())
-                        {
-                            return new List<Game>();
-                        }
-
-                        return GetBulkGameInfo(ids)
-                            .Select(meta => _gameService.FindByIgdbId(meta.IgdbId) ?? new Game { GameMetadata = meta })
-                            .ToList();
+                        return new List<Game>();
                     }
 
-                    if (int.TryParse(idStr, out var igdbId))
-                    {
-                        try
-                        {
-                            var gameLookup = GetGameInfoByIgdbId(igdbId);
-                            return gameLookup == null
-                                ? new List<Game>()
-                                : new List<Game> { _gameService.FindByIgdbId(gameLookup.IgdbId) ?? new Game { GameMetadata = gameLookup } };
-                        }
-                        catch (GameNotFoundException)
-                        {
-                            return new List<Game>();
-                        }
-                    }
+                    return GetBulkGameInfo(ids)
+                        .Select(meta => _gameService.FindByIgdbId(meta.IgdbId) ?? new Game { GameMetadata = meta })
+                        .ToList();
                 }
 
-                if (lowerTitle.StartsWith("steam:") || lowerTitle.StartsWith("steamid:"))
+                if (int.TryParse(idStr, out var igdbId))
                 {
-                    var idStr = lowerTitle.Split(':')[1].Trim();
-                    if (int.TryParse(idStr, out var steamAppId))
+                    try
                     {
-                        var gameLookup = GetGameBySteamAppId(steamAppId);
-                        if (gameLookup != null)
-                        {
-                            return new List<Game> { _gameService.FindByIgdbId(gameLookup.IgdbId) ?? new Game { GameMetadata = gameLookup } };
-                        }
-
+                        var gameLookup = GetGameInfoByIgdbId(igdbId);
+                        return gameLookup == null
+                            ? new List<Game>()
+                            : new List<Game> { _gameService.FindByIgdbId(gameLookup.IgdbId) ?? new Game { GameMetadata = gameLookup } };
+                    }
+                    catch (GameNotFoundException)
+                    {
                         return new List<Game>();
                     }
                 }
+            }
 
-                // Parse the title for year information
-                var parserResult = Parser.Parser.ParseGameTitle(title, true);
-                var searchTitle = parserResult?.PrimaryGameTitle ?? title;
-
-                // Use IGDB search endpoint
-                // Include null category for games without category set (e.g., Metroid Prime 4)
-                var query = $@"
-                    {GameFields}
-                    search ""{EscapeQuery(searchTitle)}"";
-                    where category = null | category = (0, 2, 4, 8, 9, 10, 11);
-                    limit 20;
-                ";
-
-                var games = ExecuteQuery<IgdbGameResource>("games", query);
-
-                if (games == null || !games.Any())
+            if (lowerTitle.StartsWith("steam:") || lowerTitle.StartsWith("steamid:"))
+            {
+                var idStr = lowerTitle.Split(':')[1].Trim();
+                if (int.TryParse(idStr, out var steamAppId))
                 {
-                    return new List<Game>();
-                }
-
-                return games.Select(g =>
-                {
-                    var existingGame = _gameService.FindByIgdbId(g.Id);
-                    if (existingGame != null)
+                    var gameLookup = GetGameBySteamAppId(steamAppId);
+                    if (gameLookup != null)
                     {
-                        existingGame.GameMetadata.Value.Translations = _gameTranslationService.GetAllTranslationsForGameMetadata(existingGame.GameMetadataId);
-                        return existingGame;
+                        return new List<Game> { _gameService.FindByIgdbId(gameLookup.IgdbId) ?? new Game { GameMetadata = gameLookup } };
                     }
 
-                    return new Game { GameMetadata = MapGame(g) };
-                }).ToList();
+                    return new List<Game>();
+                }
             }
-            catch (Exception ex)
+
+            // Parse the title for year information
+            var parserResult = Parser.Parser.ParseGameTitle(title, true);
+            var searchTitle = parserResult?.PrimaryGameTitle ?? title;
+
+            // Use IGDB search endpoint
+            // Include null category for games without category set (e.g., Metroid Prime 4)
+            var query = $@"
+                {GameFields}
+                search ""{EscapeQuery(searchTitle)}"";
+                where category = null | category = (0, 2, 4, 8, 9, 10, 11);
+                limit 20;
+            ";
+
+            var games = ExecuteQuery<IgdbGameResource>("games", query);
+
+            if (games == null || !games.Any())
             {
-                _logger.Error(ex, "Error searching for game: {0}", CleanseLogMessage.SanitizeLogParam(title));
-                throw new Exceptions.SearchFailedException($"Search for '{title}' failed: {ex.Message}");
+                return new List<Game>();
             }
+
+            return games.Select(g =>
+            {
+                var existingGame = _gameService.FindByIgdbId(g.Id);
+                if (existingGame != null)
+                {
+                    existingGame.GameMetadata.Value.Translations = _gameTranslationService.GetAllTranslationsForGameMetadata(existingGame.GameMetadataId);
+                    return existingGame;
+                }
+
+                return new Game { GameMetadata = MapGame(g) };
+            }).ToList();
         }
 
         public GameMetadata MapGameToIgdbGame(GameMetadata game)
@@ -463,6 +454,8 @@ namespace NzbDrone.Core.MetadataSource.IGDB
                 return new List<T>();
             }
 
+            var tokenRenewed = false;
+
             for (var attempt = 0; attempt <= MaxRetries; attempt++)
             {
                 // Enforce rate limit before making request
@@ -502,6 +495,26 @@ namespace NzbDrone.Core.MetadataSource.IGDB
 
                     if (response.StatusCode == HttpStatusCode.Unauthorized)
                     {
+                        // Twitch can revoke a token before its stated expiry, so a rejected token
+                        // is replaced once before the credentials themselves are blamed.
+                        if (!tokenRenewed)
+                        {
+                            tokenRenewed = true;
+                            _authService.InvalidateAccessToken(accessToken);
+
+                            var renewedToken = _authService.GetAccessToken();
+
+                            if (renewedToken.IsNotNullOrWhiteSpace() && renewedToken != accessToken)
+                            {
+                                _logger.Debug("IGDB rejected the cached access token, retrying with a new one");
+                                accessToken = renewedToken;
+
+                                // Not a transient failure, so it doesn't use up one of those retries
+                                attempt--;
+                                continue;
+                            }
+                        }
+
                         _logger.Error("IGDB authentication failed. Please check your credentials.");
                         throw new HttpException(request, response);
                     }
