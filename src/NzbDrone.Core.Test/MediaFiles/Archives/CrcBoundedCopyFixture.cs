@@ -5,6 +5,7 @@ using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Core.MediaFiles.Archives;
 using NzbDrone.Core.Test.Framework;
+using SharpCompress.Common;
 
 namespace NzbDrone.Core.Test.MediaFiles.Archives
 {
@@ -147,7 +148,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
 
                 if (read == 0)
                 {
-                    throw new InvalidOperationException("unpacked file size does not match header");
+                    throw new ArchiveOperationException("unpacked file size does not match header");
                 }
 
                 return read;

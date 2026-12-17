@@ -16,7 +16,12 @@
     <PackageReference Include="FluentMigrator.Runner.SQLite" Version="8.0.1" />
     <PackageReference Include="FluentMigrator.Runner.Postgres" Version="8.0.1" />
     <PackageReference Include="FluentValidation" Version="12.2.0" />
-    <PackageReference Include="SharpCompress" Version="1.0.0" />
+    <!-- Stay on 0.50.x. The 1.0.0 on NuGet is unlisted and deprecated by its author
+         ("Build mistake"): it is a January 2026 build, older than every 0.50.6+
+         release, so it lacks their security fixes and reads every empty file in a
+         7z as encrypted. Its higher number must not be mistaken for a newer one.
+         The dictionary limits that 0.50.9+ enforce are set in ArchiveReaderLimits. -->
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
     <!-- Pinned to 3.1.12, not just to 3.x: the licence check Six Labors added in
          4.0 was backported to 3.2.0, which fails the build outright with
          "Please obtain a license from https://sixlabors.com/pricing/". 3.1.12 is

@@ -147,6 +147,14 @@ namespace NzbDrone.Core.MediaFiles.Archives
         private readonly IConfigService _configService;
         private readonly Logger _logger;
 
+        static GameArchiveService()
+        {
+            // The archive reader's dictionary limits are process-wide and must be
+            // set before it first opens an archive; every archive Gamarr reads is
+            // opened here.
+            ArchiveReaderLimits.Apply();
+        }
+
         public GameArchiveService(IDiskProvider diskProvider, IIgnoredExtensionService ignoredExtensionService, IConfigService configService, Logger logger)
         {
             _diskProvider = diskProvider;
@@ -513,7 +521,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
         /// </summary>
         private static IArchive OpenArchive(IEnumerable<string> volumes)
         {
-            return ArchiveFactory.Open(volumes.Select(v => new FileInfo(v)).ToList());
+            return ArchiveFactory.OpenArchive(volumes.Select(v => new FileInfo(v)).ToList());
         }
 
         /// <summary>
@@ -566,7 +574,9 @@ namespace NzbDrone.Core.MediaFiles.Archives
                     streams.Add(new PatchedVolumeStream(new FileStream(volume, FileMode.Open, FileAccess.Read, FileShare.Read), patches));
                 }
 
-                return new OpenedArchive(RarArchive.Open(streams), streams);
+                // The reader leaves streams it was handed open (ReaderOptions.ForExternalStream),
+                // which is what is wanted: OpenedArchive closes them.
+                return new OpenedArchive(RarArchive.OpenArchive(streams), streams);
             }
             catch (Exception)
             {
@@ -591,8 +601,9 @@ namespace NzbDrone.Core.MediaFiles.Archives
 
         /// <summary>
         /// Write one entry out and check it against the CRC the archive records
-        /// for it. The archive reader does not do this for every format (RAR
-        /// entries opened through the archive API are not checked at all), and a
+        /// for it. The archive reader does not do this for every format (a 7z
+        /// entry opened through the archive API is not checked at all, a RAR one
+        /// only when it is read to its end and not when it is encrypted), and a
         /// bad volume decodes to plausible garbage: without the check a damaged
         /// download would be imported as a game that does not run.
         /// </summary>
@@ -723,14 +734,15 @@ namespace NzbDrone.Core.MediaFiles.Archives
         /// Whether the archive gives no usable uncompressed size for the entry.
         /// A RAR 1.5-4 file header whose size fields are all ones reads as -1,
         /// and the "size not known" markers of the other RAR headers read as
-        /// long.MaxValue (SharpCompress 1.0.0, FileHeader). The RAR reader
+        /// long.MaxValue (SharpCompress 0.50.12, FileHeader). The RAR reader
         /// decodes by counting down from that size: -1 ends the decode before a
         /// single byte is produced, so the entry reads back empty and "fails its
-        /// CRC check" in a fraction of a second whatever the data is like, and
-        /// long.MaxValue decodes up to the end of the data and then stops with a
-        /// size mismatch of its own. Neither says anything about the volumes, so
-        /// neither may be reported as damage, and a negative size must never be
-        /// budgeted or recorded.
+        /// CRC check" (the reader's own, "file crc mismatch") in a fraction of a
+        /// second whatever the data is like, and long.MaxValue decodes up to the
+        /// end of the data and then stops with a size mismatch of its own (an
+        /// <see cref="ArchiveOperationException"/>, see <see cref="CrcBoundedCopy"/>).
+        /// Neither says anything about the volumes, so neither may be reported as
+        /// damage, and a negative size must never be budgeted or recorded.
         /// </summary>
         private static bool HasUnknownSize(IArchiveEntry entry)
         {
@@ -906,6 +918,11 @@ namespace NzbDrone.Core.MediaFiles.Archives
                 return "ended unexpectedly, one of its volumes is probably truncated";
             }
 
+            if (ArchiveReaderLimits.IsDictionaryRefusal(ex))
+            {
+                return $"needs a larger compression dictionary than the {ArchiveReaderLimits.MaxDictionaryBytes / (1024 * 1024)} MiB Gamarr's archive reader accepts, so Gamarr cannot extract it. If the archive is sound, extract it by hand with 7-Zip or unrar";
+            }
+
             if (ex is InvalidFormatException && ex.Message.StartsWith("Unknown Rar Header", StringComparison.OrdinalIgnoreCase))
             {
                 return "has a block of an old RAR kind (an old-style comment or authenticity block) that Gamarr's archive reader does not know, extract it by hand with 7-Zip or unrar";
@@ -923,7 +940,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
                     : $"is damaged or is not a valid archive ({ex.Message})";
             }
 
-            if (ex is InvalidOperationException && ex.Message.Contains("Cannot determine compressed stream type", StringComparison.OrdinalIgnoreCase))
+            if ((ex is ArchiveOperationException || ex is InvalidOperationException) && ex.Message.Contains("Cannot determine compressed stream type", StringComparison.OrdinalIgnoreCase))
             {
                 return "is not a valid archive";
             }

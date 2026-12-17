@@ -10,6 +10,7 @@ using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.Archives;
 using NzbDrone.Core.Test.Framework;
 using NzbDrone.Test.Common;
+using DictionarySizeLimits = SharpCompress.Common.DictionarySizeLimits;
 
 namespace NzbDrone.Core.Test.MediaFiles.Archives
 {
@@ -28,6 +29,26 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
         private const string PcArchive = "Files/TestPcGameArchive.7z";
         private const long PcArchiveTotalSize = 1856;
         private const int PcArchiveFileCount = 4;
+
+        // The PC payload of the 7z above and a few more files, with an empty file
+        // (data/empty.dat) among them, which a 7z stores without a data stream.
+        // Both made with the 7-Zip CLI (7z a, LZMA2, solid); the second with
+        // -pSecret123 and the headers left in the clear, which encrypts the data
+        // of every file with content and leaves the empty one as it is.
+        private const string EmptyFileArchive = "Files/TestPcGameArchiveEmptyFile.7z";
+        private const string EmptyFilePasswordArchive = "Files/TestPcGameArchiveEmptyFilePassword.7z";
+        private const long EmptyFileArchiveTotalSize = 2048 + 6000 + 600 + 17;
+        private const string EmptyFileArchiveExeSha256 = "bac7daf8a68f19ec89906cfdef3f300df49041eee0c68261a18362ddae47ef67";
+        private const string EmptyFileArchiveResourceSha256 = "ebac2a7566083b5d8a99dd9921d97ad87f1e9e48fc139b3270472edadebd2bfa";
+
+        // Game.exe (1024 bytes) and data.bin (40000 bytes), random, in a solid 7z
+        // with a plain header (7z a -mhc=off -mmt=1) and a 16 KiB dictionary:
+        // -m0=lzma:d=16k and -m0=lzma2:d=16k. They are far below the real limits;
+        // the tests lower the limit under their dictionary.
+        private const string LzmaDictionaryArchive = "Files/TestLimitLzmaArchive.7z";
+        private const string Lzma2DictionaryArchive = "Files/TestLimitLzma2Archive.7z";
+        private const string DictionaryArchiveDataSha256 = "2bd34b46e2d2c3aab390ed8ce59970d29231a38f51db2410c49f5fe2e41d01df";
+        private const string DictionaryArchiveExeSha256 = "aee11b3655011ced9dce07ead16568deed522e312c7dd04b024376d667c91480";
 
         // One lone .msi, nothing else — the shape of the 2026-10-26 incident
         // (a trojan .msi archived under a bare game title with no release
@@ -506,6 +527,122 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             // One per skipped entry. Without this the fixture teardown fails the
             // test for logging warnings, even though skipping them is the point.
             ExceptionVerification.ExpectedWarns(3);
+        }
+
+        [Test]
+        public void should_inspect_a_7z_that_holds_an_empty_file()
+        {
+            // A 7z stores an empty file with no data stream at all, and the
+            // archive reader once took every such file for an encrypted one and
+            // so every archive that held one for password protected.
+            var inspection = Subject.InspectImportUnit(GetTestPath(EmptyFileArchive), true);
+
+            inspection.Should().NotBeNull();
+            inspection.ExtractWholeArchive.Should().BeTrue();
+            inspection.EntrySize.Should().Be(EmptyFileArchiveTotalSize);
+        }
+
+        [Test]
+        public void should_extract_a_7z_that_holds_an_empty_file_whole()
+        {
+            var inspection = Subject.InspectImportUnit(GetTestPath(EmptyFileArchive), true);
+            var destination = Path.Combine(TempFolder, "Empty File Game");
+
+            Subject.ExtractArchive(inspection, destination);
+
+            Directory.GetFiles(destination, "*", SearchOption.AllDirectories).Should().HaveCount(5);
+
+            var empty = Path.Combine(destination, "data", "empty.dat");
+
+            File.Exists(empty).Should().BeTrue();
+            new FileInfo(empty).Length.Should().Be(0);
+            Sha256(Path.Combine(destination, "Game.exe")).Should().Be(EmptyFileArchiveExeSha256);
+            Sha256(Path.Combine(destination, "data", "resource.dat")).Should().Be(EmptyFileArchiveResourceSha256);
+            new FileInfo(Path.Combine(destination, "data", "sub", "strings.bin")).Length.Should().Be(600);
+            new FileInfo(Path.Combine(destination, "readme.txt")).Length.Should().Be(17);
+            inspection.ExtractedSize.Should().Be(EmptyFileArchiveTotalSize);
+            Directory.Exists(destination + ".partial~").Should().BeFalse();
+        }
+
+        [Test]
+        public void should_still_say_a_7z_with_an_empty_file_is_password_protected_when_it_is()
+        {
+            // The empty file is the one entry that is not encrypted; the others
+            // are, and say so.
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.InspectImportUnit(GetTestPath(EmptyFilePasswordArchive), true));
+
+            ex.Message.Should().Contain("TestPcGameArchiveEmptyFilePassword.7z");
+            ex.Message.Should().Contain("password");
+        }
+
+        [Test]
+        public void should_set_the_dictionary_limits_of_the_archive_reader()
+        {
+            // Creating the service is what sets them; the library's 64 MiB default
+            // would refuse archives that were packed with a larger dictionary.
+            Subject.Should().NotBeNull();
+
+            DictionarySizeLimits.Lzma.Should().Be(ArchiveReaderLimits.MaxDictionaryBytes);
+            DictionarySizeLimits.Lzma2.Should().Be(ArchiveReaderLimits.MaxDictionaryBytes);
+            DictionarySizeLimits.Ppmd.Should().Be(ArchiveReaderLimits.MaxDictionaryBytes);
+            DictionarySizeLimits.Rar5.Should().Be(ArchiveReaderLimits.MaxDictionaryBytes);
+            ArchiveReaderLimits.MaxDictionaryBytes.Should().BeGreaterThan(64L * 1024 * 1024);
+        }
+
+        [TestCase(LzmaDictionaryArchive)]
+        [TestCase(Lzma2DictionaryArchive)]
+        public void should_extract_an_archive_packed_with_a_dictionary_within_the_limits(string archive)
+        {
+            var inspection = Subject.InspectImportUnit(GetTestPath(archive), true);
+            var destination = Path.Combine(TempFolder, "Dictionary Game");
+
+            Subject.ExtractArchive(inspection, destination);
+
+            Sha256(Path.Combine(destination, "Game.exe")).Should().Be(DictionaryArchiveExeSha256);
+            Sha256(Path.Combine(destination, "data.bin")).Should().Be(DictionaryArchiveDataSha256);
+        }
+
+        [Test]
+        public void should_say_an_lzma_archive_needs_a_larger_dictionary_than_allowed()
+        {
+            ShouldRefuseForTheDictionaryLimit(LzmaDictionaryArchive, () => DictionarySizeLimits.Lzma = 8192);
+        }
+
+        [Test]
+        public void should_say_an_lzma2_archive_needs_a_larger_dictionary_than_allowed()
+        {
+            // LZMA2 keeps only the history it has produced, so it reaches its limit
+            // in the middle of the extraction and not when the stream is opened.
+            ShouldRefuseForTheDictionaryLimit(Lzma2DictionaryArchive, () => DictionarySizeLimits.Lzma2 = 4096);
+        }
+
+        private void ShouldRefuseForTheDictionaryLimit(string archive, Action lowerTheLimit)
+        {
+            // The peek runs before the limit is lowered: it is what creates the
+            // service, which sets the limits, and it reads only the headers.
+            var inspection = Subject.InspectImportUnit(GetTestPath(archive), true);
+            var destination = Path.Combine(TempFolder, "Dictionary Game");
+
+            inspection.Should().NotBeNull();
+
+            try
+            {
+                lowerTheLimit();
+
+                var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.ExtractArchive(inspection, destination));
+
+                ex.Message.Should().Contain(Path.GetFileName(archive));
+                ex.Message.Should().Contain("larger compression dictionary");
+                ex.Message.Should().Contain("by hand");
+                ex.Message.Should().NotContain("damaged");
+            }
+            finally
+            {
+                ArchiveReaderLimits.Apply();
+            }
+
+            Directory.Exists(destination + ".partial~").Should().BeFalse();
+            Directory.Exists(destination).Should().BeFalse();
         }
 
         private string GivenVolumeSet(string prefix, string folderName = "Release")

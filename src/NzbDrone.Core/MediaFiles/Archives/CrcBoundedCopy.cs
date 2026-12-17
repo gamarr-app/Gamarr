@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using ICSharpCode.SharpZipLib.Checksum;
+using SharpCompress.Common;
 
 namespace NzbDrone.Core.MediaFiles.Archives
 {
@@ -108,7 +109,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
 
         /// <summary>
         /// Reads from the archive reader's stream, which for a file of unrecorded
-        /// size does not end with a zero but with an <see cref="InvalidOperationException"/>
+        /// size does not end with a zero but with an <see cref="ArchiveOperationException"/>
         /// ("unpacked file size does not match header") once the data is used up
         /// and the size it was counting down from is not. That is the end of the
         /// data and nothing else; the CRC decides what it was worth.
@@ -119,7 +120,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
             {
                 return source.Read(buffer, offset, count);
             }
-            catch (InvalidOperationException)
+            catch (ArchiveOperationException)
             {
                 return 0;
             }
