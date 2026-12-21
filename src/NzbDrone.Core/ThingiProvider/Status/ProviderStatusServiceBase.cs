@@ -82,7 +82,7 @@ namespace NzbDrone.Core.ThingiProvider.Status
             }
         }
 
-        protected virtual void RecordFailure(int providerId, TimeSpan minimumBackOff, bool escalate, bool exactRetryAfter = false)
+        protected virtual void RecordFailure(int providerId, TimeSpan minimumBackOff, bool escalate, bool exactRetryAfter)
         {
             if (providerId <= 0)
             {
@@ -150,7 +150,7 @@ namespace NzbDrone.Core.ThingiProvider.Status
 
         public virtual void RecordConnectionFailure(int providerId)
         {
-            RecordFailure(providerId, default(TimeSpan), false);
+            RecordFailure(providerId, default(TimeSpan), escalate: false, exactRetryAfter: false);
         }
 
         public virtual void HandleAsync(ProviderDeletedEvent<TProvider> message)

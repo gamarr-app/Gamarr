@@ -204,5 +204,21 @@ namespace NzbDrone.Core.Test.ThingiProviderTests
             origStatus.EscalationLevel.Should().Be(6);
             status.DisabledTill.Should().BeCloseTo(_epoch + TimeSpan.FromHours(3), _disabledTillPrecision);
         }
+
+        [Test]
+        public void should_not_escalate_on_connection_failures()
+        {
+            var origStatus = WithStatus(new MockProviderStatus
+            {
+                InitialFailure = _epoch - TimeSpan.FromMinutes(30),
+                MostRecentFailure = _epoch - TimeSpan.FromMinutes(10),
+                EscalationLevel = 1
+            });
+
+            Subject.RecordConnectionFailure(1);
+            Subject.RecordConnectionFailure(1);
+
+            origStatus.EscalationLevel.Should().Be(1);
+        }
     }
 }
