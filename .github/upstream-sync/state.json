@@ -3,7 +3,7 @@
     "remote": "https://github.com/Radarr/Radarr.git",
     "branch": "develop",
     "last_sha": "98b302f63084d85de0adc80bb357d0a366bbe87c",
-    "last_sha_note": "As of 2026-12-21: ported Retry-After exact back-off (c19675ac), Deluge reconnect test (357e9ae6), agenda release-type filter (517efb81), Moldavian as Romanian (6aaf5d38), Discover keeps added games (486b2c3a). Already present: 38d98ae8 system directories, 6d433f10 Nynorsk, e382daf2 modal keys, 141086f3 Slack log cleanse, Deluge reconnect fix. N/A: 3a2510c9 (no ffprobe, stub VideoFileInfoReader), 83f439cb (no OIDC), 090704da (no OIDC; Bcl.Cryptography not in the Gamarr graph), 27724693 (no edition parser), cae7af02/TMDb (no TMDb lists), 29ac74d4 (azure-pipelines/Selenium), c7c11aaf/68dd818a/05ed2425 (version bumps), 9353e56f (different update provider), translations, API docs."
+    "last_sha_note": "As of 2026-12-21: ported Retry-After exact back-off (c19675ac, plus a fix: its overload made connection failures escalate), Deluge reconnect test (357e9ae6), agenda release-type filter (517efb81), Moldavian as Romanian (6aaf5d38), Discover keeps added games (486b2c3a). Already present: 38d98ae8 system directories, 6d433f10 Nynorsk, e382daf2 modal keys, 141086f3 Slack log cleanse, Deluge reconnect fix. N/A: 3a2510c9 (no ffprobe, stub VideoFileInfoReader), 83f439cb (no OIDC), 090704da (no OIDC; Bcl.Cryptography not in the Gamarr graph), 27724693 (Encore/Redux are part of game titles, not editions), cae7af02/TMDb (no TMDb lists), 29ac74d4 (azure-pipelines/Selenium), c7c11aaf/68dd818a/05ed2425 (version bumps), 9353e56f (different update provider), translations, API docs."
   },
   "sonarr": {
     "remote": "https://github.com/Sonarr/Sonarr.git",
