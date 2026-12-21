@@ -73,7 +73,8 @@ namespace NzbDrone.Core.Parser
 
         private static readonly Dictionary<string, Language> AlternateIsoCodeMappings = new ()
         {
-            { "cn", Language.Chinese }
+            { "cn", Language.Chinese },
+            { "mo", Language.Romanian },
         };
 
         public static IsoLanguage Find(string isoCode)
