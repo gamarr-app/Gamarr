@@ -1,8 +1,13 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using FizzWare.NBuilder;
+using FluentAssertions;
 using Moq;
+using NLog;
+using NLog.Config;
+using NLog.Targets;
 using NUnit.Framework;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.DecisionEngine;
@@ -121,6 +126,134 @@ namespace NzbDrone.Core.Test.IndexerSearchTests
 
             Mocker.GetMock<ISearchForReleases>()
                 .Verify(s => s.GameSearch(_survivor.Id, It.IsAny<bool>(), It.IsAny<bool>()), Times.Once());
+        }
+
+        // A LogFactory of its own, so this never touches the global NLog
+        // configuration every other fixture logs through in parallel. Must run
+        // before Subject is first touched. ExceptionVerification only sees
+        // Warn and above, and the reason a search was skipped is an Info line.
+        private MemoryTarget GivenCapturedLogs()
+        {
+            var target = new MemoryTarget { Layout = "${level}|${message}" };
+
+            var config = new LoggingConfiguration();
+            config.AddRule(LogLevel.Trace, LogLevel.Fatal, target);
+
+            var factory = new LogFactory { Configuration = config };
+
+            Mocker.SetConstant(factory.GetLogger("GameSearchService"));
+
+            return target;
+        }
+
+        // Stardew Valley as IGDB 17000 has it: out since 2016.
+        private static Game GivenStardewValley(bool monitored, DateTime? release)
+        {
+            var game = new Game
+            {
+                Id = 494,
+                Monitored = monitored,
+                MinimumAvailability = GameStatusType.Released
+            };
+
+            game.GameMetadata.Value.Title = "Stardew Valley";
+            game.GameMetadata.Value.Year = 2016;
+            game.GameMetadata.Value.IgdbId = 17000;
+            game.GameMetadata.Value.DigitalRelease = release;
+
+            return game;
+        }
+
+        private void GivenOnlyGame(Game game)
+        {
+            Mocker.GetMock<IGameService>()
+                .Setup(s => s.FindGames(It.IsAny<IEnumerable<int>>()))
+                .Returns(new List<Game> { game });
+
+            Mocker.GetMock<IGameService>()
+                .Setup(s => s.FindGame(game.Id))
+                .Returns(game);
+        }
+
+        // The search the add dialog asks for is pushed without a trigger.
+        private void ExecuteAutomaticSearch(Game game)
+        {
+            Subject.Execute(new GamesSearchCommand { GameIds = new List<int> { game.Id } });
+        }
+
+        [Test]
+        public void should_search_a_monitored_released_game_the_add_dialog_asked_for()
+        {
+            var game = GivenStardewValley(true, new DateTime(2016, 2, 26, 0, 0, 0, DateTimeKind.Utc));
+            GivenOnlyGame(game);
+
+            ExecuteAutomaticSearch(game);
+
+            Mocker.GetMock<ISearchForReleases>()
+                .Verify(s => s.GameSearch(game.Id, false, false), Times.Once());
+        }
+
+        [Test]
+        public void should_say_why_an_automatic_search_skipped_an_unmonitored_game()
+        {
+            var logs = GivenCapturedLogs();
+            var game = GivenStardewValley(false, new DateTime(2016, 2, 26, 0, 0, 0, DateTimeKind.Utc));
+            GivenOnlyGame(game);
+
+            ExecuteAutomaticSearch(game);
+
+            Mocker.GetMock<ISearchForReleases>()
+                .Verify(s => s.GameSearch(It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<bool>()), Times.Never());
+
+            logs.Logs.Should().ContainSingle(l => l.StartsWith("Info|Not searching for") &&
+                                                  l.Contains("IGDB:17000") &&
+                                                  l.Contains("not monitored"));
+        }
+
+        [Test]
+        public void should_say_why_an_automatic_search_skipped_a_game_that_is_not_out_yet()
+        {
+            var logs = GivenCapturedLogs();
+            var game = GivenStardewValley(true, new DateTime(2999, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+            GivenOnlyGame(game);
+
+            ExecuteAutomaticSearch(game);
+
+            Mocker.GetMock<ISearchForReleases>()
+                .Verify(s => s.GameSearch(It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<bool>()), Times.Never());
+
+            logs.Logs.Should().ContainSingle(l => l.StartsWith("Info|Not searching for") &&
+                                                  l.Contains("not available yet") &&
+                                                  l.Contains("2999-01-02"));
+        }
+
+        [Test]
+        public void should_say_when_a_game_has_no_release_date_to_wait_for()
+        {
+            var logs = GivenCapturedLogs();
+            var game = GivenStardewValley(true, null);
+            GivenOnlyGame(game);
+
+            ExecuteAutomaticSearch(game);
+
+            logs.Logs.Should().ContainSingle(l => l.StartsWith("Info|Not searching for") &&
+                                                  l.Contains("no release date known"));
+        }
+
+        [Test]
+        public void should_search_an_unmonitored_game_when_the_user_pressed_search()
+        {
+            var game = GivenStardewValley(false, null);
+            GivenOnlyGame(game);
+
+            Subject.Execute(new GamesSearchCommand
+            {
+                GameIds = new List<int> { game.Id },
+                Trigger = CommandTrigger.Manual
+            });
+
+            Mocker.GetMock<ISearchForReleases>()
+                .Verify(s => s.GameSearch(game.Id, true, false), Times.Once());
         }
 
         [Test]

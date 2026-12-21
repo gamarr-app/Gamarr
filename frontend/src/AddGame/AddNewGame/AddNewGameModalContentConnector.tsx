@@ -25,7 +25,10 @@ import selectSettings from 'Store/Selectors/selectSettings';
 import { InputChanged } from 'typings/inputs';
 import { Failure } from 'typings/pending';
 import getAddGameErrorMessages from 'Utilities/Game/getAddGameErrorMessages';
-import { getUncoveredPlatforms } from 'Utilities/Game/isExistingGame';
+import {
+  getPlatformForPath,
+  getUncoveredPlatforms,
+} from 'Utilities/Game/isExistingGame';
 import AddNewGameModalContent from './AddNewGameModalContent';
 
 interface FormValue<T> {
@@ -192,8 +195,17 @@ function AddNewGameModalContentConnector(
   // successful add closes the dialog rather than the title becoming existing.
   const wasAdding = usePrevious(isAdding);
 
+  // Set once this dialog's add worked. The library then covers the platform
+  // just added, so the title's uncovered platforms no longer include the
+  // selection, and the effect below would move it onto the first of them (PC,
+  // most often). The selection is what the next add starts from, and it would
+  // no longer be the platform last added (#311). Declared before that effect:
+  // both run in the commit the add finishes in, in this order.
+  const hasAddedRef = useRef(false);
+
   useEffect(() => {
     if (wasAdding && !isAdding && !addError) {
+      hasAddedRef.current = true;
       onModalClose();
     }
   }, [wasAdding, isAdding, addError, onModalClose]);
@@ -202,13 +214,23 @@ function AddNewGameModalContentConnector(
   const firstUncovered = uncoveredPlatforms?.[0];
 
   useEffect(() => {
+    if (isAdding || hasAddedRef.current) {
+      return;
+    }
+
     if (
       firstUncovered &&
       (!selectedPlatform || !uncoveredPlatforms?.includes(selectedPlatform))
     ) {
       dispatch(setAddGameDefault({ platform: firstUncovered }));
     }
-  }, [dispatch, firstUncovered, selectedPlatform, uncoveredPlatforms]);
+  }, [
+    dispatch,
+    isAdding,
+    firstUncovered,
+    selectedPlatform,
+    uncoveredPlatforms,
+  ]);
 
   // The root folder stays a per-add choice, this only pre-fills it: a Switch
   // exclusive lands on the Switch default instead of whatever was used last.
@@ -244,11 +266,51 @@ function AddNewGameModalContentConnector(
     }
   }, [dispatch, effectivePlatform, platformRootFolders]);
 
+  // The platform and the root folder have to agree, whichever the user picked
+  // last: a platform brings its mapped folder (above), and a mapped folder
+  // brings its platform. Otherwise a user who picks the Switch 2 folder keeps
+  // the PC the dialog opened on, and PC is what the add stores: an explicit
+  // platform outranks the one a path implies, server side too (#311).
+  // Only a pick over an existing folder counts, not RootFolderSelectInput
+  // filling an empty one in; and a platform the title is already in the
+  // library for is not offered, so is not followed either.
   const onInputChange = useCallback(
     ({ name, value }: InputChanged) => {
+      const folderPlatform =
+        name === 'rootFolderPath' &&
+        rootFolderPath?.value &&
+        typeof value === 'string'
+          ? getPlatformForPath(platformRootFolders.items, value)
+          : undefined;
+
+      if (
+        folderPlatform &&
+        folderPlatform !== selectedPlatform &&
+        availablePlatformOptions.some((o) => o.key === folderPlatform)
+      ) {
+        // The folder the user picked stays, the platform's own default folder
+        // must not replace it
+        appliedPlatformRef.current = folderPlatform;
+
+        dispatch(
+          setAddGameDefault({
+            rootFolderPath: value as string,
+            platform: folderPlatform,
+          })
+        );
+
+        return;
+      }
+
       dispatch(setAddGameDefault({ [name]: value }));
     },
-    [dispatch]
+    [
+      dispatch,
+      rootFolderPath,
+      platformRootFolders,
+      selectedPlatform,
+      availablePlatformOptions,
+    ]
   );
 
   const onAddGamePress = useCallback(() => {

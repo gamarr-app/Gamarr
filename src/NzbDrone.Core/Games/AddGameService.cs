@@ -71,7 +71,9 @@ namespace NzbDrone.Core.Games
         {
             newGame = SetPropertiesAndValidate(newGame);
 
-            _logger.Info("Adding Game {0} Path: [{1}]", newGame, newGame.Path);
+            _logger.Info("Adding Game {0} Platform: {1} Path: [{2}]", newGame, newGame.Platform, newGame.Path);
+
+            LogPlatformPathMismatch(newGame);
 
             _gameMetadataService.Upsert(newGame.GameMetadata.Value);
 
@@ -91,6 +93,25 @@ namespace NzbDrone.Core.Games
             _gameService.AddGame(newGame);
 
             return newGame;
+        }
+
+        // An explicit platform outranks the one the path implies (an API client
+        // may mean exactly that), so a platform that disagrees with the root
+        // folder it was added under is worth a line: from the outside it reads
+        // as the platform choice being ignored (#311).
+        private void LogPlatformPathMismatch(Game game)
+        {
+            if (game.Platform == PlatformFamily.Unknown)
+            {
+                return;
+            }
+
+            var pathFamily = _platformRootFolderService.GetPlatformForPath(game.Path);
+
+            if (pathFamily != PlatformFamily.Unknown && pathFamily != game.Platform)
+            {
+                _logger.Info("{0} is added as platform {1}, although {2} is under the {3} platform root folder", game, game.Platform, game.Path, pathFamily);
+            }
         }
 
         public List<Game> AddGames(List<Game> newGames, bool ignoreErrors = false)

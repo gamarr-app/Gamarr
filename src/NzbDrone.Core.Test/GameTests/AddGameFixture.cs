@@ -6,6 +6,9 @@ using FluentAssertions;
 using FluentValidation;
 using FluentValidation.Results;
 using Moq;
+using NLog;
+using NLog.Config;
+using NLog.Targets;
 using NUnit.Framework;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.MetadataSource;
@@ -269,6 +272,79 @@ namespace NzbDrone.Core.Test.GameTests
             GivenMetadataPlatforms(PlatformFamily.NintendoSwitch);
 
             Subject.AddGame(newGame).Platform.Should().Be(PlatformFamily.PC);
+        }
+
+        // A LogFactory of its own, so this never touches the global NLog
+        // configuration every other fixture logs through in parallel. Must run
+        // before Subject is first touched.
+        private MemoryTarget GivenCapturedLogs()
+        {
+            var target = new MemoryTarget { Layout = "${level}|${message}" };
+
+            var config = new LoggingConfiguration();
+            config.AddRule(LogLevel.Trace, LogLevel.Fatal, target);
+
+            var factory = new LogFactory { Configuration = config };
+
+            Mocker.SetConstant(factory.GetLogger("AddGameService"));
+
+            return target;
+        }
+
+        private void GivenPathIsUnderPlatformRootFolder(PlatformFamily platform)
+        {
+            Mocker.GetMock<IPlatformRootFolderService>()
+                  .Setup(s => s.GetPlatformForPath(It.IsAny<string>()))
+                  .Returns(platform);
+        }
+
+        // The add dialog sends the platform it shows, and an explicit platform
+        // outranks the one the root folder implies (#311). Nothing may change
+        // that, but the log has to say which one the entry got.
+        [Test]
+        public void should_say_when_the_platform_chosen_disagrees_with_the_root_folder()
+        {
+            var logs = GivenCapturedLogs();
+
+            var newGame = new Game
+            {
+                IgdbId = 1,
+                RootFolderPath = @"C:\roms\switch-2".AsOsAgnostic(),
+                Platform = PlatformFamily.PC
+            };
+
+            GivenValidGame(newGame.IgdbId);
+            GivenValidPath();
+            GivenMetadataPlatforms();
+            GivenPathIsUnderPlatformRootFolder(PlatformFamily.NintendoSwitch2);
+
+            Subject.AddGame(newGame).Platform.Should().Be(PlatformFamily.PC);
+
+            logs.Logs.Should().ContainSingle(l => l.StartsWith("Info|") &&
+                                                  l.Contains("added as platform PC") &&
+                                                  l.Contains("NintendoSwitch2"));
+        }
+
+        [Test]
+        public void should_not_flag_a_platform_that_agrees_with_the_root_folder()
+        {
+            var logs = GivenCapturedLogs();
+
+            var newGame = new Game
+            {
+                IgdbId = 1,
+                RootFolderPath = @"C:\roms\switch-2".AsOsAgnostic(),
+                Platform = PlatformFamily.NintendoSwitch2
+            };
+
+            GivenValidGame(newGame.IgdbId);
+            GivenValidPath();
+            GivenMetadataPlatforms();
+            GivenPathIsUnderPlatformRootFolder(PlatformFamily.NintendoSwitch2);
+
+            Subject.AddGame(newGame);
+
+            logs.Logs.Should().NotContain(l => l.Contains("added as platform"));
         }
 
         private void GivenPlatformDefaultRootFolder(PlatformFamily platform, string path)

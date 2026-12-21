@@ -87,11 +87,46 @@ namespace NzbDrone.Core.IndexerSearch
                 _logger.Debug("Games with IDs [{0}] no longer exist, skipping search for them", string.Join(", ", missing));
             }
 
-            var games = found
-                .Where(m => (m.Monitored && m.IsAvailable()) || userInvokedSearch)
-                .ToList();
+            // A search the user pressed searches whatever they pressed it on.
+            // An automatic one (the post-add search, an import list's) leaves
+            // out games that are not monitored or not out yet, and says so:
+            // "Performing search for 0 games" alone leaves a user whose add
+            // dialog asked for a search guessing why nothing happened (#311).
+            var games = new List<Game>();
+
+            foreach (var game in found)
+            {
+                var skipReason = userInvokedSearch ? null : GetAutomaticSearchSkipReason(game);
+
+                if (skipReason == null)
+                {
+                    games.Add(game);
+                    continue;
+                }
+
+                _logger.Info("Not searching for {0}: {1}", game, skipReason);
+            }
 
             SearchForBulkGames(games, userInvokedSearch).GetAwaiter().GetResult();
+        }
+
+        private static string GetAutomaticSearchSkipReason(Game game)
+        {
+            if (!game.Monitored)
+            {
+                return "it is not monitored";
+            }
+
+            if (game.IsAvailable())
+            {
+                return null;
+            }
+
+            var releaseDate = game.GetReleaseDate();
+
+            return releaseDate.HasValue
+                ? $"it is not available yet (minimum availability {game.MinimumAvailability}, release date {releaseDate.Value:yyyy-MM-dd})"
+                : $"it is not available yet (minimum availability {game.MinimumAvailability}, no release date known)";
         }
 
         public void Execute(MissingGamesSearchCommand message)
