@@ -94,13 +94,18 @@ module.exports = (env) => {
     },
 
     optimization: {
-      // webpack's built-in HTML minimizer rewrites index.html with every
-      // attribute quote dropped (src=/index-abc.js). The backend rewrites the
-      // asset URLs of that file to add the URL base, so leave the quoting alone:
-      // html-webpack-plugin still minifies it, and keeps the quotes.
-      minimizeOptions: {
-        html: false,
-      },
+      // Name the minifier instead of taking webpack's default. webpack 5.114
+      // swapped terser for a JavaScript minifier of its own, which breaks
+      // react-dom: every render commits nothing, so the UI is a blank page with
+      // no error (#310). Setting it also keeps webpack's HTML minimizer off
+      // index.html, whose attribute quotes the backend needs to add the URL base.
+      minimizer: [
+        new TerserPlugin({
+          terserOptions: {
+            compress: { passes: 2 },
+          },
+        }),
+      ],
       moduleIds: 'deterministic',
       chunkIds: isProduction ? 'deterministic' : 'named',
       splitChunks: {

@@ -87,8 +87,11 @@ jobs:
       - name: Install dependencies
         run: yarn install --frozen-lockfile
 
+      # The same production build release.yml ships. The browser tests run on this
+      # artifact, and a development build is not minified, so it hid a minifier
+      # that left the released UI blank (#310).
       - name: Build
-        run: yarn build
+        run: yarn build --env production
 
       - name: Upload frontend build
         uses: actions/upload-artifact@v7
