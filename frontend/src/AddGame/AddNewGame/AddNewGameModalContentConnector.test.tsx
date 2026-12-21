@@ -331,15 +331,18 @@ describe('AddNewGameModalContentConnector', () => {
     });
 
     // RootFolderSelectInput fills an empty folder in with its first one
-    // without the user having picked anything.
+    // without the user having picked anything. The folder is only still empty
+    // here for a platform with no mapped folder of its own.
     it('should leave the platform alone when the folder was only filled in', () => {
       const store = createTestStore();
-      givenDefaults(store, { platform: 'pc', rootFolderPath: '' });
+      givenDefaults(store, { platform: 'xbox', rootFolderPath: '' });
       renderConnector(store);
+
+      expect(getDefaults(store).rootFolderPath).toBe('');
 
       change('rootFolderPath', '/roms/switch-2/roms');
 
-      expect(getDefaults(store).platform).toBe('pc');
+      expect(getDefaults(store).platform).toBe('xbox');
       expect(getDefaults(store).rootFolderPath).toBe('/roms/switch-2/roms');
     });
   });
