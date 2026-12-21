@@ -2,13 +2,13 @@
   "radarr": {
     "remote": "https://github.com/Radarr/Radarr.git",
     "branch": "develop",
-    "last_sha": "e8411014fa1719a9815b24efa1c18c3377abe2c8",
-    "last_sha_note": "As of 2026-12-07: ported Set-Cookie headers kept separate, HttpClient test retries, per-instance CommandExecutor token, Core update-client guard, Original game info language, year-inside-title regex, search worker keeps the game list, corejs 3.51. Already present: 8f018528 manual import ImportItem null (falls back to DownloadItem), 77ec5d54 delete reason env var, 34264435 single list validation, 38601671 ID matching (IGDB/Steam). N/A: f3dcc8fc/6f372979 H.266 (no video codec parsing, stub MediaInfoFormatter), d20831d7 (azure-pipelines.yml is dead; CI is GitHub Actions)."
+    "last_sha": "98b302f63084d85de0adc80bb357d0a366bbe87c",
+    "last_sha_note": "As of 2026-12-21: ported Retry-After exact back-off (c19675ac), Deluge reconnect test (357e9ae6), agenda release-type filter (517efb81), Moldavian as Romanian (6aaf5d38), Discover keeps added games (486b2c3a). Already present: 38d98ae8 system directories, 6d433f10 Nynorsk, e382daf2 modal keys, 141086f3 Slack log cleanse, Deluge reconnect fix. N/A: 3a2510c9 (no ffprobe, stub VideoFileInfoReader), 83f439cb (no OIDC), 090704da (no OIDC; Bcl.Cryptography not in the Gamarr graph), 27724693 (no edition parser), cae7af02/TMDb (no TMDb lists), 29ac74d4 (azure-pipelines/Selenium), c7c11aaf/68dd818a/05ed2425 (version bumps), 9353e56f (different update provider), translations, API docs."
   },
   "sonarr": {
     "remote": "https://github.com/Sonarr/Sonarr.git",
     "branch": "develop",
-    "last_sha": "5c6c271fdabaf3f6dda17511672f1f2ad7596ec5",
-    "last_sha_note": "As of 2026-12-07: ported the in-app restart group (per-instance Scheduler timer and CommandExecutor token, global exception handlers once, Sentry target once, Windows tray icon close). Already present: ba73d9ed (InvalidNzb becomes ReleaseDownloadException, no client fallback loop), 4f265a1e (IgnoreDownload null-safe), d440551b (different grab design). N/A: 30bb9d91 (no OIDC), 740417ef (YearInTitleRegex unused), d557fe1c namedseason, bb39846e (no react-query tags), 18428130 (no ffprobe)."
+    "last_sha": "f8e9c8e6c363f4d8a225332f772afcff858f1109",
+    "last_sha_note": "As of 2026-12-21: ported email on macOS (35ea7ea0), proxy health check (c77a6bb8), scheduled update check (541198aa), slow mount check (c83cbae1). Already present: 3e1aba4a (GetRecentUpdates swallows failures), 05574363 (Slack cleanse), bb29e17e (modal keys). N/A: ed61c7ca (MDBList is movie/TV lists), 103f12da/f8e9c8e6/9c8dd58f/d938d2a6/686ddb9f/4b81273d (series titles, anime, seasons, episodes, TheTVDB, no Statistics page), 4205a276 (tvshow NFO only; Radarr movie NFO has no original language), 0647e4f0 (no OIDC), 72c3c09f (no OIDC), f5230759 (no conflicting-metadata housekeeper), f96707ce (version bump)."
   }
 }
