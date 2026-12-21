@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 using NUnit.Framework;
 
@@ -268,7 +269,12 @@ namespace NzbDrone.Automation.Test
 
             await TakeScreenshotAsync("delete_game");
 
-            await modal.GetByRole(AriaRole.Button, new () { Name = "Delete", Exact = true }).ClickAsync();
+            // The dialog closes as soon as Delete is pressed, before the server has
+            // answered, so wait for the answer and not for the dialog.
+            var response = await Page.RunAndWaitForResponseAsync(
+                () => modal.GetByRole(AriaRole.Button, new () { Name = "Delete", Exact = true }).ClickAsync(),
+                r => r.Request.Method == "DELETE" && r.Url.Contains("/api/v3/game/"));
+            Assert.That(response.Ok, Is.True, $"Delete answered {response.Status}");
 
             await Expect(modal).ToHaveCountAsync(0);
             Assert.That(await FindGameAsync(HalfLife2), Is.Null);
@@ -276,6 +282,62 @@ namespace NzbDrone.Automation.Test
             await NavigateToAsync("/");
             await Expect(Page.Locator("div[title='Half-Life 2']")).ToHaveCountAsync(0);
             await Expect(Page.Locator("div[title='Portal 2']")).ToHaveCountAsync(1);
+        }
+
+        // #311: a game added into the Switch 2 folder was stored as PC, and the next
+        // dialog did not open on the platform added last.
+        [Test]
+        [Order(9)]
+        public async Task Add_New_Follows_The_Picked_Folder_And_Remembers_The_Platform()
+        {
+            await NavigateToAsync("/add/new");
+            await Page.Locator("input[class*='searchInput']").FillAsync("Half-Life 2");
+
+            // Not in the library (deleted above), so every platform is on offer.
+            await SearchResult("Half-Life 2").Locator("[class*='underlay']").First.ClickAsync();
+
+            var modal = Page.Locator("div[class*='modalContainer']");
+            var platform = Dropdown(modal, "Platform");
+
+            await SelectAsync(modal, "Platform", "PC (Windows)");
+            await Expect(Dropdown(modal, "Root Folder")).ToContainTextAsync(_pcFolder);
+
+            await SelectRootFolderAsync(modal, _psFolder);
+            await Expect(platform).ToContainTextAsync("PlayStation");
+
+            await SelectAsync(modal, "Quality Profile", Seed.ProfileName);
+            await TakeScreenshotAsync("add_new_folder_sets_platform");
+
+            await modal.GetByRole(AriaRole.Button, new () { Name = "Add Game", Exact = true }).ClickAsync();
+            await Expect(modal).ToHaveCountAsync(0);
+
+            var added = await FindGameAsync(HalfLife2);
+            Assert.That(added["platform"].GetValue<string>(), Is.EqualTo("playStation"));
+            Assert.That(added["path"].GetValue<string>(), Does.StartWith(_psFolder));
+
+            await SearchResult("Half-Life 2: Episode One").Locator("[class*='underlay']").First.ClickAsync();
+            await Expect(modal).ToContainTextAsync("Episode One");
+            await Expect(platform).ToContainTextAsync("PlayStation");
+            await Expect(Dropdown(modal, "Root Folder")).ToContainTextAsync(_psFolder);
+
+            await TakeScreenshotAsync("add_new_remembers_platform");
+        }
+
+        private ILocator SearchResult(string title)
+        {
+            // The title is followed by the year, and one title can start another.
+            var exactTitle = new Regex($@"^\s*{title}\s*(\(\d{{4}}\))?\s*$");
+
+            return Page.Locator("div[class*='AddNewGameSearchResult-searchResult']")
+                       .Filter(new () { Has = Page.Locator("div[class*='AddNewGameSearchResult-title']").Filter(new () { HasTextRegex = exactTitle }) });
+        }
+
+        private async Task SelectRootFolderAsync(ILocator form, string path)
+        {
+            // Options show the game's folder after the path, so match on part of it.
+            await Dropdown(form, "Root Folder").ClickAsync();
+            await Page.Locator("div[class*='EnhancedSelectInput-optionsContainer']").GetByText(path).First.ClickAsync();
+            await Expect(Dropdown(form, "Root Folder")).ToContainTextAsync(path);
         }
     }
 }
