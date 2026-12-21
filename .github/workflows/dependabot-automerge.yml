@@ -66,4 +66,36 @@ jobs:
             echo "Waiting for '$CHECK_NAME' (status=${ci_status:-pending})..."
             sleep 30
           done
-          gh pr merge "$PR_URL" --squash
+
+          # Sibling Dependabot PRs finish CI together, so another merge can land
+          # between the check above and this one. If that conflicts with this PR,
+          # Dependabot rebases it, which starts a new run of this workflow: this
+          # run is superseded, not failed. If main merely moved, try again.
+          # --match-head-commit keeps a retry from merging a rebased head that
+          # this run never saw pass CI.
+          for attempt in 1 2 3 4 5; do
+            if gh pr merge "$PR_URL" --squash --match-head-commit "$HEAD_SHA"; then
+              exit 0
+            fi
+            pr_line=$(
+              gh pr view "$PR_URL" --json state,mergeable,headRefOid \
+                --jq '"\(.state) \(.mergeable) \(.headRefOid)"'
+            ) || pr_line=""
+            read -r pr_state pr_mergeable pr_head <<< "$pr_line" || true
+            if [ "$pr_state" = "MERGED" ]; then
+              echo "The PR is merged."
+              exit 0
+            fi
+            if [ -n "$pr_head" ] && [ "$pr_head" != "$HEAD_SHA" ]; then
+              echo "::notice::The PR has a newer commit; its own run will merge it."
+              exit 0
+            fi
+            if [ "$pr_mergeable" = "CONFLICTING" ]; then
+              echo "::notice::The PR conflicts with main; Dependabot will rebase it and start a new run."
+              exit 0
+            fi
+            echo "Merge attempt $attempt failed (state=${pr_state:-unknown}, mergeable=${pr_mergeable:-unknown})."
+            sleep 15
+          done
+          echo "Could not merge after 5 attempts."
+          exit 1
