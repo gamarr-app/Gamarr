@@ -23,7 +23,7 @@ import {
 import getSectionState from 'Utilities/State/getSectionState';
 import updateSectionState from 'Utilities/State/updateSectionState';
 import translate from 'Utilities/String/translate';
-import { removeItem, set, update, updateItem } from './baseActions';
+import { set, update, updateItem } from './baseActions';
 import createHandleActions from './Creators/createHandleActions';
 import createClearReducer from './Creators/Reducers/createClearReducer';
 import createSetClientSideCollectionFilterReducer from './Creators/Reducers/createSetClientSideCollectionFilterReducer';
@@ -862,13 +862,11 @@ export const actionHandlers = handleThunks({
             ...(data as Record<string, unknown>),
           }),
 
-          itemToUpdate.lists.length === 0
-            ? removeItem({ section: 'discoverGame', ...itemToUpdate })
-            : updateItem({
-                section: 'discoverGame',
-                ...itemToUpdate,
-                isExisting: true,
-              }),
+          updateItem({
+            section: 'discoverGame',
+            ...itemToUpdate,
+            isExisting: true,
+          }),
 
           set({
             section,
@@ -948,9 +946,7 @@ export const actionHandlers = handleThunks({
           ),
 
           ...addedIds.map((id) =>
-            items.find((i) => i.id === id)!.lists.length === 0
-              ? removeItem({ section, id })
-              : updateItem({ section, id, isExisting: true })
+            updateItem({ section, id, isExisting: true })
           ),
         ])
       );
