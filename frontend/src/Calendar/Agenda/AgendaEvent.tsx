@@ -53,24 +53,35 @@ function AgendaEvent({
     useMemo(() => createUISettingsSelector(), [])
   );
 
-  const { showGameInformation, showCutoffUnmetIcon } = useSelector(
-    (state: AppState) => state.calendar.options
-  );
+  const {
+    showGameInformation,
+    showDigitalRelease,
+    showPhysicalRelease,
+    showCutoffUnmetIcon,
+  } = useSelector((state: AppState) => state.calendar.options);
 
   const { eventDate, eventTitle, releaseIcon } = useMemo(() => {
-    if (physicalRelease && sortDate.isSame(moment(physicalRelease), 'day')) {
-      return {
-        eventDate: physicalRelease,
-        eventTitle: translate('PhysicalRelease'),
-        releaseIcon: icons.DISC,
-      };
-    }
-
-    if (digitalRelease && sortDate.isSame(moment(digitalRelease), 'day')) {
+    if (
+      showDigitalRelease &&
+      digitalRelease &&
+      sortDate.isSame(moment(digitalRelease), 'day')
+    ) {
       return {
         eventDate: digitalRelease,
         eventTitle: translate('DigitalRelease'),
         releaseIcon: icons.GAME_FILE,
+      };
+    }
+
+    if (
+      showPhysicalRelease &&
+      physicalRelease &&
+      sortDate.isSame(moment(physicalRelease), 'day')
+    ) {
+      return {
+        eventDate: physicalRelease,
+        eventTitle: translate('PhysicalRelease'),
+        releaseIcon: icons.DISC,
       };
     }
 
@@ -79,7 +90,13 @@ function AgendaEvent({
       eventTitle: null,
       releaseIcon: null,
     };
-  }, [digitalRelease, physicalRelease, sortDate]);
+  }, [
+    sortDate,
+    showDigitalRelease,
+    showPhysicalRelease,
+    digitalRelease,
+    physicalRelease,
+  ]);
 
   const downloading = !!(queueItem || grabbed);
   const statusStyle = getStatusStyle(

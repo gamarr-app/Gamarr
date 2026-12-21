@@ -11,50 +11,47 @@ interface AgendaGame extends Game {
 }
 
 function Agenda() {
-  const { start, end, items } = useSelector(
+  const { start, end, items, options } = useSelector(
     (state: AppState) => state.calendar
   );
+  const { showDigitalRelease, showPhysicalRelease } = options;
 
   const events = useMemo(() => {
-    const result = items.map((item): AgendaGame => {
-      const { digitalRelease, physicalRelease } = item;
+    const releases = [
+      {
+        enabled: showDigitalRelease,
+        getDate: ({ digitalRelease }: Game) => digitalRelease,
+      },
+      {
+        enabled: showPhysicalRelease,
+        getDate: ({ physicalRelease }: Game) => physicalRelease,
+      },
+    ];
 
-      const dates = [];
+    return items
+      .reduce<AgendaGame[]>((acc, item) => {
+        const dates = releases
+          .filter(({ enabled }) => enabled)
+          .map(({ getDate }) => getDate(item))
+          .filter((date): date is NonNullable<typeof date> => Boolean(date))
+          .map((date) => moment(date))
+          .filter((date) => date.isAfter(start) && date.isBefore(end));
 
-      if (digitalRelease) {
-        const digitalReleaseMoment = moment(digitalRelease);
-
-        if (
-          digitalReleaseMoment.isAfter(start) &&
-          digitalReleaseMoment.isBefore(end)
-        ) {
-          dates.push(digitalReleaseMoment);
+        if (dates.length > 0) {
+          acc.push({
+            ...item,
+            sortDate: moment.min(dates),
+          });
         }
-      }
 
-      if (physicalRelease) {
-        const physicalReleaseMoment = moment(physicalRelease);
-
-        if (
-          physicalReleaseMoment.isAfter(start) &&
-          physicalReleaseMoment.isBefore(end)
-        ) {
-          dates.push(physicalReleaseMoment);
-        }
-      }
-
-      const sortDate = moment.min(...dates);
-
-      return {
-        ...item,
-        sortDate,
-      };
-    });
-
-    result.sort((a, b) => (a.sortDate > b.sortDate ? 1 : -1));
-
-    return result;
-  }, [items, start, end]);
+        return acc;
+      }, [])
+      .sort(
+        (a, b) =>
+          a.sortDate.unix() - b.sortDate.unix() ||
+          a.sortTitle.localeCompare(b.sortTitle)
+      );
+  }, [items, start, end, showDigitalRelease, showPhysicalRelease]);
 
   return (
     <div className={styles.agenda}>
