@@ -124,7 +124,7 @@ namespace NzbDrone.Core.ImportLists
             catch (TooManyRequestsException ex)
             {
                 var retryTime = ex.RetryAfter != TimeSpan.Zero ? ex.RetryAfter : TimeSpan.FromHours(1);
-                _importListStatusService.RecordFailure(Definition.Id, retryTime);
+                _importListStatusService.RecordFailure(Definition.Id, retryTime, ex.RetryAfter != TimeSpan.Zero);
 
                 _logger.Warn("API Request Limit reached for {0}", this);
             }

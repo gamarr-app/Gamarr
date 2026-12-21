@@ -87,7 +87,7 @@ namespace NzbDrone.Core.Test.ImportListTests.SteamWishlistTests
             Subject.Fetch().AnyFailure.Should().BeTrue();
 
             Mocker.GetMock<IImportListStatusService>()
-                  .Verify(v => v.RecordFailure(1, default), Times.Once());
+                  .Verify(v => v.RecordFailure(1, default, false), Times.Once());
 
             ExceptionVerification.ExpectedWarns(1);
         }

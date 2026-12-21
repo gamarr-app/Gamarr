@@ -144,7 +144,7 @@ namespace NzbDrone.Core.Download
 
                     _logger.Warn("Grab limit reached for indexer {0}, backing off for {1}.", remoteGame.Release.Indexer, retryAfter);
 
-                    _indexerStatusService.RecordFailure(remoteGame.Release.IndexerId, retryAfter);
+                    _indexerStatusService.RecordFailure(remoteGame.Release.IndexerId, retryAfter, http429.RetryAfter != TimeSpan.Zero);
                 }
                 else
                 {

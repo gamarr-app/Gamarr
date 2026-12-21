@@ -78,7 +78,7 @@ namespace NzbDrone.Core.Test.ImportListTests.GogTests
             result.Games.Should().BeEmpty();
 
             Mocker.GetMock<IImportListStatusService>()
-                  .Verify(v => v.RecordFailure(1, default), Times.Once());
+                  .Verify(v => v.RecordFailure(1, default, false), Times.Once());
 
             ExceptionVerification.ExpectedWarns(1);
         }

@@ -302,7 +302,7 @@ namespace NzbDrone.Core.Test.NotificationTests
             Subject.Handle(new GameGrabbedEvent(remoteGame));
 
             Mocker.GetMock<INotificationStatusService>()
-                .Verify(s => s.RecordFailure(1, It.IsAny<TimeSpan>()), Times.Once());
+                .Verify(s => s.RecordFailure(1, It.IsAny<TimeSpan>(), It.IsAny<bool>()), Times.Once());
 
             ExceptionVerification.ExpectedErrors(1);
         }

@@ -53,7 +53,7 @@ namespace NzbDrone.Core.Test.ImportListTests
             result.AnyFailure.Should().BeTrue();
 
             Mocker.GetMock<IImportListStatusService>()
-                  .Verify(v => v.RecordFailure(It.IsAny<int>(), It.IsAny<TimeSpan>()), Times.Once());
+                  .Verify(v => v.RecordFailure(It.IsAny<int>(), It.IsAny<TimeSpan>(), It.IsAny<bool>()), Times.Once());
 
             ExceptionVerification.ExpectedWarns(1);
         }

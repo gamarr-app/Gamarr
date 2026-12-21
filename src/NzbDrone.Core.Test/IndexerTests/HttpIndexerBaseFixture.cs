@@ -52,7 +52,7 @@ namespace NzbDrone.Core.Test.IndexerTests
             releases.Should().BeEmpty();
 
             Mocker.GetMock<IIndexerStatusService>()
-                  .Verify(v => v.RecordFailure(It.IsAny<int>(), It.IsAny<TimeSpan>()), Times.Once());
+                  .Verify(v => v.RecordFailure(It.IsAny<int>(), It.IsAny<TimeSpan>(), It.IsAny<bool>()), Times.Once());
 
             ExceptionVerification.ExpectedWarns(1);
         }
