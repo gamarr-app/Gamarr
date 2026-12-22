@@ -62,6 +62,23 @@ namespace NzbDrone.Core.Test.ParserTests
             QualityParser.ParseContentType(title).Should().Be(expected);
         }
 
+        // A port note says where the game came from, so the DLC or update it lists is
+        // part of the port and not what this release is.
+        [TestCase("Dishonored (homebrew port   DLC) for Nintendo Switch [NSP]")]
+        [TestCase("Dishonored (homebrew port + DLC) for Nintendo Switch [NSP]")]
+        [TestCase("Fear and Hunger (homebrew port + Update 1.2) for Nintendo Switch [NSP]")]
+        public void should_not_read_the_content_type_off_a_port_note(string title)
+        {
+            QualityParser.ParseContentType(title).Should().Be(ReleaseContentType.Unknown);
+            QualityParser.ParseQuality(title).Quality.Should().NotBe(Quality.UpdateOnly);
+        }
+
+        [Test]
+        public void should_still_read_a_dlc_marker_outside_a_port_note()
+        {
+            QualityParser.ParseContentType("Dishonored DLC (homebrew port) for Nintendo Switch [NSP]").Should().Be(ReleaseContentType.DlcOnly);
+        }
+
         [Test]
         public void should_report_a_base_title_id_as_base_game()
         {

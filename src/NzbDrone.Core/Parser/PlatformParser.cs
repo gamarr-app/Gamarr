@@ -181,6 +181,28 @@ namespace NzbDrone.Core.Parser
                 return PlatformFamily.Unknown;
             }
 
+            // "Forza Horizon (homebrew port XBOX 360) for Nintendo Switch [NSP]" is
+            // a Switch release: the port note names the SOURCE console, which is
+            // not what the release is for. The target is read from the rest of the
+            // name first. A name that says nothing else keeps the note's platform,
+            // because there "(Switch port)" is all that places it.
+            var withoutPortNote = ConsoleTitleParser.RemovePortNote(title);
+
+            if (withoutPortNote != title)
+            {
+                var target = ParseNamedPlatform(withoutPortNote);
+
+                if (target != PlatformFamily.Unknown)
+                {
+                    return target;
+                }
+            }
+
+            return ParseNamedPlatform(title);
+        }
+
+        private static PlatformFamily ParseNamedPlatform(string title)
+        {
             // Check PlayStation platforms (most specific first)
             if (PlayStationRegex.IsMatch(title))
             {
@@ -332,6 +354,24 @@ namespace NzbDrone.Core.Parser
                 return null;
             }
 
+            // The target before the port note's source, as in ParsePlatform.
+            var withoutPortNote = ConsoleTitleParser.RemovePortNote(title);
+
+            if (withoutPortNote != title)
+            {
+                var target = ParseNamedPlatformString(withoutPortNote);
+
+                if (target != null)
+                {
+                    return target;
+                }
+            }
+
+            return ParseNamedPlatformString(title);
+        }
+
+        private static string ParseNamedPlatformString(string title)
+        {
             // PlayStation
             if (PlayStationRegex.IsMatch(title))
             {

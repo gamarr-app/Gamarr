@@ -765,7 +765,9 @@ namespace NzbDrone.Core.Parser
         /// </remarks>
         private static string MaskBundledContent(string normalizedName)
         {
-            var masked = ContainerListGroupRegex.Replace(normalizedName, " ");
+            // A port note says where the game came from ("(homebrew port + DLC)"),
+            // not what this release adds to it.
+            var masked = ContainerListGroupRegex.Replace(ConsoleTitleParser.RemovePortNote(normalizedName), " ");
             var plusIndex = masked.IndexOf('+');
 
             if (plusIndex < 0 || ParseContentType(masked.Substring(0, plusIndex)) != ReleaseContentType.Unknown)

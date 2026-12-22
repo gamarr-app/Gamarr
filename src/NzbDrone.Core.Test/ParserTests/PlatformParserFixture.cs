@@ -310,5 +310,28 @@ namespace NzbDrone.Core.Test.ParserTests
             result.Should().Be(PlatformFamily.Unknown);
             resultString.Should().BeNull();
         }
+
+        // A port note names the platform the game was ported FROM. The release is
+        // for the one named outside it.
+        [TestCase("Forza Horizon FULL RUS v0 3 0 (homebrew port XBOX 360) for Nintendo Switch [NSP]", PlatformFamily.NintendoSwitch, "Switch")]
+        [TestCase("Call of Duty Modern Warfare 2 FULL RUS (homebrew XBOX 360 port) for Nintendo Switch [NSP]", PlatformFamily.NintendoSwitch, "Switch")]
+        [TestCase("Mewgenics (port from NSW2  Ounce2NX) for Nintendo Switch [NSP]", PlatformFamily.NintendoSwitch, "Switch")]
+        [TestCase("Dishonored (homebrew port) for Nintendo Switch [NSP]", PlatformFamily.NintendoSwitch, "Switch")]
+        public void should_read_the_target_of_a_port_and_not_its_source(string postTitle, PlatformFamily expectedFamily, string expectedString)
+        {
+            PlatformParser.ParsePlatform(postTitle).Should().Be(expectedFamily);
+            PlatformParser.ParsePlatformString(postTitle).Should().Be(expectedString);
+        }
+
+        // When nothing else in the name says what it is for, the port note is the
+        // only evidence there is: "Switch port" is a port TO Switch.
+        [TestCase("Two Happy Geese Demo (Switch port)", PlatformFamily.NintendoSwitch, "Switch")]
+        [TestCase("Angry Birds Trilogy (Switch port)", PlatformFamily.NintendoSwitch, "Switch")]
+        [TestCase("Game Title (PS3 port)", PlatformFamily.SonyPS3, "PS3")]
+        public void should_keep_the_platform_of_a_port_note_when_nothing_else_names_one(string postTitle, PlatformFamily expectedFamily, string expectedString)
+        {
+            PlatformParser.ParsePlatform(postTitle).Should().Be(expectedFamily);
+            PlatformParser.ParsePlatformString(postTitle).Should().Be(expectedString);
+        }
     }
 }

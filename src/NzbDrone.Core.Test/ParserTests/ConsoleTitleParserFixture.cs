@@ -2,6 +2,7 @@ using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Parser;
+using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Test.Framework;
 
 namespace NzbDrone.Core.Test.ParserTests
@@ -465,6 +466,61 @@ namespace NzbDrone.Core.Test.ParserTests
         public void should_not_normalise_underscores_without_a_console_marker(string postTitle)
         {
             ConsoleTitleParser.Normalize(postTitle).Should().BeNull();
+        }
+
+        // A port note ("(homebrew port)") says where the release came from. It sat
+        // between the game name and the platform phrase, so the title regexes either
+        // refused the name or read the note into the game (25 of the 721 sweep
+        // names). The platform inside it is the SOURCE: the release is for Switch.
+        [TestCase("Call of Duty World at War (homebrew port) for Nintendo Switch [NSP]", "Call of Duty World at War")]
+        [TestCase("Geometry Dash 1 4 (homebrew ports) for Nintendo Switch [NSP]", "Geometry Dash 1 4")]
+        [TestCase("Soulcalibur II NX (homebrew port) for Nintendo Switch [NSP]", "Soulcalibur II NX")]
+        [TestCase("Tekken 6 (homebrew port) for Nintendo Switch", "Tekken 6")]
+        [TestCase("Mewgenics (port from NSW2  Ounce2NX) for Nintendo Switch [NSP]", "Mewgenics")]
+        [TestCase("Dishonored (homebrew port   DLC) for Nintendo Switch [NSP]", "Dishonored")]
+        [TestCase("Dishonored (homebrew port + DLC) for Nintendo Switch [NSP]", "Dishonored")]
+        [TestCase("Fear and Hunger (homebrew port + Update 1.2) for Nintendo Switch [NSP]", "Fear and Hunger")]
+        public void should_parse_a_homebrew_port_to_the_game_for_switch(string postTitle, string expected)
+        {
+            var parsed = Parser.Parser.ParseGameTitle(postTitle);
+
+            parsed.Should().NotBeNull();
+            parsed.GameTitle.Should().Be(expected);
+            parsed.Platform.Should().Be(PlatformFamily.NintendoSwitch);
+            parsed.ContentType.Should().Be(ReleaseContentType.Unknown);
+        }
+
+        // The scene shapes (#222): a tag in front of the platform tag, the group
+        // written after a space or followed by another tag, and a group written in
+        // front of the name.
+        [TestCase("3DMGAME-Splatoon.2.EUR.NSW", "Splatoon 2")]
+        [TestCase("3DMGAME-Mario Kart 8 Deluxe PROPER NSW", "Mario Kart 8 Deluxe")]
+        [TestCase("3DMGAME Mario Kart 8 Deluxe PROPER NSW", "Mario Kart 8 Deluxe")]
+        [TestCase("Splatoon 2 (US) PROPER NSW", "Splatoon 2")]
+        [TestCase("Mario Kart 8 Deluxe (RF) PROPER NSW", "Mario Kart 8 Deluxe")]
+        [TestCase("The Legend of Zelda Breath of the Wild (RF)  PROPER NSW", "The Legend of Zelda Breath of the Wild")]
+        [TestCase("Tales of Autumn REPACK NSW TRB", "Tales of Autumn")]
+        [TestCase("Super.Mario.Odyssey.NSW-BigBlueBox PROPER", "Super Mario Odyssey")]
+        [TestCase("Splatoon 2 EUR NSW BigBlueBox", "Splatoon 2")]
+        [TestCase("1.2.Switch.PROPER.NSW-BigBlueBox", "1 2 Switch")]
+        [TestCase("Donkey.Kong.Country.Tropical.Freeze.NSW-BigBlueBox-cut", "Donkey Kong Country Tropical Freeze")]
+        public void should_parse_a_scene_name_whose_tail_holds_more_than_region_and_group(string postTitle, string expected)
+        {
+            var parsed = Parser.Parser.ParseGameTitle(postTitle);
+
+            parsed.Should().NotBeNull();
+            parsed.GameTitle.Should().Be(expected);
+            parsed.Platform.Should().Be(PlatformFamily.NintendoSwitch);
+        }
+
+        // A tag that is scene metadata on a console name is just a word on any
+        // other: PROPER anchors only in front of a dump token.
+        [TestCase("Super Mario Odyssey PROPER")]
+        [TestCase("Game Name PROPER PC")]
+        [TestCase("Highway Patrol NSW Sydney")]
+        public void should_not_strip_a_scene_tag_that_is_not_in_front_of_a_dump_token(string postTitle)
+        {
+            ConsoleTitleParser.RemoveRegionMetadata(postTitle).Should().BeNull();
         }
     }
 }

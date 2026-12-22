@@ -52,8 +52,14 @@ namespace NzbDrone.Core.Parser
         // does not qualify; "Game.Name.NSW-VENOM" does. This is the same
         // discriminator QualityParser's trailing demo tier already uses for the
         // bare words DEMO/TRIAL/PREVIEW.
+        //
+        // The scene tags PROPER, REPACK and the like anchor too, but only in
+        // front of a Switch dump token: "Game PROPER NSW-GRP" carries no region
+        // or platform tag before the dump token, whereas on a PC scene name the
+        // same word is not a console tag at all.
         private const string RegionPlatformToken =
-            @"(?-i:EUR|USA|JPN|JAP|ASIA|KOR|CHN|TWN|HKG|LATAM|PAL|NTSC(?:[._-]?[UJC])?|NSW|NSP|NSZ|XCI|NUP|WUX|WUD|CIA|PS[1-5]|PSX|PSP|PSV(?:ITA)?|XBOX(?:360|ONE)?|X360|WIIU?|WiiU|3DS|NDS|GBA)";
+            @"(?-i:EUR|USA|JPN|JAP|ASIA|KOR|CHN|TWN|HKG|LATAM|PAL|NTSC(?:[._-]?[UJC])?|NSW|NSP|NSZ|XCI|NUP|WUX|WUD|CIA|PS[1-5]|PSX|PSP|PSV(?:ITA)?|XBOX(?:360|ONE)?|X360|WIIU?|WiiU|3DS|NDS|GBA|" +
+            @"(?:PROPER|REPACK|RERIP|INTERNAL|READNFO|NFOFIX|DIRFIX|SAMPLEFIX)(?=[\s._-]+(?:NSW|NSP|NSZ|XCI|NUP)\b))";
 
         // The scene tags that are conventionally written in MIXED case, so the
         // all-caps rule below cannot see them: "iNTERNAL", "MULTi5", "MULTi",
@@ -82,6 +88,18 @@ namespace NzbDrone.Core.Parser
         internal const string MetadataTailToken =
             @"(?:(?-i:[A-Z][A-Z0-9]*)|" + MixedCaseSceneTag + @"|nsp|nsz|xci|nup|wux|wud|cia|rar|zip|7z|v?\d[\w.]*)";
 
+        // What a scene name carries after its anchor, up to the tracker decoration:
+        // metadata tokens, then the group that released it, then more tokens.
+        // The group is written "-GRP" or, in mixed case with at least two capitals
+        // ("BigBlueBox", "LiGHTFORCE"), spaced off a dump token - "NSW BigBlueBox".
+        // The two-capital shape is what stops an ordinary word from reading as a
+        // group ("NSW Australia"), and it is only taken straight after a dump
+        // token. Tokens may follow the group: "NSW-BigBlueBox PROPER".
+        private const string SceneTail =
+            @"(?:[\s._-]+" + MetadataTailToken + @")*" +
+            @"(?:(?:(?:-[A-Za-z0-9_]{2,})+|(?<=\b(?:NSW|NSP|NSZ|XCI|NUP))[\s._]+(?-i:[A-Z][a-z0-9]*[A-Z][A-Za-z0-9]*))" +
+            @"(?:[\s._-]+" + MetadataTailToken + @")*)?";
+
         // The "(2021) [Switch / Multi-Language / USA, Europe / ROM]" a tracker
         // appends after the scene name. It is bracketed tracker metadata, not
         // part of the tail, but it sits between the tag and the end of the name,
@@ -95,6 +113,13 @@ namespace NzbDrone.Core.Parser
         // bracket is not a typo of this pattern: "{NSP + Update 1.0.1]" is how a
         // real release is written.
         private const string TagGroup = @"(?:\[[^\[\]]*\]|\([^()]*\)|\{[^{}\[\]]*[}\]])";
+
+        // "(homebrew port)", "(homebrew port XBOX 360)", "(homebrew XBOX 360 port)",
+        // "(port from NSW2 Ounce2NX)": a note on where the release came from. What
+        // it names is the game's SOURCE - the console the homebrew was ported from
+        // or the tool that ported it - so none of it says what the release is, or
+        // what it is for.
+        private const string PortNote = @"[\[(][^\[\]()]*\bport(?:s|ed)?\b[^\[\]()]*[\])]";
 
         // Leading platform prefix: "[Switch NSP] Game Name", "[NSW] Game Name".
         // A prefix moves the start of the title, which no existing regex allows
@@ -178,6 +203,12 @@ namespace NzbDrone.Core.Parser
             @"[\s._]*\+[\s._]*(?:v?\d[\d.]*[\s._]*)?(?:Updat\w*|Patch(?:es)?|DLCs?|Language[\s._]+Packs?)\b(?:[\s._]*v?\d[\d.]*)?(?:[\s._]*[\[(]v?[\d.]+[\])])*[\s._]*$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+        private static readonly Regex PortNoteRegex = new Regex(PortNote, RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        private static readonly Regex TrailingPortNoteRegex = new Regex(
+            @"[\s._]*" + PortNote + @"[\s._]*$",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
         private static readonly Regex UnderscoreRegex = new Regex(@"_+", RegexOptions.Compiled);
 
         // A console dump token and nothing but metadata after it: the container
@@ -185,10 +216,10 @@ namespace NzbDrone.Core.Parser
         // its group. The same test RemoveRegionMetadata applies, narrowed to the
         // tokens that mean Switch (or another dumped console) outright.
         private static readonly Regex ConsoleTailRegex = new Regex(
-            @"(?<=[\s._-])(?:NSW|NSP|NSZ|XCI|NUP|WUX|WUD|CIA)\b(?:[\s._-]+" + MetadataTailToken + @")*(?:-[A-Za-z0-9_]{2,})*[\s._-]*$",
+            @"(?<=[\s._-])(?:NSW|NSP|NSZ|XCI|NUP|WUX|WUD|CIA)\b" + SceneTail + @"[\s._-]*$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-        private static readonly Regex DottedWordsRegex = new Regex(@"^[^.\s]+(?:\.[^.\s]+){2,}$", RegexOptions.Compiled);
+        private static readonly Regex DottedWordsRegex = new Regex(@"^[^.\s]+(?:\.[^.\s]+)+$", RegexOptions.Compiled);
 
         // A BARE leading console-platform prefix: "Nintendo Switch Hollow Knight
         // NSZ RUS Multi9". Unlike the bracketed prefix above this is NOT safe to
@@ -241,7 +272,7 @@ namespace NzbDrone.Core.Parser
         // The optional trailing "-Group" is spelled separately because a mixed
         // case group name ("LiGHTFORCE") is not an all-caps tail token.
         private static readonly Regex TrailingRegionMetadataRegex = new Regex(
-            @"(?<=[\s._-])(?<region>" + RegionPlatformToken + @")\b(?:[\s._-]+" + MetadataTailToken + @")*(?:-[A-Za-z0-9_]{2,})?(?<deco>" + TrackerDecoration + @")[\s._-]*$",
+            @"(?<=[\s._-])(?<region>" + RegionPlatformToken + @")\b" + SceneTail + @"(?<deco>" + TrackerDecoration + @")[\s._-]*$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // Token boundaries inside a metadata tail. "-" is deliberately NOT a
@@ -276,6 +307,15 @@ namespace NzbDrone.Core.Parser
         /// <returns>The cleaned name, or null when there is no such tag.</returns>
         public static string RemoveRegionMetadata(string title)
         {
+            return RemoveRegionTail(title, true);
+        }
+
+        // The strip itself. A dot-separated name loses its "-GROUP" with the tag,
+        // which the dotted title regexes need back when the cleaned name goes to
+        // them directly (restoreGroup); Normalize turns such a name into words and
+        // has no use for it.
+        private static string RemoveRegionTail(string title, bool restoreGroup)
+        {
             if (title.IsNullOrWhiteSpace())
             {
                 return null;
@@ -289,7 +329,10 @@ namespace NzbDrone.Core.Parser
             }
 
             var anchorIndex = match.Groups["region"].Index;
-            var cleaned = title.Substring(0, anchorIndex).Trim(EdgeTrim);
+
+            // The name may also carry what a console release puts in FRONT of it,
+            // and the title regexes read that as part of the title.
+            var cleaned = LeadingTagRegex.Replace(title.Substring(0, anchorIndex), string.Empty).Trim(EdgeTrim);
 
             if (cleaned.IsNullOrWhiteSpace() || !HasLetterRegex.IsMatch(cleaned) || cleaned == title.Trim(EdgeTrim))
             {
@@ -327,7 +370,7 @@ namespace NzbDrone.Core.Parser
             // name is the other way round - "Super Mario Odyssey" is read by the
             // bare-title fallback, and "Super Mario Odyssey-VENOM" is not - so
             // there the group stays off.
-            if (cleaned.Contains(' '))
+            if (cleaned.Contains(' ') || !restoreGroup)
             {
                 return cleaned + decoration;
             }
@@ -335,6 +378,23 @@ namespace NzbDrone.Core.Parser
             var groupMatch = TrailingGroupNameRegex.Match(tail, anchorIndex);
 
             return (groupMatch.Success ? cleaned + "-" + groupMatch.Groups["group"].Value : cleaned) + decoration;
+        }
+
+        /// <summary>
+        /// Blank out the port notes of a release name: "Forza Horizon (homebrew
+        /// port XBOX 360) for Nintendo Switch [NSP]" reads "Forza Horizon  for
+        /// Nintendo Switch [NSP]".
+        /// </summary>
+        /// <remarks>
+        /// A port note names where the game came FROM, so the platform inside it
+        /// is the source and not the target, and a word such as "DLC" in it is
+        /// part of the description and not the content type. The readers of those
+        /// two ask for the name without it.
+        /// </remarks>
+        /// <returns>The name without its port notes, unchanged when it has none.</returns>
+        public static string RemovePortNote(string title)
+        {
+            return title.IsNullOrWhiteSpace() ? title : PortNoteRegex.Replace(title, " ");
         }
 
         /// <summary>
@@ -384,6 +444,17 @@ namespace NzbDrone.Core.Parser
                 {
                     stripped = true;
                     current = withoutPhrase;
+                }
+
+                // A port note ("Game (homebrew port + Update 1.2)") is read by the
+                // title regexes as the game's own parenthetical: its "+" and its
+                // update number are what they would anchor on.
+                var withoutPortNote = Shorten(current, TrailingPortNoteRegex.Replace(current, string.Empty));
+
+                if (withoutPortNote != current)
+                {
+                    stripped = true;
+                    current = withoutPortNote;
                 }
 
                 // The add-ons a bundle lists are only reached once the dump tags
@@ -606,6 +677,10 @@ namespace NzbDrone.Core.Parser
         {
             var current = value.TrimEnd(EdgeTrim);
 
+            // The whole scene tail first, so the region and scene tags in front of
+            // the platform tag go with it: "Splatoon 2 EUR NSW BigBlueBox" is
+            // "Splatoon 2", and the bare-token strip below would leave the "EUR".
+            current = RemoveRegionTail(current, false) ?? current;
             current = Shorten(current, TrailingContainerTokenRegex.Replace(current, string.Empty));
             current = Shorten(current, TrailingGroupRegex.Replace(current, string.Empty));
             current = Shorten(current, TrailingPlatformPhraseRegex.Replace(current, string.Empty));
@@ -617,10 +692,14 @@ namespace NzbDrone.Core.Parser
 
         // Whether a release name says it is a console dump at all: a dump container
         // or the platform in brackets, a console tail (the NSW/NSP tag and nothing
-        // but metadata after it, or a container extension), or a title id.
+        // but metadata after it, or a container extension), a title id, or a prefix
+        // only a console release carries (a catalogue code, a scene group).
         private static bool HasConsoleMarker(string name)
         {
-            return ConsoleTailRegex.IsMatch(name) || TagRunMarkerRegex.IsMatch(name) || SwitchTitleId.Pattern.IsMatch(name);
+            return ConsoleTailRegex.IsMatch(name) ||
+                   TagRunMarkerRegex.IsMatch(name) ||
+                   SwitchTitleId.Pattern.IsMatch(name) ||
+                   LeadingTagRegex.IsMatch(name);
         }
 
         // The trailing run of tag groups, when it is a console dump's, off the end
