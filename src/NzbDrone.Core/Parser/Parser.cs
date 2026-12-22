@@ -718,13 +718,17 @@ namespace NzbDrone.Core.Parser
             // stripped name parses to nothing the full name is parsed below
             // exactly as before, which is what keeps this from regressing a
             // name that already worked.
+            //
+            // The same goes for the platform a name says it is for, after the
+            // game ("Metroid Dread - Nintendo Switch"): it parses too, with the
+            // phrase left in the title.
             if (allowRegionRetry)
             {
-                var regionTitle = ConsoleTitleParser.RemoveRegionMetadata(title);
+                var regionTitle = ConsoleTitleParser.RemoveRegionMetadata(title) ?? ConsoleTitleParser.RemoveTrailingTags(title);
 
                 if (regionTitle != null)
                 {
-                    Logger.Debug("Retrying without the region metadata: '{0}'", regionTitle);
+                    Logger.Debug("Retrying without the trailing release metadata: '{0}'", regionTitle);
 
                     var regionResult = ParseGameTitle(regionTitle, isDir, true, false, true);
 

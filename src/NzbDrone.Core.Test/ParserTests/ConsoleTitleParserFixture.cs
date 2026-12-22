@@ -224,5 +224,120 @@ namespace NzbDrone.Core.Test.ParserTests
                 normalized.Should().NotBeEmpty();
             }
         }
+
+        // The platform a release is FOR, said after the name (#222 sweep of real
+        // Switch release names: 116 of 721 carried one and 88 of them were read
+        // with the phrase still in the title). These parse - they just parse
+        // with "- Nintendo Switch" glued onto the game, so no retry ever fired.
+        [TestCase("Metroid Dread - Nintendo Switch", "Metroid Dread")]
+        [TestCase("Super Mario Odyssey - Nintendo Switch", "Super Mario Odyssey")]
+        [TestCase("Super Smash Bros Ultimate for Nintendo Switch", "Super Smash Bros Ultimate")]
+        [TestCase("Memories Off Collection for Switch", "Memories Off Collection")]
+        [TestCase("Angry Birds Trilogy Switch port", "Angry Birds Trilogy")]
+        [TestCase("Fire Emblem Engage [NSP] - Nintendo Switch", "Fire Emblem Engage")]
+        [TestCase("Donkey Kong Bananza  Switch 1 port with Ounce2NX [NSP]", "Donkey Kong Bananza")]
+        [TestCase("Metroid Dread - Nintendo Switch.xci", "Metroid Dread")]
+
+        // Only the LAST phrase goes: "Nintendo Switch" is part of these names.
+        [TestCase("Nintendo Switch Sports - Nintendo Switch", "Nintendo Switch Sports")]
+        [TestCase("Game Boy: Nintendo Switch Online - Nintendo Switch", "Game Boy: Nintendo Switch Online")]
+        public void should_parse_a_release_that_names_its_platform_after_the_game(string postTitle, string expected)
+        {
+            var parsed = Parser.Parser.ParseGameTitle(postTitle);
+
+            parsed.Should().NotBeNull();
+            parsed.GameTitle.Should().Be(expected);
+            parsed.Platform.Should().Be(PlatformFamily.NintendoSwitch);
+        }
+
+        [Test]
+        public void should_place_a_trailing_switch_2_phrase_on_switch_2()
+        {
+            var parsed = Parser.Parser.ParseGameTitle("Mario Kart World - Nintendo Switch 2");
+
+            parsed.Should().NotBeNull();
+            parsed.GameTitle.Should().Be("Mario Kart World");
+            parsed.Platform.Should().Be(PlatformFamily.NintendoSwitch2);
+        }
+
+        // Not a trailing platform phrase: a title word, or a platform that is not
+        // the last thing in the name.
+        [TestCase("Kill Switch")]
+        [TestCase("Nintendo Switch Sports")]
+        [TestCase("Game Boy: Nintendo Switch Online")]
+        [TestCase("Super Mario Party Jamboree Nintendo Switch 2 Edition")]
+        [TestCase("Kirby and the Forgotten Land")]
+        [TestCase("Game Name (2023) nsp")]
+        public void should_not_strip_a_title_that_does_not_end_in_a_platform_phrase(string postTitle)
+        {
+            ConsoleTitleParser.RemoveTrailingTags(postTitle).Should().BeNull();
+        }
+
+        [TestCase("Metroid Dread - Nintendo Switch", "Metroid Dread")]
+        [TestCase("Metroid Dread - Nintendo Switch.xci", "Metroid Dread")]
+        [TestCase("Nintendo Switch Sports - Nintendo Switch", "Nintendo Switch Sports")]
+        public void should_remove_the_trailing_platform_phrase(string postTitle, string expected)
+        {
+            ConsoleTitleParser.RemoveTrailingTags(postTitle).Should().Be(expected);
+        }
+
+        // Underscores stand in for spaces in a bare file name, and a dotted name
+        // that lost its console tail has no group left for the dotted regexes.
+        [TestCase("Super_Mario.xci", "Super Mario")]
+        [TestCase("Pokemon_Lets_Go_Pikachu.xci", "Pokemon Lets Go Pikachu")]
+        [TestCase("Pokemon_Lets_Go_Eevee.xci", "Pokemon Lets Go Eevee")]
+        [TestCase("Mario_Kart_8_Deluxe_v002_NSW-HR.xci", "Mario Kart 8 Deluxe")]
+        [TestCase("Mario.Tennis.Aces.xci", "Mario Tennis Aces")]
+        public void should_parse_a_bare_console_file_name(string postTitle, string expected)
+        {
+            var parsed = Parser.Parser.ParseGameTitle(postTitle);
+
+            parsed.Should().NotBeNull();
+            parsed.GameTitle.Should().Be(expected);
+            parsed.Platform.Should().Be(PlatformFamily.NintendoSwitch);
+        }
+
+        // A dotted name is only turned into words when a console tail came off
+        // it: any other dotted name that fails to parse is not a console release
+        // and keeps its dots, or stays unparsed.
+        [Test]
+        public void should_leave_a_dotted_name_without_a_console_tail_unparsed()
+        {
+            ConsoleTitleParser.Normalize("Game.Name.Unknown.Format").Should().BeNull();
+        }
+
+        [Test]
+        public void should_keep_the_dots_of_a_dotted_name_without_a_console_tail()
+        {
+            ConsoleTitleParser.Normalize("Game.Title.v1.0.x264-Gamarr.zip").Should().Be("Game.Title.v1.0.x264-Gamarr");
+        }
+
+        // What a console release puts in FRONT of the game name.
+        [TestCase("[HAC P AXSEA(JPN)]MONSTER HUNTER RISE[V1 1 1][XCI NSP DLC]", "MONSTER HUNTER RISE")]
+        [TestCase("[ ] Animal Crossing New Horizons Update v1 1 2 NSW VENOM", "Animal Crossing New Horizons Update v1 1 2")]
+        [TestCase("3DMGAME-Super.Mario.Odyssey.NSW", "Super Mario Odyssey")]
+        public void should_strip_the_prefix_a_console_release_carries(string postTitle, string expected)
+        {
+            ConsoleTitleParser.Normalize(postTitle).Should().Be(expected);
+        }
+
+        [Test]
+        public void should_parse_a_scene_name_with_a_leading_group_to_the_game_title()
+        {
+            var parsed = Parser.Parser.ParseGameTitle("3DMGAME-Super.Mario.Odyssey.NSW");
+
+            parsed.Should().NotBeNull();
+            parsed.GameTitle.Should().Be("Super Mario Odyssey");
+            parsed.Platform.Should().Be(PlatformFamily.NintendoSwitch);
+        }
+
+        // The catalogue code in front of the name is the console's, not the
+        // game's: it is only a code when it has the HAC-P-XXXXX shape.
+        [TestCase("[DL] Hollow Knight (2017)")]
+        [TestCase("[abc d efgh] Hollow Knight")]
+        public void should_not_read_an_ordinary_leading_bracket_as_a_catalogue_code(string postTitle)
+        {
+            ConsoleTitleParser.Normalize(postTitle).Should().NotBe("Hollow Knight");
+        }
     }
 }

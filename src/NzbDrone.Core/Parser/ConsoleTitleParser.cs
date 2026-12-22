@@ -27,6 +27,11 @@ namespace NzbDrone.Core.Parser
     {
         private const string ConsoleToken = @"\b(?:NSP|NSZ|XCI|NUP|NSW|N?Switch|WiiU|Wii|3DS|CIA|WUX|WUD)\b";
 
+        // A console named as a platform: "Nintendo Switch", "Switch 2", "Wii U".
+        // The one spelling of it shared by the leading prefix and the trailing
+        // phrase below, so the two cannot disagree about what counts as one.
+        private const string BarePlatformName = @"(?:Nintendo[\s._-]+)?(?:N?Switch(?:[\s._-]*2)?|WiiU|Wii[\s._-]?U|3DS)";
+
         // The region/platform tags a console release carries between the game
         // name and the group: "Game.Name.EUR.NSW-GRP", "Game Name JPN NSW-GRP",
         // "Game.Name.USA.PROPER-GRP" (#209). Used by RemoveRegionMetadata below
@@ -96,6 +101,20 @@ namespace NzbDrone.Core.Parser
             @"^\s*(?:\[[^\]]*" + ConsoleToken + @"[^\]]*\]|\([^)]*" + ConsoleToken + @"[^)]*\))\s*",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+        // The other things a console release puts in front of the game name,
+        // none of which is part of it:
+        //  * the console's own catalogue code, "[HAC-P-AQENA(JPN)]Title" (HAC is
+        //    Switch, BEE Switch 2, WUP Wii U, CTR/KTR 3DS, RVL Wii, TWL/NTR DS;
+        //    P is a retail package, then the product id and a region), with the
+        //    space-separated spelling "[HAC P AWN6A(JPN)]" also seen;
+        //  * an emptied bracket, "[ ] Title", left where a tracker blanked a tag;
+        //  * the scene group "3DMGAME-Title" / "3DMGAME Title", which sits in
+        //    front of the name instead of behind it.
+        // The code is matched case-sensitively so that "[abc d efgh]" is not one.
+        private static readonly Regex LeadingTagRegex = new Regex(
+            @"^\s*(?:\[\s*\]|\[(?-i:(?:HAC|BEE|WUP|CTR|KTR|RVL|TWL|NTR)[\s-][A-Z][\s-][A-Z0-9~]{4,8}(?:\([A-Za-z]{2,4}\))?)\]|3DMGAME[\s._-]+)\s*",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
         // One trailing bracketed or parenthesised group: "[NSP]", "(Base Game)",
         // "[01004D300C5AE000]", "[v0]", "[1.1.0]", "[US]", "[sakura]".
         // Content is deliberately not enumerated: at this point the name has
@@ -127,6 +146,20 @@ namespace NzbDrone.Core.Parser
 
         private static readonly Regex HasLetterRegex = new Regex(@"[A-Za-z]", RegexOptions.Compiled);
 
+        private static readonly Regex UnderscoreRegex = new Regex(@"_+", RegexOptions.Compiled);
+
+        private static readonly Regex MultipleSpaceRegex = new Regex(@"\s{2,}", RegexOptions.Compiled);
+
+        // A console dump token and nothing but metadata after it: the container
+        // extension of a bare file name, or the NSW/NSP tag of a scene name with
+        // its group. The same test RemoveRegionMetadata applies, narrowed to the
+        // tokens that mean Switch (or another dumped console) outright.
+        private static readonly Regex ConsoleTailRegex = new Regex(
+            @"(?<=[\s._-])(?:NSW|NSP|NSZ|XCI|NUP|WUX|WUD|CIA)\b(?:[\s._-]+" + MetadataTailToken + @")*(?:-[A-Za-z0-9_]{2,})*[\s._-]*$",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        private static readonly Regex DottedWordsRegex = new Regex(@"^[^.\s]+(?:\.[^.\s]+){2,}$", RegexOptions.Compiled);
+
         // A BARE leading console-platform prefix: "Nintendo Switch Hollow Knight
         // NSZ RUS Multi9". Unlike the bracketed prefix above this is NOT safe to
         // remove - "Nintendo Switch Sports" and "Nintendo Switch Sports Club"
@@ -134,7 +167,30 @@ namespace NzbDrone.Core.Parser
         // as a VETO on the region strip, never as a replacement. See the note on
         // RemoveRegionMetadata.
         private static readonly Regex LeadingBarePlatformPrefixRegex = new Regex(
-            @"^(?:Nintendo[\s._-]+)?(?:N?Switch|WiiU|Wii[\s._-]?U|3DS)[\s._-]+\S",
+            @"^" + BarePlatformName + @"[\s._-]+\S",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // The mirror of the prefix above: the platform a release is FOR, said
+        // after the name instead of before it. "Metroid Dread - Nintendo Switch",
+        // "Super Smash Bros Ultimate for Nintendo Switch", "Blur (...) for Nintendo
+        // Switch", "Angry Birds Trilogy Switch port", "Game Name Nintendo Switch 2".
+        // Each form names the platform outright, so none of them can be a word of
+        // the title:
+        //  * a dash, so "Nintendo Switch Sports - Nintendo Switch" loses only the
+        //    last phrase (the regex is anchored to the end and a name is reduced
+        //    one phrase at a time);
+        //  * "for" / "on" in front of it;
+        //  * "Nintendo Switch" at the very end, which is not a title ending ("Nintendo
+        //    Switch Online" and "Nintendo Switch Sports" both end in another word);
+        //  * "Switch port", "Switch 1 port", with the porting tool it may name.
+        // A bare trailing "Switch" is NOT here: "Kill Switch" and "Circle Switch"
+        // are titles. "Nintendo Switch 2 Edition" is not matched either, because
+        // the platform has to be the last thing in the name.
+        private static readonly Regex TrailingPlatformPhraseRegex = new Regex(
+            @"(?:[\s._]+[-\u2013\u2014][\s._]*" + BarePlatformName +
+            @"|[\s._]+(?:for|on)[\s._]+(?:the[\s._]+)?" + BarePlatformName +
+            @"|[\s._]+Nintendo[\s._]+N?Switch(?:[\s._-]*2)?" +
+            @"|[\s._]+Switch(?:[\s._]+1)?[\s._]+port(?:[\s._]+with[\s._]+\S+)?)[\s._]*$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // The anchor tokens that are ALSO the terminator of the title regex
@@ -249,6 +305,52 @@ namespace NzbDrone.Core.Parser
             var groupMatch = TrailingGroupNameRegex.Match(tail, anchorIndex);
 
             return (groupMatch.Success ? cleaned + "-" + groupMatch.Groups["group"].Value : cleaned) + decoration;
+        }
+
+        /// <summary>
+        /// Drop the platform a release says it is FOR, when it says so after the
+        /// name: "Metroid Dread - Nintendo Switch".
+        /// </summary>
+        /// <remarks>
+        /// The same kind of first-try strip as <see cref="RemoveRegionMetadata"/>,
+        /// and for the same reason: such a name does not fail to parse, it parses
+        /// with the phrase still glued onto the game title ("Metroid Dread -
+        /// Nintendo Switch"), so the console retry in <see cref="Normalize"/> never
+        /// fires. The phrase is the very one <see cref="Reduce"/> removes, so a name
+        /// reads the same whichever way it gets here. The caller falls back to the
+        /// untouched name when the stripped one parses to nothing.
+        /// </remarks>
+        /// <returns>The cleaned name, or null when it carries no such phrase.</returns>
+        public static string RemoveTrailingTags(string title)
+        {
+            if (title.IsNullOrWhiteSpace())
+            {
+                return null;
+            }
+
+            var current = title.TrimEnd(EdgeTrim);
+            var stripped = false;
+            string previous;
+
+            do
+            {
+                previous = current;
+
+                // A bare container token ("Game - Nintendo Switch nsp") is not a
+                // tag worth reporting on its own, but it hides the phrase behind it.
+                current = Shorten(current, TrailingContainerTokenRegex.Replace(current, string.Empty));
+
+                var withoutPhrase = Shorten(current, TrailingPlatformPhraseRegex.Replace(current, string.Empty));
+
+                if (withoutPhrase != current)
+                {
+                    stripped = true;
+                    current = withoutPhrase;
+                }
+            }
+            while (current != previous);
+
+            return stripped ? current : null;
         }
 
         /// <summary>
@@ -414,6 +516,7 @@ namespace NzbDrone.Core.Parser
 
             var original = title.Trim();
             var current = LeadingConsolePrefixRegex.Replace(original, string.Empty);
+            current = LeadingTagRegex.Replace(current, string.Empty);
 
             string previous;
 
@@ -423,6 +526,28 @@ namespace NzbDrone.Core.Parser
                 current = Reduce(current);
             }
             while (current != previous);
+
+            // Underscores stand in for spaces in a file name ("Super_Mario.xci",
+            // "Mario_Kart_8_Deluxe_v002_NSW-HR.xci"), and the title regexes only
+            // know spaces and dots as word breaks. Done last, so the reductions
+            // above - which treat "_" as a separator already - see the name as it
+            // was written.
+            current = UnderscoreRegex.Replace(current, " ");
+
+            // Likewise a name whose words are joined by dots and has no space in
+            // it at all ("Mario.Tennis.Aces.xci", "3DMGAME-Super.Mario.Odyssey.NSW"
+            // once the console tail is off it): the dotted title regexes want a
+            // trailing "-GROUP" such a name no longer has, but the space-separated
+            // fallback reads it directly. Only when what came off was a console
+            // tail - any other dotted name that fails to parse is not a console
+            // release and stays unparsed - and a name that kept a space is left
+            // alone, so "Game Name v1.0.2" keeps its version.
+            if (current.IndexOf(' ') < 0 && DottedWordsRegex.IsMatch(current) && ConsoleTailRegex.IsMatch(original))
+            {
+                current = current.Replace('.', ' ');
+            }
+
+            current = MultipleSpaceRegex.Replace(current, " ");
 
             current = current.Trim(EdgeTrim);
 
@@ -440,6 +565,7 @@ namespace NzbDrone.Core.Parser
 
             current = Shorten(current, TrailingContainerTokenRegex.Replace(current, string.Empty));
             current = Shorten(current, TrailingGroupRegex.Replace(current, string.Empty));
+            current = Shorten(current, TrailingPlatformPhraseRegex.Replace(current, string.Empty));
             current = Shorten(current, BareConsoleTokenRegex.Replace(current, string.Empty));
 
             return current;
