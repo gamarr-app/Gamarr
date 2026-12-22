@@ -91,6 +91,9 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Pikmin 4 REPACK NSW-VENOM")]
         [TestCase("Pikmin 4 INTERNAL NSW-VENOM")]
         [TestCase("Pikmin 4 PROPER NSW-VENOM")]
+        [TestCase("Pikmin 4 UPD NSW-VENOM")]
+        [TestCase("Pikmin 4 BK NSW-VENOM")]
+        [TestCase("Pikmin 4 OST NSW-VENOM")]
         public void should_not_absorb_a_leftover_all_caps_scene_tag(string postTitle)
         {
             var parsed = Parser.Parser.ParseGameTitle(postTitle);

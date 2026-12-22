@@ -383,5 +383,88 @@ namespace NzbDrone.Core.Test.ParserTests
         {
             ConsoleTitleParser.RemoveTrailingTags(postTitle).Should().BeNull();
         }
+
+        // The bare-title fallback was ASCII only and refused ! & # and the
+        // typographic dash and apostrophe, so titles with an accent, an
+        // ampersand or an exclamation mark parsed to nothing (43 names in the
+        // sweep of real Switch releases, 2 of them HTML-escaped by the tracker).
+        [TestCase("[Switch NSP] Pok&eacute;mon Legends: Arceus", "Pokémon Legends: Arceus")]
+        [TestCase("[Switch NSP] Asterix &amp; Obelix XXL 2", "Asterix & Obelix XXL 2")]
+        [TestCase("[Switch] Pokémon Sword [D86E5AFC].xci", "Pokémon Sword")]
+        [TestCase("Pokémon Scarlet - Nintendo Switch", "Pokémon Scarlet")]
+        [TestCase("Pokémon Legends: Z-A - Nintendo Switch", "Pokémon Legends: Z-A")]
+        [TestCase("Mario & Luigi: Brothership - Nintendo Switch", "Mario & Luigi: Brothership")]
+        [TestCase("Mario & Luigi: Brothership [SWITCH]", "Mario & Luigi: Brothership")]
+        [TestCase("BioShock 1 & 2 Remastered [NSP + Update + DLC]", "BioShock 1 & 2 Remastered")]
+        [TestCase("Super Mario 3D World + Bowser’s Fury - Nintendo Switch", "Super Mario 3D World + Bowser’s Fury")]
+        [TestCase("Button Button Up! [01004BF01A842000]", "Button Button Up!")]
+        [TestCase("Pokemon - Let's Go, Eevee!.xci", "Pokemon - Let's Go, Eevee!")]
+        [TestCase("Pokemon_ Let's Go_ Pikachu!.xci", "Pokemon Let's Go Pikachu!")]
+        public void should_parse_a_title_with_an_accent_or_punctuation(string postTitle, string expected)
+        {
+            var parsed = Parser.Parser.ParseGameTitle(postTitle);
+
+            parsed.Should().NotBeNull();
+            parsed.GameTitle.Should().Be(expected);
+            parsed.Platform.Should().Be(PlatformFamily.NintendoSwitch);
+        }
+
+        [Test]
+        public void should_parse_a_switch_2_title_with_a_full_width_colon()
+        {
+            var parsed = Parser.Parser.ParseGameTitle("Fire Emblem：Fortune's Weave [04007EF01F8AE000].xci");
+
+            parsed.Should().NotBeNull();
+            parsed.GameTitle.Should().Be("Fire Emblem：Fortune's Weave");
+            parsed.Platform.Should().Be(PlatformFamily.NintendoSwitch2);
+        }
+
+        // A title in a script with no case is read only once the console tags
+        // are off the name: the catalogue code and the dump groups are what say
+        // it is a dump's title and not any string.
+        [TestCase("[HAC-P-ALGHB(JPN)]ロックマンX アニバーサリー コレクション 2[XCI]", "ロックマンX アニバーサリー コレクション 2")]
+        [TestCase("[HAC-P-AAAAA(JPN)]ゼルダの伝説 ブレス オブ ザ ワイルド[v1.6.0][XCI+NSP+DLC+UPD]", "ゼルダの伝説 ブレス オブ ザ ワイルド")]
+        [TestCase("[HAC-P-AQENA(JPN)]Cytus α[v1.0.3][XCI+UPD+CD+BK+攻略]", "Cytus α")]
+        public void should_parse_a_title_in_another_script_behind_a_catalogue_code(string postTitle, string expected)
+        {
+            var parsed = Parser.Parser.ParseGameTitle(postTitle);
+
+            parsed.Should().NotBeNull();
+            parsed.GameTitle.Should().Be(expected);
+            parsed.Platform.Should().Be(PlatformFamily.NintendoSwitch);
+        }
+
+        // A name that starts with one capital letter, a number or an ordinal is a
+        // title on a dump's name that has been cleaned (the title id is the
+        // evidence), and nothing on a name that has not: "A Game", "30 Rock".
+        [TestCase("A Simple Life [010025401F552000]", "A Simple Life")]
+        [TestCase("I Am Titan [0100AC801EC06000]", "I Am Titan")]
+        [TestCase("50 Pinch Barrage! [010015601EDC8000]", "50 Pinch Barrage!")]
+        [TestCase("8th Millennium   War Against The Pagan Gods [010016B01B956000]", "8th Millennium War Against The Pagan Gods")]
+        public void should_parse_a_title_that_starts_with_a_letter_or_number_on_a_cleaned_name(string postTitle, string expected)
+        {
+            var parsed = Parser.Parser.ParseGameTitle(postTitle);
+
+            parsed.Should().NotBeNull();
+            parsed.GameTitle.Should().Be(expected);
+            parsed.Platform.Should().Be(PlatformFamily.NintendoSwitch);
+        }
+
+        [TestCase("A Game")]
+        [TestCase("30 Rock")]
+        [TestCase("Backup_slsgdgfcs")]
+        public void should_not_read_an_uncleaned_name_the_fallback_never_read(string postTitle)
+        {
+            Parser.Parser.ParseGameTitle(postTitle).Should().BeNull();
+        }
+
+        // Underscores are only turned into spaces for a name that carries a
+        // console marker: a hash or a file name with underscores stays unparsed.
+        [TestCase("Backup_slsgdgfcs")]
+        [TestCase("Aaaa_Bbbb_3_The_Cccc_Dddd")]
+        public void should_not_normalise_underscores_without_a_console_marker(string postTitle)
+        {
+            ConsoleTitleParser.Normalize(postTitle).Should().BeNull();
+        }
     }
 }

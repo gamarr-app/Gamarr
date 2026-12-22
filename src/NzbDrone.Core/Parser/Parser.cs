@@ -48,14 +48,35 @@ namespace NzbDrone.Core.Parser
         // still glued to the title ("Game Name-RUNE"), which matches no game.
         private const string TrailingYearAndTagsSuffix = @"(?:\s*\((?<year>(?:19|20)\d{2})\))?(?:\s*(?:\[[^\]]*\]|\([^)]*\)))*";
 
+        // The letters a bare game title is made of, as Unicode classes. The word
+        // shapes below used to spell them [A-Z] and [a-z], so "Pokémon", "Café"
+        // and every title with an accented or non-Latin cased letter matched
+        // nothing and the release parsed to null (43 of the 721 names in a sweep
+        // of real Switch releases). \p{Lu} and [\p{Ll}\p{M}] are strict supersets of the ASCII
+        // classes, so every name that matched before still matches the same way:
+        // the cased shapes still need an upper-case letter followed by lower-case
+        // ones, which is what keeps an all-caps token ("NSW", a release group) out
+        // of a title word in the raw pass. \p{M} is a combining mark, for an
+        // accent written as its own character.
+        private const string BareUpper = @"\p{Lu}";
+        private const string BareLower = @"[\p{Ll}\p{M}]";
+
         // The body of a bare game title - no anchors, no capture group - as used
         // by the terminal fallback regex and by the DLC-component shape just
         // above it. One definition, so a title that is good enough for one is
         // good enough for the other. See the comment on the fallback for why each
         // word shape is what it is; the first word is stricter than the rest
         // (no leading lowercase) so an all-lowercase hash cannot match.
-        private const string BareTitleFirstWord = @"[A-Z][a-z]*(?:-(?:[A-Z][a-z]*|[a-z]+|\d+))+|[A-Z][a-z]+(?:[A-Z][a-z]+)*|\d+[A-Z][a-z]*";
-        private const string BareTitleWord = @"[A-Z][a-z]*(?:-(?:[A-Z][a-z]*|[a-z]+|\d+))+|[A-Za-z][a-z]*(?:[A-Z][a-z]+)*|\d+[A-Z][a-z]*|\d{1,4}";
+        private const string BareTitleFirstWord =
+            BareUpper + BareLower + @"*(?:-(?:" + BareUpper + BareLower + @"*|" + BareLower + @"+|\d+))+|" +
+            BareUpper + BareLower + @"+(?:" + BareUpper + BareLower + @"+)*|" +
+            @"\d+" + BareUpper + BareLower + @"*";
+
+        private const string BareTitleWord =
+            BareUpper + BareLower + @"*(?:-(?:" + BareUpper + BareLower + @"*|" + BareLower + @"+|\d+))+|" +
+            @"[\p{Lu}\p{Ll}]" + BareLower + @"*(?:" + BareUpper + BareLower + @"+)*|" +
+            @"\d+" + BareUpper + BareLower + @"*|" +
+            @"\d{1,4}(?:st|nd|rd|th)|\d{1,4}";
 
         // An abbreviated word carries its own dot ("Capt. E Shadow", "Vol. II").
         // The dot is only allowed immediately before a separator or the end of the
@@ -65,6 +86,19 @@ namespace NzbDrone.Core.Parser
         // abbreviation dot sank the whole parse - every word shape below is
         // letters and digits only, so "Capt." matched nothing at all.
         private const string BareTitleAbbreviationDot = @"(?:\.(?=\s|$))?";
+
+        // The punctuation a title puts at the end of a word - "Pokemon Let's Go,
+        // Eevee!", "Button Button Up!", "Who's There?" - and the apostrophe that
+        // makes a word possessive, straight or typographic.
+        private const string BareTitleWordEnd = @"(?:['\u2019]\p{Ll}+)?" + BareTitleAbbreviationDot + @"(?:[!?]+(?=\s|$))?";
+
+        // What may stand between two words of a bare title: a colon or comma glued
+        // to the word before, a dash, a plus or an ampersand with a space on each
+        // side ("Mario & Luigi", "Super Mario 3D World + Bowser's Fury"), the
+        // full-width colon Japanese titles use, or plain whitespace. Each
+        // alternative is anchored on something the others cannot start with, so
+        // no input can be split between them in more than one way.
+        private const string BareTitleSeparator = @"[:,]\s+|\s+[-\u2013\u2014]\s+|\s+[+&]\s+|\s*\uFF1A\s*|\s+";
 
         // All-caps words that are release metadata, not part of a game name.
         // Excluded from the permissive word class below, because neither
@@ -76,7 +110,7 @@ namespace NzbDrone.Core.Parser
         // Vocabulary mirrors ConsoleTitleParser's region/platform tokens and
         // mixed-case scene tags, plus the component markers that have their own
         // shapes above the fallback.
-        private const string BareTitleMetadataWord = @"(?:NSW|NSP|NSZ|XCI|NUP|WUX|WUD|CIA|EUR|USA|JPN|JAP|ASIA|KOR|CHN|TWN|HKG|LATAM|PAL|NTSC|INT|INTERNAL|READNFO|NFOFIX|DIRFIX|SAMPLEFIX|RERIP|PROPER|REPACK|MULTI|DLC|DLCS|UPDATE|PATCH|KIOSK|DEMO|TRIAL|PREVIEW)\b";
+        private const string BareTitleMetadataWord = @"(?:NSW|NSP|NSZ|XCI|NUP|WUX|WUD|CIA|EUR|USA|JPN|JAP|ASIA|KOR|CHN|TWN|HKG|LATAM|PAL|NTSC|INT|INTERNAL|READNFO|NFOFIX|DIRFIX|SAMPLEFIX|RERIP|PROPER|REPACK|MULTI|DLC|DLCS|UPDATE|PATCH|KIOSK|DEMO|TRIAL|PREVIEW|UPD|BK|CD|OST|AIO)\b";
 
         // The extra word shapes that are only safe on a NORMALISED pass, i.e.
         // one whose title came back from ConsoleTitleParser.Normalize or
@@ -85,20 +119,33 @@ namespace NzbDrone.Core.Parser
         // word ("ABCD", "NBA", "WRC24") and a digit-led token ("2K24").
         // These must NEVER be offered on the first, raw pass - see the comment
         // on the DLC-component shape for why.
-        private const string NormalizedBareTitleExtraWord = @"(?!" + BareTitleMetadataWord + @")[A-Z]{2,}\d*|\d+[A-Z]+\d*";
+        //
+        // Two more are in the same position, for the same reason. A word in a
+        // script with no case (Japanese, Chinese, Korean, ...: "ロックマンX") cannot
+        // be told apart by shape, so the test is that it holds at least one
+        // caseless letter and nothing but letters, marks and digits; and in the
+        // FIRST word a single capital ("A Simple Life", "I Am Titan"), a number
+        // or an ordinal ("50 Pinch Barrage!", "8th Millennium"), each followed by
+        // whitespace. On a raw name any of them would let ordinary prose and
+        // numbered strings read as a game ("30 Rock", "A to Z"), which the strict
+        // fallback has never done; on a name a console retry has already cleaned
+        // there is evidence it is a dump's title.
+        private const string NormalizedBareTitleExtraWord = @"(?!" + BareTitleMetadataWord + @")\p{Lu}{2,}\d*|\d+\p{Lu}+\d*|(?=[\p{L}\p{M}\p{Nd}]*\p{Lo})[\p{L}\p{M}\p{Nd}]+";
+
+        private const string NormalizedBareTitleExtraFirstWord = NormalizedBareTitleExtraWord + @"|\d{1,4}(?:st|nd|rd|th)(?=\s)|\d{1,4}(?=\s)|\p{Lu}(?=\s)";
 
         // One template, two instantiations, so the strict body stays exactly
         // what it has always been and the permissive one can only ever differ by
         // the extra word shapes.
         private static string BuildBareTitleBody(string firstWord, string word)
         {
-            return @"(?:" + firstWord + @")(?:'[a-z]+)?" + BareTitleAbbreviationDot + @"(?:(?:[:,]\s+|\s+-\s+|\s+\+\s+|\s+)(?:" + word + @")(?:'[a-z]+)?" + BareTitleAbbreviationDot + @")*";
+            return @"(?:" + firstWord + @")" + BareTitleWordEnd + @"(?:(?:" + BareTitleSeparator + @")#?(?:" + word + @")" + BareTitleWordEnd + @")*";
         }
 
         private static readonly string BareTitleBody = BuildBareTitleBody(BareTitleFirstWord, BareTitleWord);
 
         private static readonly string NormalizedBareTitleBody = BuildBareTitleBody(
-            BareTitleFirstWord + "|" + NormalizedBareTitleExtraWord,
+            BareTitleFirstWord + "|" + NormalizedBareTitleExtraFirstWord,
             BareTitleWord + "|" + NormalizedBareTitleExtraWord);
 
         // The add-on vocabulary a component release carries after the game's own
@@ -777,6 +824,17 @@ namespace NzbDrone.Core.Parser
                 releaseTitle = releaseTitle.Trim('-', '_');
 
                 releaseTitle = releaseTitle.Replace("【", "[").Replace("】", "]");
+
+                // Some trackers hand titles over HTML-escaped: "Pok&eacute;mon
+                // Legends" and "Asterix &amp; Obelix XXL 2" are what a game named
+                // "Pokémon Legends" and "Asterix & Obelix XXL 2" arrives as, and
+                // neither "&" nor ";" is a character a title regex accepts. Only
+                // names that hold an "&" are decoded, and only the entities HTML
+                // defines: anything else is left as written.
+                if (releaseTitle.Contains('&'))
+                {
+                    releaseTitle = System.Net.WebUtility.HtmlDecode(releaseTitle);
+                }
 
                 foreach (var replace in ParserCommon.PreSubstitutionRegex)
                 {

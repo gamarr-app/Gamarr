@@ -149,7 +149,9 @@ namespace NzbDrone.Core.Parser
             @"[\s._-]+(?:NSW|NSP|NSZ|XCI|NUP)\b.*$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-        private static readonly Regex HasLetterRegex = new Regex(@"[A-Za-z]", RegexOptions.Compiled);
+        // Any letter, in any script: a name written entirely in Japanese is still a
+        // name, and "nothing usable left" has to mean no letters at all.
+        private static readonly Regex HasLetterRegex = new Regex(@"\p{L}", RegexOptions.Compiled);
 
         // The whole run of tag groups at the end of a name, with the bare container
         // and archive words a tracker leaves between and after them:
@@ -177,8 +179,6 @@ namespace NzbDrone.Core.Parser
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private static readonly Regex UnderscoreRegex = new Regex(@"_+", RegexOptions.Compiled);
-
-        private static readonly Regex MultipleSpaceRegex = new Regex(@"\s{2,}", RegexOptions.Compiled);
 
         // A console dump token and nothing but metadata after it: the container
         // extension of a bare file name, or the NSW/NSP tag of a scene name with
@@ -570,26 +570,27 @@ namespace NzbDrone.Core.Parser
             while (current != previous);
 
             // Underscores stand in for spaces in a file name ("Super_Mario.xci",
-            // "Mario_Kart_8_Deluxe_v002_NSW-HR.xci"), and the title regexes only
-            // know spaces and dots as word breaks. Done last, so the reductions
-            // above - which treat "_" as a separator already - see the name as it
-            // was written.
-            current = UnderscoreRegex.Replace(current, " ");
-
-            // Likewise a name whose words are joined by dots and has no space in
-            // it at all ("Mario.Tennis.Aces.xci", "3DMGAME-Super.Mario.Odyssey.NSW"
-            // once the console tail is off it): the dotted title regexes want a
-            // trailing "-GROUP" such a name no longer has, but the space-separated
-            // fallback reads it directly. Only when what came off was a console
-            // tail - any other dotted name that fails to parse is not a console
-            // release and stays unparsed - and a name that kept a space is left
-            // alone, so "Game Name v1.0.2" keeps its version.
-            if (current.IndexOf(' ') < 0 && DottedWordsRegex.IsMatch(current) && ConsoleTailRegex.IsMatch(original))
+            // "Mario_Kart_8_Deluxe_v002_NSW-HR.xci"), and a name whose words are
+            // joined by dots has no spaces at all ("Mario.Tennis.Aces.xci",
+            // "3DMGAME-Super.Mario.Odyssey.NSW" once the NSW tag is off it): the
+            // dotted title regexes want a trailing "-GROUP" such a name no longer
+            // has, and the fallback only knows spaces. Done last, so the
+            // reductions above - which treat "_" and "." as separators already -
+            // see the name as it was written.
+            //
+            // Only for a name that carries a console marker. A dotted or
+            // underscored name that failed to parse is otherwise a hash or a
+            // file name ("Backup_slsgdgfcs") and must stay unparsed. A name that
+            // kept a space is left alone, so "Game Name v1.0.2" keeps its version.
+            if (HasConsoleMarker(original))
             {
-                current = current.Replace('.', ' ');
-            }
+                current = UnderscoreRegex.Replace(current, " ");
 
-            current = MultipleSpaceRegex.Replace(current, " ");
+                if (current.IndexOf(' ') < 0 && DottedWordsRegex.IsMatch(current))
+                {
+                    current = current.Replace('.', ' ');
+                }
+            }
 
             current = current.Trim(EdgeTrim);
 
@@ -612,6 +613,14 @@ namespace NzbDrone.Core.Parser
             current = Shorten(current, BareConsoleTokenRegex.Replace(current, string.Empty));
 
             return current;
+        }
+
+        // Whether a release name says it is a console dump at all: a dump container
+        // or the platform in brackets, a console tail (the NSW/NSP tag and nothing
+        // but metadata after it, or a container extension), or a title id.
+        private static bool HasConsoleMarker(string name)
+        {
+            return ConsoleTailRegex.IsMatch(name) || TagRunMarkerRegex.IsMatch(name) || SwitchTitleId.Pattern.IsMatch(name);
         }
 
         // The trailing run of tag groups, when it is a console dump's, off the end
