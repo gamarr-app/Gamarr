@@ -244,7 +244,7 @@ namespace NzbDrone.Core.Parser
                 return PlatformFamily.NintendoSwitch2;
             }
 
-            if (SwitchRegex.IsMatch(title) || SwitchContainerRegex.IsMatch(title) || SwitchReleaseGroupRegex.IsMatch(title))
+            if (IsSwitch(title))
             {
                 Logger.Trace("Detected Nintendo Switch platform in title");
                 return PlatformFamily.NintendoSwitch;
@@ -385,7 +385,7 @@ namespace NzbDrone.Core.Parser
                 return "Switch 2";
             }
 
-            if (SwitchRegex.IsMatch(title) || SwitchContainerRegex.IsMatch(title) || SwitchReleaseGroupRegex.IsMatch(title))
+            if (IsSwitch(title))
             {
                 return "Switch";
             }
@@ -452,11 +452,23 @@ namespace NzbDrone.Core.Parser
             return null;
         }
 
+        // The title id is a platform marker in its own right (see SwitchTitleId):
+        // "Hauntii [0100BB801B79C000]" has no other word in it that says Switch.
+        // 01 names Switch and 04 names Switch 2.
         private static bool IsSwitch2(string title)
         {
             return Switch2Regex.IsMatch(title) ||
                    Switch2ContainerRegex.IsMatch(title) ||
-                   (Switch2AbbreviationRegex.IsMatch(title) && SwitchContainerRegex.IsMatch(title));
+                   (Switch2AbbreviationRegex.IsMatch(title) && SwitchContainerRegex.IsMatch(title)) ||
+                   SwitchTitleId.ParsePlatform(title) == PlatformFamily.NintendoSwitch2;
+        }
+
+        private static bool IsSwitch(string title)
+        {
+            return SwitchRegex.IsMatch(title) ||
+                   SwitchContainerRegex.IsMatch(title) ||
+                   SwitchReleaseGroupRegex.IsMatch(title) ||
+                   SwitchTitleId.ParsePlatform(title) == PlatformFamily.NintendoSwitch;
         }
 
         /// <summary>

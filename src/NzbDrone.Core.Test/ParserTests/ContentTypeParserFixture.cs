@@ -20,6 +20,19 @@ namespace NzbDrone.Core.Test.ParserTests
             QualityParser.ParseContentType(title).Should().Be(expected);
         }
 
+        // The id's kind (base, update, add-on) is derived from the base id, which only
+        // holds for Switch 1 (01) ids. A native Switch 2 (04) id names a platform and
+        // no kind: these real ids are plainly an edition, not an update or DLC by
+        // the Switch 1 rule.
+        [TestCase("Overcooked  2  Switch 2 Edition [04006FD0080B2001] [1 0 19]")]
+        [TestCase("Persona 3 Reload [040091c0232ee000][v262144]")]
+        [TestCase("The Legend of Zelda Tears of the Kingdom  Switch 2 Edition [0400F2C0115B6001] [v1 4 3]")]
+        public void should_not_read_a_kind_off_a_switch_2_title_id(string title)
+        {
+            QualityParser.ParseSwitchTitleIdKind(title).Should().Be(ReleaseContentType.Unknown);
+            QualityParser.ParseContentType(title).Should().Be(ReleaseContentType.Unknown);
+        }
+
         [Test]
         public void should_report_a_base_title_id_as_base_game()
         {

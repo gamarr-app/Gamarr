@@ -158,7 +158,7 @@ namespace NzbDrone.Core.Test.ParserTests
             resultString.Should().Be(expectedString);
         }
 
-        [TestCase("Kirby and the Forgotten Land [01004D300C5AE000][v0] iso")]
+        [TestCase("Kirby and the Forgotten Land [v0] iso")]
         [TestCase("Game Title (2011) [EUR][MULTi5] iso")]
         [TestCase("Game Title (2023) [sakura] rar")]
         [TestCase("Game Title (2023) (Base Game) rar")]
@@ -174,6 +174,47 @@ namespace NzbDrone.Core.Test.ParserTests
             var result = Parser.Parser.ParseGameTitle("Kirby and the Forgotten Land [01004D300C5AE000][v0] nsp", false);
 
             result.Should().NotBeNull();
+            result.Platform.Should().Be(PlatformFamily.NintendoSwitch);
+            result.PlatformString.Should().Be("Switch");
+        }
+
+        // The title id alone is a platform marker (#222 sweep: 85 real names carried
+        // nothing else): 01 is a Switch application, 04 a native Switch 2 one.
+        // These are verbatim from the owner's Prowlarr.
+        [TestCase("Hauntii [0100BB801B79C000]", PlatformFamily.NintendoSwitch, "Switch")]
+        [TestCase("Super Puzzle Pack 2 [01000610199C0000]", PlatformFamily.NintendoSwitch, "Switch")]
+        [TestCase("Kirby and the Forgotten Land [01004D300C5AE000][v0][Base]", PlatformFamily.NintendoSwitch, "Switch")]
+        [TestCase("Kirby and the Forgotten Land [01004D300C5AE800][v65536][1.1.0][UPD]", PlatformFamily.NintendoSwitch, "Switch")]
+        [TestCase("Persona 3 Reload [040091c0232ee000][v262144]", PlatformFamily.NintendoSwitch2, "Switch 2")]
+        [TestCase("FINAL FANTASY VII REMAKE INTERGRADE [040093D0233B0000]", PlatformFamily.NintendoSwitch2, "Switch 2")]
+        [TestCase("Hauntii (0100BB801B79C000)", PlatformFamily.NintendoSwitch, "Switch")]
+        public void should_parse_platform_from_switch_title_id(string postTitle, PlatformFamily expectedFamily, string expectedString)
+        {
+            var result = PlatformParser.ParsePlatform(postTitle);
+            var resultString = PlatformParser.ParsePlatformString(postTitle);
+
+            result.Should().Be(expectedFamily);
+            resultString.Should().Be(expectedString);
+        }
+
+        // A 16-hex run is only a title id when it starts 01 or 04, and a
+        // PlayStation or Xbox tag in the same name still wins.
+        [TestCase("Game Title [0A0B0C0D0E0F1011]")]
+        [TestCase("Game Title [01004D300C5AE00]")]
+        [TestCase("Game Title 01004D300C5AE000")]
+        public void should_not_parse_platform_from_something_that_is_not_a_title_id(string postTitle)
+        {
+            PlatformParser.ParsePlatform(postTitle).Should().Be(PlatformFamily.Unknown);
+            PlatformParser.ParsePlatformString(postTitle).Should().BeNull();
+        }
+
+        [Test]
+        public void should_parse_switch_title_id_only_name_from_full_parser()
+        {
+            var result = Parser.Parser.ParseGameTitle("Hauntii [0100BB801B79C000]", false);
+
+            result.Should().NotBeNull();
+            result.PrimaryGameTitle.Should().Be("Hauntii");
             result.Platform.Should().Be(PlatformFamily.NintendoSwitch);
             result.PlatformString.Should().Be("Switch");
         }

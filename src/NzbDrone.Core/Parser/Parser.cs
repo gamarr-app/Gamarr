@@ -579,17 +579,6 @@ namespace NzbDrone.Core.Parser
         private static readonly Regex CleanQualityBracketsRegex = new Regex(@"\[[a-z0-9 ._-]+\]$",
                                                                    RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-        // A bracketed run of exactly 16 hex digits is a Nintendo Switch title id
-        // and nothing else - "Kirby and the Forgotten Land [01004D300C5AE000][v0] nsp".
-        // Without this the id and version are left glued onto the parsed game
-        // title, which then matches no game. Any version group directly after
-        // the id belongs to it, so it goes too.
-        // Public because the ownfoil rename profile has to read the id back out
-        // of the same names this strips it from - one definition of what counts
-        // as a title id, not two that can drift apart.
-        public static readonly Regex SwitchTitleIdRegex = new Regex(@"[\[(](?<titleid>[0-9A-F]{16})[\])](?:\s*[\[(]v?[\d.]+[\])])*",
-                                                                   RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
         // Tags a tracker puts between the game name and its "(year)": a version
         // ("(v1.03)") or a console container ("(NUP)", "[NSP]"). The year regexes
         // take everything before the year as the title, so these ended up in it
@@ -818,7 +807,8 @@ namespace NzbDrone.Core.Parser
                     return m.Value;
                 });
 
-                simpleTitle = SwitchTitleIdRegex.Replace(simpleTitle, " ");
+                // A Switch title id and its version groups are not part of the name.
+                simpleTitle = SwitchTitleId.Pattern.Replace(simpleTitle, " ");
 
                 simpleTitle = TagsBeforeYearRegex.Replace(simpleTitle, string.Empty);
                 simpleTitle = BuildHashVersionRegex.Replace(simpleTitle, string.Empty);

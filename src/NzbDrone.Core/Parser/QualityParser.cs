@@ -67,14 +67,6 @@ namespace NzbDrone.Core.Parser
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // DLC-only releases (requires base game) - standalone "DLC" but NOT "All DLC", "DLC Bundle", "Includes DLC"
-        // A Switch title id in brackets: "[0100B0401174308A]". The id encodes the
-        // kind of title: a base application ends in a 000 with an even 13th hex
-        // digit, its update is the base id + 0x800, and add-on content sits in
-        // the odd-numbered 0x1000 blocks after the base. It is the one marker a
-        // dump carries that the uploader cannot forget to write.
-        private static readonly Regex SwitchTitleIdRegex = new (@"\[(?<id>01[0-9A-F]{14})\]",
-            RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
         private static readonly Regex DlcOnlyRegex = new (@"\b(?<dlconly>DLC[\s._-]?ONLY|ADDON[\s._-]?ONLY|EXPANSION[\s._-]?ONLY)\b",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
@@ -551,33 +543,7 @@ namespace NzbDrone.Core.Parser
         /// </summary>
         public static ReleaseContentType ParseSwitchTitleIdKind(string name)
         {
-            if (name.IsNullOrWhiteSpace())
-            {
-                return ReleaseContentType.Unknown;
-            }
-
-            var match = SwitchTitleIdRegex.Match(name);
-
-            if (!match.Success)
-            {
-                return ReleaseContentType.Unknown;
-            }
-
-            var id = match.Groups["id"].Value;
-            var block = System.Convert.ToInt32(id[12].ToString(), 16);
-            var low = id.Substring(13);
-
-            if (block % 2 == 1)
-            {
-                return ReleaseContentType.DlcOnly;
-            }
-
-            if (low == "800")
-            {
-                return ReleaseContentType.UpdateOnly;
-            }
-
-            return low == "000" ? ReleaseContentType.BaseGame : ReleaseContentType.Unknown;
+            return SwitchTitleId.ParseKind(name);
         }
 
         /// <summary>

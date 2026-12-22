@@ -64,9 +64,9 @@ namespace NzbDrone.Core.Organizer
 
             sourceName = ContainerExtensionRegex.Replace(sourceName.Trim(), string.Empty);
 
-            // The 16-hex title id is recognised by the parser's regex rather than a
-            // second copy of it here, so the two cannot drift apart.
-            var idMatch = Parser.Parser.SwitchTitleIdRegex.Match(sourceName);
+            // The 16-hex title id is recognised by the parser's own definition
+            // rather than a second copy of it here, so the two cannot drift apart.
+            var idMatch = Parser.SwitchTitleId.Pattern.Match(sourceName);
 
             if (!idMatch.Success)
             {
