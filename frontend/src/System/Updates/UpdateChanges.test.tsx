@@ -1,7 +1,17 @@
 import { render, screen } from '@testing-library/react';
+import { ReactNode } from 'react';
 import UpdateChanges from './UpdateChanges';
 
 import '@testing-library/jest-dom';
+
+// react-router is ESM-only and jest can't load it. Change lines can hold
+// markdown links, which render through the router's Link.
+jest.mock('react-router', () => ({
+  __esModule: true,
+  Link: ({ to, children }: { to: string; children: ReactNode }) => (
+    <a href={to}>{children}</a>
+  ),
+}));
 
 describe('UpdateChanges', () => {
   it('renders one list item per change', () => {
