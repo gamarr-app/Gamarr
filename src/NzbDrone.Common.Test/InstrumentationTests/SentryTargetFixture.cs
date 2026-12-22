@@ -437,6 +437,39 @@ namespace NzbDrone.Common.Test.InstrumentationTests
             _subject.IsSentryMessage(log).Should().BeFalse();
         }
 
+        // Stand-ins: the filter matches on type name, and this project can't reference Core.
+        private class InvalidNzbException : Exception
+        {
+            public InvalidNzbException(string message)
+                : base(message)
+            {
+            }
+        }
+
+        private class IndexerNzbErrorException : InvalidNzbException
+        {
+            public IndexerNzbErrorException(string message)
+                : base(message)
+            {
+            }
+        }
+
+        [Test]
+        public void should_filter_event_for_indexer_error_document_wrapped_in_a_failed_grab()
+        {
+            var ex = new Exception("Invalid NZB: Contains indexer error: 300 - No such file", new IndexerNzbErrorException("Invalid NZB: Contains indexer error: 300 - No such file"));
+
+            _subject.IsSentryMessage(GivenLogEvent(LogLevel.Error, ex, "test")).Should().BeFalse();
+        }
+
+        [Test]
+        public void should_not_filter_event_for_an_nzb_that_could_not_be_parsed()
+        {
+            var ex = new Exception("Invalid NZB: Unable to parse [x]", new InvalidNzbException("Invalid NZB: Unable to parse [x]"));
+
+            _subject.IsSentryMessage(GivenLogEvent(LogLevel.Error, ex, "test")).Should().BeTrue();
+        }
+
         [Test]
         public void should_filter_event_when_the_port_is_already_in_use()
         {

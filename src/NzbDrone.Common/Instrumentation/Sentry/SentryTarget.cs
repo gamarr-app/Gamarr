@@ -89,6 +89,11 @@ namespace NzbDrone.Common.Instrumentation.Sentry
             // Core: wrong username/password/API key for the download client
             "DownloadClientAuthenticationException",
 
+            // Core: the indexer sent its own error document (grab limit, release
+            // removed, bad key) where the NZB should be. Shown on the failed grab;
+            // NZBs we fail to parse stay reported as plain InvalidNzbException.
+            "IndexerNzbErrorException",
+
             // Kestrel (not referenced by Common): thrown from its own request-body
             // reader when the client disconnects mid-read (e.g.
             // BufferingMiddleware.EnableBuffering awaiting a body that never

@@ -36,7 +36,7 @@ namespace NzbDrone.Core.Download
                         nzb.TryGetAttributeValue("code", out var code) &&
                         nzb.TryGetAttributeValue("description", out var description))
                     {
-                        throw new InvalidNzbException("Invalid NZB: Contains indexer error: {0} - {1}", code, description);
+                        throw new IndexerNzbErrorException(code, description);
                     }
 
                     if (!nzb.Name.LocalName.Equals("nzb"))

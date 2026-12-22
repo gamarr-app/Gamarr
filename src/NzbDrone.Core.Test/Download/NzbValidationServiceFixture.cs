@@ -38,7 +38,7 @@ namespace NzbDrone.Core.Test.Download
             var filename = "NewznabError";
             var fileContent = GivenNzbFile(filename);
 
-            var ex = Assert.Throws<InvalidNzbException>(() => Subject.Validate(filename, fileContent));
+            var ex = Assert.Throws<IndexerNzbErrorException>(() => Subject.Validate(filename, fileContent));
 
             ex.Message.Should().Contain("201 - Incorrect parameter");
         }
