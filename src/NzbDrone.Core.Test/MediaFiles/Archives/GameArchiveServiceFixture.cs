@@ -1035,6 +1035,117 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             Directory.Exists(destination).Should().BeFalse();
         }
 
+        [TestCase("Rar5.multi.")]
+        [TestCase("Rar2.multi.")]
+        [TestCase("Rar.multi.solid.")]
+        public void should_extract_a_rar_set_that_has_more_volumes_than_it_may_hold_open(string prefix)
+        {
+            // Six and seven volumes against room for two: every volume is evicted
+            // and reopened at its position again and again, and the set still
+            // reads through to the same bytes. A real set can run to hundreds.
+            var folder = GivenVolumeSet(prefix);
+            var volumeCount = Directory.GetFiles(folder).Length;
+            var destination = Path.Combine(TempFolder, "Out");
+
+            volumeCount.Should().BeGreaterThan(2);
+
+            Subject.OpenVolumeLimit = 2;
+            Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination);
+
+            Directory.GetFiles(destination, "*", SearchOption.AllDirectories).Should().HaveCount(3);
+            Sha256(FindExtracted(destination, "test.exe")).Should().Be(RarExeSha256);
+            Sha256(FindExtracted(destination, "test.jpg")).Should().Be(RarJpgSha256);
+
+            ShouldHoldNoVolumeOpen(folder);
+        }
+
+        [TestCase("Rar4.unknownsize.")]
+        [TestCase("Rar5.unknownsize.")]
+        public void should_extract_a_rar_set_that_records_no_size_with_room_for_two_volumes_only(string prefix)
+        {
+            // The first reads the volumes through the corrected headers
+            // (PatchedVolumeStream), which sit on the pooled streams too.
+            var folder = GivenVolumeSet(prefix);
+            var destination = Path.Combine(TempFolder, "Out");
+
+            Subject.OpenVolumeLimit = 2;
+            Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination);
+
+            ShouldHoldTheRarPayload(destination);
+            ShouldHoldNoVolumeOpen(folder);
+        }
+
+        [Test]
+        public void should_inspect_a_rar_set_that_has_more_volumes_than_it_may_hold_open()
+        {
+            var folder = GivenVolumeSet("Rar5.multi.");
+
+            Subject.OpenVolumeLimit = 2;
+
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.InspectImportUnit(Path.Combine(folder, "Rar5.multi.part01.rar"), true));
+
+            // Said of the entries, which are found by reading every volume's headers.
+            ex.Message.Should().Contain("Windows installers");
+
+            ShouldHoldNoVolumeOpen(folder);
+        }
+
+        [Test]
+        public void should_inspect_a_split_7z_that_has_more_volumes_than_it_may_hold_open()
+        {
+            var folder = GivenVolumeSet("Lingo.7z.");
+            var volumeCount = Directory.GetFiles(folder).Length;
+
+            volumeCount.Should().BeGreaterThan(2);
+
+            Subject.OpenVolumeLimit = 2;
+
+            var inspection = Subject.InspectImportUnit(Path.Combine(folder, "Lingo.7z.001"), true);
+
+            inspection.Should().NotBeNull();
+            inspection.Volumes.Should().HaveCount(volumeCount);
+
+            ShouldHoldNoVolumeOpen(folder);
+        }
+
+        [Test]
+        public void should_close_every_volume_when_an_extraction_fails()
+        {
+            // A volume with a stretch of damaged bytes: the read fails part of the
+            // way through the set, and the files it had open must not stay that way
+            // (when the failure is running out of descriptors, the ones left open
+            // would fail the next import of the folder as well).
+            var folder = GivenVolumeSet("Rar4.unknownsize.");
+            var damaged = Path.Combine(folder, "Rar4.unknownsize.part03.rar");
+            var bytes = File.ReadAllBytes(damaged);
+
+            for (var i = 4000; i < 4400; i++)
+            {
+                bytes[i] ^= 0xFF;
+            }
+
+            File.WriteAllBytes(damaged, bytes);
+
+            Subject.OpenVolumeLimit = 3;
+
+            Assert.Throws<GameArchiveExtractionException>(() => Subject.ExtractArchive(GivenWholeArchiveInspection(folder), Path.Combine(TempFolder, "Out")));
+
+            ShouldHoldNoVolumeOpen(folder);
+        }
+
+        private static void ShouldHoldNoVolumeOpen(string folder)
+        {
+            // A file opened with FileShare.None is refused while any other handle
+            // on it is open, on Windows and, through the file lock .NET takes, on
+            // Linux and macOS too.
+            foreach (var file in Directory.GetFiles(folder))
+            {
+                using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                }
+            }
+        }
+
         private static void ShouldHoldTheRarPayload(string destination)
         {
             Directory.GetFiles(destination, "*", SearchOption.AllDirectories).Should().HaveCount(3);

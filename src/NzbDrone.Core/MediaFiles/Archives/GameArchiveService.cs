@@ -163,6 +163,12 @@ namespace NzbDrone.Core.MediaFiles.Archives
             _logger = logger;
         }
 
+        /// <summary>
+        /// The most volume files of a set held open at once. Internal so a test can
+        /// make a small set exceed it.
+        /// </summary>
+        internal int OpenVolumeLimit { get; set; } = VolumeHandlePool.DefaultOpenLimit;
+
         public static bool IsContainer(string path)
         {
             return path.IsNotNullOrWhiteSpace() && ContainerExtensions.Contains(Path.GetExtension(path));
@@ -518,10 +524,28 @@ namespace NzbDrone.Core.MediaFiles.Archives
         /// multi-volume set, which the reader takes in the order given; the
         /// names were already checked for gaps, so it is handed exactly the
         /// volumes that exist instead of searching for them itself.
+        ///
+        /// The reader opens every volume of a set at once when given file names,
+        /// and a RAR set can have hundreds of parts, which runs the process out of
+        /// file descriptors (EMFILE) and leaks the ones it had opened when that
+        /// happens. It is given streams that open their file only while in use
+        /// instead (<see cref="VolumeHandlePool"/>), and they are closed by
+        /// <see cref="OpenedArchive"/> on every path, this one included.
         /// </summary>
-        private static IArchive OpenArchive(IEnumerable<string> volumes)
+        private OpenedArchive OpenArchive(IReadOnlyList<string> volumes)
         {
-            return ArchiveFactory.OpenArchive(volumes.Select(v => new FileInfo(v)).ToList());
+            var streams = ArchiveVolumeStreams.Open(volumes, null, new VolumeHandlePool(OpenVolumeLimit));
+
+            try
+            {
+                return new OpenedArchive(ArchiveFactory.OpenArchive(streams), streams);
+            }
+            catch (Exception)
+            {
+                ArchiveVolumeStreams.Dispose(streams);
+
+                throw;
+            }
         }
 
         /// <summary>
@@ -533,28 +557,30 @@ namespace NzbDrone.Core.MediaFiles.Archives
         /// which the reader decodes up to the end of the data; the volumes on disk
         /// are not touched.
         /// </summary>
-        private static OpenedArchive OpenForExtraction(List<string> volumes, string subject)
+        private OpenedArchive OpenForExtraction(List<string> volumes, string subject)
         {
-            var archive = OpenArchive(volumes);
+            var opened = OpenArchive(volumes);
             bool needsPatchedHeaders;
 
             try
             {
+                var archive = opened.Archive;
+
                 needsPatchedHeaders = archive.Type == ArchiveType.Rar && archive.Entries.Any(e => !e.IsDirectory && e.Size < 0);
             }
             catch (Exception)
             {
-                archive.Dispose();
+                opened.Dispose();
 
                 throw;
             }
 
             if (!needsPatchedHeaders)
             {
-                return new OpenedArchive(archive, new List<Stream>());
+                return opened;
             }
 
-            archive.Dispose();
+            opened.Dispose();
 
             var layout = RarVolumeWalker.Read(volumes);
 
@@ -563,27 +589,17 @@ namespace NzbDrone.Core.MediaFiles.Archives
                 throw new GameArchiveExtractionException($"{subject} cannot be read: {layout.Problem}");
             }
 
-            var streams = new List<Stream>();
+            var streams = ArchiveVolumeStreams.Open(volumes, layout.Patches, new VolumeHandlePool(OpenVolumeLimit));
 
             try
             {
-                foreach (var volume in volumes)
-                {
-                    var patches = layout.Patches.TryGetValue(volume, out var found) ? found : new List<RarHeaderPatch>();
-
-                    streams.Add(new PatchedVolumeStream(new FileStream(volume, FileMode.Open, FileAccess.Read, FileShare.Read), patches));
-                }
-
                 // The reader leaves streams it was handed open (ReaderOptions.ForExternalStream),
                 // which is what is wanted: OpenedArchive closes them.
                 return new OpenedArchive(RarArchive.OpenArchive(streams), streams);
             }
             catch (Exception)
             {
-                foreach (var stream in streams)
-                {
-                    stream.Dispose();
-                }
+                ArchiveVolumeStreams.Dispose(streams);
 
                 throw;
             }
@@ -1061,8 +1077,10 @@ namespace NzbDrone.Core.MediaFiles.Archives
 
             try
             {
-                using (var archive = OpenArchive(unit.Volumes))
+                using (var opened = OpenArchive(unit.Volumes))
                 {
+                    var archive = opened.Archive;
+
                     if (!archive.IsComplete)
                     {
                         // The names ran without a gap but the data stops early:
@@ -1234,9 +1252,9 @@ namespace NzbDrone.Core.MediaFiles.Archives
 
         private sealed class OpenedArchive : IDisposable
         {
-            private readonly List<Stream> _streams;
+            private readonly IReadOnlyList<Stream> _streams;
 
-            public OpenedArchive(IArchive archive, List<Stream> streams)
+            public OpenedArchive(IArchive archive, IReadOnlyList<Stream> streams)
             {
                 Archive = archive;
                 _streams = streams;
@@ -1246,11 +1264,13 @@ namespace NzbDrone.Core.MediaFiles.Archives
 
             public void Dispose()
             {
-                Archive.Dispose();
-
-                foreach (var stream in _streams)
+                try
                 {
-                    stream.Dispose();
+                    Archive.Dispose();
+                }
+                finally
+                {
+                    ArchiveVolumeStreams.Dispose(_streams);
                 }
             }
         }
