@@ -134,5 +134,63 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
 
             Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation()).Accepted.Should().BeTrue();
         }
+
+        // Pushed releases: a release that names no platform takes the matched entry's, so the
+        // pusher does not have to tag the name (the external helper used to append "NSP").
+        [Test]
+        public void should_accept_an_untagged_pushed_release_for_a_console_entry()
+        {
+            _remoteGame.Game.Platform = PlatformFamily.NintendoSwitch;
+            _remoteGame.ParsedGameInfo.Platform = PlatformFamily.Unknown;
+
+            Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation(true, null)).Accepted.Should().BeTrue();
+        }
+
+        [Test]
+        public void should_reject_an_untagged_release_for_a_console_entry_when_not_pushed()
+        {
+            _remoteGame.Game.Platform = PlatformFamily.NintendoSwitch;
+            _remoteGame.ParsedGameInfo.Platform = PlatformFamily.Unknown;
+
+            var result = Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation());
+
+            result.Accepted.Should().BeFalse();
+            result.Reason.Should().Be(DownloadRejectionReason.WantedPlatform);
+        }
+
+        [Test]
+        public void should_still_reject_a_pushed_release_that_names_another_platform()
+        {
+            _remoteGame.Game.Platform = PlatformFamily.NintendoSwitch;
+            _remoteGame.ParsedGameInfo.Platform = PlatformFamily.PlayStation;
+
+            var result = Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation(true, null));
+
+            result.Accepted.Should().BeFalse();
+            result.Reason.Should().Be(DownloadRejectionReason.WantedPlatform);
+        }
+
+        // An Unknown entry is platform-agnostic (a multi-platform title stays Unknown on purpose),
+        // so being pushed must not give it a platform: the profile's preferences still decide.
+        [Test]
+        public void should_not_assign_a_platform_to_an_untagged_pushed_release_for_an_agnostic_entry()
+        {
+            _remoteGame.Game.Platform = PlatformFamily.Unknown;
+            _remoteGame.ParsedGameInfo.Platform = PlatformFamily.Unknown;
+
+            Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation(true, null)).Accepted.Should().BeTrue();
+        }
+
+        [Test]
+        public void should_still_reject_a_console_tagged_pushed_release_for_an_agnostic_entry_without_a_matching_preference()
+        {
+            _remoteGame.Game.Platform = PlatformFamily.Unknown;
+            _remoteGame.ParsedGameInfo.Platform = PlatformFamily.NintendoSwitch;
+
+            var result = Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation(true, null));
+
+            result.Accepted.Should().BeFalse();
+            result.Reason.Should().Be(DownloadRejectionReason.WantedPlatform);
+        }
     }
 }

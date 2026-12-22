@@ -46,7 +46,8 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
             // preferences: a PS4 entry only accepts PS4-tagged releases, etc.
             // PC-family entries accept untagged releases (scene PC releases
             // rarely carry a platform token); console entries require an
-            // explicit tag since console releases always declare one.
+            // explicit tag since console releases always declare one, except
+            // when the release was pushed (see below).
             var gamePlatform = subject.Game.Platform;
 
             if (gamePlatform != PlatformFamily.Unknown)
@@ -56,11 +57,29 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
                     return DownloadSpecDecision.Accept();
                 }
 
-                var isPcFamily = GamePlatform.IsPcFamily(gamePlatform);
-
-                if (releasePlatform == PlatformFamily.Unknown && isPcFamily)
+                if (releasePlatform == PlatformFamily.Unknown)
                 {
-                    return DownloadSpecDecision.Accept();
+                    if (GamePlatform.IsPcFamily(gamePlatform))
+                    {
+                        return DownloadSpecDecision.Accept();
+                    }
+
+                    // A pushed release was handed to us on purpose, and the entry it matched
+                    // already carries the platform that add/import resolved (explicit, then the
+                    // platform root folder, then the metadata's single platform). A release that
+                    // names no platform of its own therefore takes the entry's, instead of being
+                    // refused for lacking a tag no pusher is obliged to add. This only fills in a
+                    // missing platform: a release that names a different one is still rejected
+                    // below, and an entry that is platform-agnostic (Unknown, as a multi-platform
+                    // title stays) never reaches this branch, so nothing is guessed for it. Search
+                    // and RSS results stay strict, since an untagged hit there is as likely to be
+                    // a PC release as the console one wanted.
+                    if (information.PushedRelease)
+                    {
+                        _logger.Debug("Pushed release names no platform, taking this entry's platform {0}.", gamePlatform);
+
+                        return DownloadSpecDecision.Accept();
+                    }
                 }
 
                 _logger.Debug("Release platform {0} does not match this entry's platform {1}, rejecting.", releasePlatform, gamePlatform);
