@@ -74,7 +74,7 @@ namespace Gamarr.Api.V3.Indexers
             var downloadClientId = ResolveDownloadClientId(release);
 
             DownloadDecision decision;
-            ProcessedDecisionResult grabResult;
+            GrabOutcome grabOutcome;
 
             lock (PushLock)
             {
@@ -82,7 +82,7 @@ namespace Gamarr.Api.V3.Indexers
 
                 decision = decisions.FirstOrDefault();
 
-                grabResult = _downloadDecisionProcessor.ProcessDecision(decision, downloadClientId).GetAwaiter().GetResult();
+                grabOutcome = _downloadDecisionProcessor.ProcessDecision(decision, downloadClientId).GetAwaiter().GetResult();
             }
 
             if (decision?.RemoteGame.ParsedGameInfo == null)
@@ -90,9 +90,9 @@ namespace Gamarr.Api.V3.Indexers
                 throw new ValidationException(new List<ValidationFailure> { new ("Title", "Unable to parse", release.Title) });
             }
 
-            if (grabResult != ProcessedDecisionResult.Grabbed)
+            if (grabOutcome.Result != ProcessedDecisionResult.Grabbed)
             {
-                _logger.Warn("Pushed release '{0}' was not grabbed: {1}", release.Title, grabResult);
+                _logger.Warn("Pushed release '{0}' was not grabbed: {1}{2}", release.Title, grabOutcome.Result, grabOutcome.Message.IsNotNullOrWhiteSpace() ? " - " + grabOutcome.Message : string.Empty);
             }
 
             var resources = MapDecisions(new[] { decision });
@@ -101,10 +101,13 @@ namespace Gamarr.Api.V3.Indexers
             // grab inside the request, so it knows whether the grab worked. Reporting only
             // Approved would answer a question the caller did not ask: a release can pass every
             // specification and then fail to reach the download client, and until this was
-            // returned the only trace of that was a log line.
+            // returned the only trace of that was a log line. The reason travels with the verdict
+            // for the same reason: "Skipped" or "Failed" alone sends the caller to the log to
+            // learn whether the client was down, the indexer blocked or the file bad.
             foreach (var resource in resources)
             {
-                resource.GrabResult = grabResult;
+                resource.GrabResult = grabOutcome.Result;
+                resource.GrabMessage = grabOutcome.Message;
             }
 
             return resources;

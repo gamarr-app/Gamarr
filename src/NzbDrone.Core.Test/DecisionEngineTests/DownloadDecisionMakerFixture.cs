@@ -120,6 +120,35 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
                   .Verify(s => s.GetByGame(It.IsAny<int>()), Times.Never());
         }
 
+        // A pending release is judged again on every RSS sync. A pushed one has to be judged as a
+        // push the second time too, or what a push is allowed (a platform it does not name, an
+        // indexer that is blocked) is gone and it is rejected and dropped from pending unseen.
+        [Test]
+        public void should_judge_a_pending_pushed_release_as_pushed_again()
+        {
+            GivenSpecifications(_pass1);
+
+            _reports[0].PendingReleaseSource = ReleaseSourceType.ReleasePush;
+
+            var decisions = Subject.GetRssDecision(_reports);
+
+            decisions.Single().RemoteGame.ReleaseSource.Should().Be(ReleaseSourceType.ReleasePush);
+            _pass1.Verify(c => c.IsSatisfiedBy(_remoteEpisode, It.Is<ReleaseDecisionInformation>(i => i.PushedRelease)), Times.Once());
+        }
+
+        [Test]
+        public void should_judge_a_pending_rss_release_as_rss_again()
+        {
+            GivenSpecifications(_pass1);
+
+            _reports[0].PendingReleaseSource = ReleaseSourceType.Rss;
+
+            var decisions = Subject.GetRssDecision(_reports);
+
+            decisions.Single().RemoteGame.ReleaseSource.Should().Be(ReleaseSourceType.Rss);
+            _pass1.Verify(c => c.IsSatisfiedBy(_remoteEpisode, It.Is<ReleaseDecisionInformation>(i => !i.PushedRelease)), Times.Once());
+        }
+
         [Test]
         public void should_call_all_specifications()
         {

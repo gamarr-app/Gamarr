@@ -86,6 +86,11 @@ namespace Gamarr.Api.V3.Indexers
         // that can answer this; everywhere else it stays null and is not serialised.
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public ProcessedDecisionResult? GrabResult { get; set; }
+
+        // Why GrabResult is not Grabbed, when the grab went wrong (the download client refused
+        // the release, was unavailable, the file could not be fetched). Null otherwise.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public string GrabMessage { get; set; }
     }
 
     public static class ReleaseResourceMapper

@@ -29,6 +29,13 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
                 return DownloadSpecDecision.Accept();
             }
 
+            // A pending release being judged again is the very thing in the pending queue, so it
+            // would always find itself there and be delayed behind itself forever.
+            if (subject.Release.PendingReleaseReason.HasValue)
+            {
+                return DownloadSpecDecision.Accept();
+            }
+
             if (information.SearchCriteria is { UserInvokedSearch: true })
             {
                 _logger.Debug("Ignoring delay for user invoked search");

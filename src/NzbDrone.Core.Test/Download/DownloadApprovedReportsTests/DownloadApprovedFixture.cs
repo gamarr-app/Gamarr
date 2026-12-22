@@ -386,5 +386,85 @@ namespace NzbDrone.Core.Test.Download.DownloadApprovedReportsTests
             Mocker.GetMock<IEventAggregator>()
                   .Verify(v => v.PublishEvent(It.IsAny<GameGrabFailedEvent>()), Times.Never());
         }
+
+        // ProcessDecision is what the push endpoint grabs through. Its caller answers a request
+        // with the outcome, so the reason a grab did not happen has to come back with the verdict.
+        [Test]
+        public async Task should_report_a_single_grabbed_decision_without_a_message()
+        {
+            var decision = new DownloadDecision(GetRemoteGame(new QualityModel(Quality.Uplay)));
+
+            var outcome = await Subject.ProcessDecision(decision, null);
+
+            outcome.Result.Should().Be(ProcessedDecisionResult.Grabbed);
+            outcome.Message.Should().BeNull();
+        }
+
+        [Test]
+        public async Task should_report_why_a_single_decision_failed_to_grab()
+        {
+            var decision = new DownloadDecision(GetRemoteGame(new QualityModel(Quality.Uplay)));
+
+            Mocker.GetMock<IDownloadService>()
+                  .Setup(s => s.DownloadReport(It.IsAny<RemoteGame>(), null))
+                  .Throws(new Exception("Boom, indexer said no"));
+
+            var outcome = await Subject.ProcessDecision(decision, null);
+
+            outcome.Result.Should().Be(ProcessedDecisionResult.Skipped);
+            outcome.Message.Should().Be("Boom, indexer said no");
+
+            ExceptionVerification.ExpectedWarns(1);
+        }
+
+        [Test]
+        public async Task should_report_why_a_single_release_was_unavailable()
+        {
+            var remoteGame = GetRemoteGame(new QualityModel(Quality.Uplay));
+
+            Mocker.GetMock<IDownloadService>()
+                  .Setup(s => s.DownloadReport(It.IsAny<RemoteGame>(), null))
+                  .Throws(new ReleaseUnavailableException(remoteGame.Release, "Downloading torrent failed"));
+
+            var outcome = await Subject.ProcessDecision(new DownloadDecision(remoteGame), null);
+
+            outcome.Result.Should().Be(ProcessedDecisionResult.Rejected);
+            outcome.Message.Should().Be("Downloading torrent failed");
+
+            ExceptionVerification.ExpectedWarns(1);
+        }
+
+        [Test]
+        public async Task should_report_why_a_single_decision_was_skipped_for_a_blocked_indexer()
+        {
+            var remoteGame = GetRemoteGame(new QualityModel(Quality.Uplay));
+
+            Mocker.GetMock<IDownloadService>()
+                  .Setup(s => s.DownloadReport(It.IsAny<RemoteGame>(), null))
+                  .Throws(new IndexerBlockedException(remoteGame.Release, "Indexer is blocked till later"));
+
+            var outcome = await Subject.ProcessDecision(new DownloadDecision(remoteGame), null);
+
+            outcome.Result.Should().Be(ProcessedDecisionResult.Skipped);
+            outcome.Message.Should().Be("Indexer is blocked till later");
+        }
+
+        [Test]
+        public async Task should_report_why_a_single_decision_was_stored_when_the_download_client_is_unavailable()
+        {
+            var decision = new DownloadDecision(GetRemoteGame(new QualityModel(Quality.Uplay)));
+
+            Mocker.GetMock<IDownloadService>()
+                  .Setup(s => s.DownloadReport(It.IsAny<RemoteGame>(), null))
+                  .Throws(new DownloadClientUnavailableException("Download client failed"));
+
+            var outcome = await Subject.ProcessDecision(decision, null);
+
+            outcome.Result.Should().Be(ProcessedDecisionResult.Failed);
+            outcome.Message.Should().Be("Download client failed");
+
+            Mocker.GetMock<IPendingReleaseService>()
+                  .Verify(v => v.Add(decision, PendingReleaseReason.DownloadClientUnavailable), Times.Once());
+        }
     }
 }

@@ -151,6 +151,7 @@ namespace NzbDrone.Core.Download.Pending
                 var release = p.Release;
 
                 release.PendingReleaseReason = p.Reason;
+                release.PendingReleaseSource = p.AdditionalInfo?.ReleaseSource;
 
                 return release;
             }).ToList();
@@ -167,7 +168,8 @@ namespace NzbDrone.Core.Download.Pending
         {
             var blockedIndexers = new HashSet<int>(_indexerStatusService.GetBlockedProviders().Select(v => v.ProviderId));
 
-            return releases.Where(release => !blockedIndexers.Contains(release.IndexerId)).ToList();
+            // A pushed release is exempt, as it is from BlockedIndexerSpecification.
+            return releases.Where(release => release.PendingReleaseSource == ReleaseSourceType.ReleasePush || !blockedIndexers.Contains(release.IndexerId)).ToList();
         }
 
         public List<RemoteGame> GetPendingRemoteGames(int gameId)

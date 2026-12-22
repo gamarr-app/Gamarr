@@ -15,7 +15,7 @@ namespace NzbDrone.Core.Download
     public interface IProcessDownloadDecisions
     {
         Task<ProcessedDecisions> ProcessDecisions(List<DownloadDecision> decisions);
-        Task<ProcessedDecisionResult> ProcessDecision(DownloadDecision decision, int? downloadClientId);
+        Task<GrabOutcome> ProcessDecision(DownloadDecision decision, int? downloadClientId);
     }
 
     public class ProcessDownloadDecisions : IProcessDownloadDecisions
@@ -75,9 +75,9 @@ namespace NzbDrone.Core.Download
                     continue;
                 }
 
-                var result = await ProcessDecisionInternal(report);
+                var outcome = await ProcessDecisionInternal(report);
 
-                switch (result)
+                switch (outcome.Result)
                 {
                     case ProcessedDecisionResult.Grabbed:
                         {
@@ -128,33 +128,33 @@ namespace NzbDrone.Core.Download
             return new ProcessedDecisions(grabbed, pending, rejected);
         }
 
-        public async Task<ProcessedDecisionResult> ProcessDecision(DownloadDecision decision, int? downloadClientId)
+        public async Task<GrabOutcome> ProcessDecision(DownloadDecision decision, int? downloadClientId)
         {
             if (decision == null)
             {
-                return ProcessedDecisionResult.Skipped;
+                return new GrabOutcome(ProcessedDecisionResult.Skipped);
             }
 
             if (!IsQualifiedReport(decision))
             {
-                return ProcessedDecisionResult.Rejected;
+                return new GrabOutcome(ProcessedDecisionResult.Rejected);
             }
 
             if (decision.TemporarilyRejected)
             {
                 _pendingReleaseService.Add(decision, PendingReleaseReason.Delay);
 
-                return ProcessedDecisionResult.Pending;
+                return new GrabOutcome(ProcessedDecisionResult.Pending);
             }
 
-            var result = await ProcessDecisionInternal(decision, downloadClientId);
+            var outcome = await ProcessDecisionInternal(decision, downloadClientId);
 
-            if (result == ProcessedDecisionResult.Failed)
+            if (outcome.Result == ProcessedDecisionResult.Failed)
             {
                 _pendingReleaseService.Add(decision, PendingReleaseReason.DownloadClientUnavailable);
             }
 
-            return result;
+            return outcome;
         }
 
         internal List<DownloadDecision> GetQualifiedReports(IEnumerable<DownloadDecision> decisions)
@@ -195,7 +195,7 @@ namespace NzbDrone.Core.Download
             pending.Add(report);
         }
 
-        private async Task<ProcessedDecisionResult> ProcessDecisionInternal(DownloadDecision decision, int? downloadClientId = null)
+        private async Task<GrabOutcome> ProcessDecisionInternal(DownloadDecision decision, int? downloadClientId = null)
         {
             var remoteGame = decision.RemoteGame;
             var remoteIndexer = remoteGame.Release.Indexer;
@@ -205,23 +205,23 @@ namespace NzbDrone.Core.Download
                 _logger.Trace("Grabbing release '{0}' from Indexer {1} at priority {2}.", remoteGame, remoteIndexer, remoteGame.Release.IndexerPriority);
                 await _downloadService.DownloadReport(remoteGame, downloadClientId);
 
-                return ProcessedDecisionResult.Grabbed;
+                return new GrabOutcome(ProcessedDecisionResult.Grabbed);
             }
-            catch (IndexerBlockedException)
+            catch (IndexerBlockedException ex)
             {
                 // Nothing was sent, so this is not a grab failure: recording one would spam
                 // history with a row per release per cycle for as long as the indexer is down,
                 // and would count towards the repeated-failure cap in FailedGrabService, which
                 // would blocklist releases for their indexer's outage. DownloadService already
                 // logged the skip at Warn with the indexer and the expiry.
-                return ProcessedDecisionResult.Skipped;
+                return new GrabOutcome(ProcessedDecisionResult.Skipped, ex.Message);
             }
             catch (ReleaseUnavailableException ex)
             {
                 _logger.Warn("Failed to download release '{0}' from Indexer {1}. Release not available", remoteGame, remoteIndexer);
                 _eventAggregator.PublishEvent(new GameGrabFailedEvent(remoteGame, ex.Message));
 
-                return ProcessedDecisionResult.Rejected;
+                return new GrabOutcome(ProcessedDecisionResult.Rejected, ex.Message);
             }
             catch (Exception ex)
             {
@@ -231,14 +231,14 @@ namespace NzbDrone.Core.Download
                     // history row saying the grab failed would be wrong as often as it is right.
                     _logger.Debug(ex, "Failed to send release '{0}' from Indexer {1} to download client, storing until later.", remoteGame, remoteIndexer);
 
-                    return ProcessedDecisionResult.Failed;
+                    return new GrabOutcome(ProcessedDecisionResult.Failed, ex.Message);
                 }
                 else
                 {
                     _logger.Warn(ex, "Couldn't add release '{0}' from Indexer {1} to download queue.", remoteGame, remoteIndexer);
                     _eventAggregator.PublishEvent(new GameGrabFailedEvent(remoteGame, ex.Message));
 
-                    return ProcessedDecisionResult.Skipped;
+                    return new GrabOutcome(ProcessedDecisionResult.Skipped, ex.Message);
                 }
             }
         }

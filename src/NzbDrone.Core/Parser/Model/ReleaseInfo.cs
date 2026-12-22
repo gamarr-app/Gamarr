@@ -53,6 +53,13 @@ namespace NzbDrone.Core.Parser.Model
         [JsonIgnore]
         public PendingReleaseReason? PendingReleaseReason { get; set; }
 
+        // How a pending release first arrived. It is judged again on every RSS sync, and without
+        // this a pushed release came back as an RSS result: it lost what a push is allowed
+        // (a platform it does not name, an indexer that is blocked) and was dropped from pending
+        // as "rejected", with nothing in the queue or the history to say so.
+        [JsonIgnore]
+        public ReleaseSourceType? PendingReleaseSource { get; set; }
+
         // A release that carries only a magnet is handed straight to the download client and
         // never touches the indexer, so the indexer's failure state says nothing about whether
         // the grab can succeed. Both the decision engine and the grab itself have to agree on

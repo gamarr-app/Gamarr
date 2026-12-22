@@ -49,6 +49,7 @@ namespace NzbDrone.Core.Test.DecisionEngineTests.RssSync
 
             _remoteGame = Builder<RemoteGame>.CreateNew()
                 .With(r => r.Game = _game)
+                .With(r => r.Release = new ReleaseInfo())
                 .With(r => r.ParsedGameInfo = new ParsedGameInfo { Quality = new QualityModel(Quality.Steam), Languages = new List<Language> { Language.Spanish } })
                 .With(r => r.CustomFormats = new List<CustomFormat>())
                 .Build();
@@ -137,6 +138,28 @@ namespace NzbDrone.Core.Test.DecisionEngineTests.RssSync
 
             Mocker.GetMock<IPendingReleaseService>()
                 .Verify(s => s.GetPendingQueue(), Times.Once);
+        }
+
+        // A pending release is judged again on every RSS sync, and it is itself the thing sitting
+        // in the pending queue, so it must not be delayed behind itself.
+        [Test]
+        public void should_return_true_when_a_pending_pushed_release_is_judged_again()
+        {
+            _remoteGame.ReleaseSource = ReleaseSourceType.ReleasePush;
+            _remoteGame.Release.PendingReleaseReason = PendingReleaseReason.DownloadClientUnavailable;
+
+            GivenPendingQueue(new List<RemoteGame>
+            {
+                new RemoteGame
+                {
+                    Game = _game,
+                }
+            });
+
+            Subject.IsSatisfiedBy(_remoteGame, _information).Accepted.Should().BeTrue();
+
+            Mocker.GetMock<IPendingReleaseService>()
+                .Verify(s => s.GetPendingQueue(), Times.Never);
         }
     }
 }

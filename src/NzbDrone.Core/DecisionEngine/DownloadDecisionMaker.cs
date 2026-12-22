@@ -77,6 +77,12 @@ namespace NzbDrone.Core.DecisionEngine
 
             foreach (var report in reports)
             {
+                // A pending release is judged again on every RSS sync, which reports it as an RSS
+                // result unless it is told otherwise. A pushed one was handed over on purpose and
+                // has to keep what a push is allowed, or it is rejected the second time round and
+                // quietly dropped from pending.
+                var isPushed = pushedRelease || report.PendingReleaseSource == ReleaseSourceType.ReleasePush;
+
                 DownloadDecision decision = null;
                 ParsedGameInfo parsedGameInfo = null;
                 _logger.ProgressTrace("Processing release {0}/{1}", reportNumber, reports.Count);
@@ -91,11 +97,11 @@ namespace NzbDrone.Core.DecisionEngine
                         // Pass Steam App ID as primary, IGDB ID as secondary
                         var remoteGame = _parsingService.Map(parsedGameInfo, report.SteamAppId, report.IgdbId, searchCriteria);
                         remoteGame.Release = report;
-                        remoteGame.ReleaseSource = GetReleaseSource(pushedRelease, searchCriteria);
+                        remoteGame.ReleaseSource = GetReleaseSource(isPushed, searchCriteria);
 
                         if (remoteGame.Game == null)
                         {
-                            decision = new DownloadDecision(remoteGame, new DownloadRejection(DownloadRejectionReason.UnknownGame, pushedRelease ? "Unknown Game. Unable to match to existing game in Library using release title." : "Unknown Game. Unable to match to correct game using release title."));
+                            decision = new DownloadDecision(remoteGame, new DownloadRejection(DownloadRejectionReason.UnknownGame, isPushed ? "Unknown Game. Unable to match to existing game in Library using release title." : "Unknown Game. Unable to match to correct game using release title."));
                         }
                         else
                         {
@@ -109,7 +115,7 @@ namespace NzbDrone.Core.DecisionEngine
                             _logger.Trace("Custom Format Score of '{0}' [{1}] calculated for '{2}'", remoteGame.CustomFormatScore, remoteGame.CustomFormats?.ConcatToString(), report.Title);
 
                             remoteGame.DownloadAllowed = remoteGame.Game != null;
-                            decision = GetDecisionForReport(remoteGame, new ReleaseDecisionInformation(pushedRelease, searchCriteria));
+                            decision = GetDecisionForReport(remoteGame, new ReleaseDecisionInformation(isPushed, searchCriteria));
                         }
                     }
 
@@ -129,7 +135,7 @@ namespace NzbDrone.Core.DecisionEngine
                             var remoteGame = new RemoteGame
                             {
                                 Release = report,
-                                ReleaseSource = GetReleaseSource(pushedRelease, searchCriteria),
+                                ReleaseSource = GetReleaseSource(isPushed, searchCriteria),
                                 ParsedGameInfo = parsedGameInfo,
                                 Languages = parsedGameInfo.Languages,
                             };
@@ -146,7 +152,7 @@ namespace NzbDrone.Core.DecisionEngine
                     _logger.Warn("Release '{0}' matches more than one game in the library: {1}", report.Title, string.Join(", ", e.Games));
 
                     parsedGameInfo = FallbackParsedGameInfo(parsedGameInfo, report);
-                    decision = new DownloadDecision(FallbackRemoteGame(parsedGameInfo, report, pushedRelease, searchCriteria),
+                    decision = new DownloadDecision(FallbackRemoteGame(parsedGameInfo, report, isPushed, searchCriteria),
                         new DownloadRejection(DownloadRejectionReason.UnknownGame, "Matches more than one game in the library. Search from the game you want it for instead."));
                 }
                 catch (Exception e)
@@ -154,7 +160,7 @@ namespace NzbDrone.Core.DecisionEngine
                     _logger.Error(e, "Couldn't process release.");
 
                     parsedGameInfo = FallbackParsedGameInfo(parsedGameInfo, report);
-                    decision = new DownloadDecision(FallbackRemoteGame(parsedGameInfo, report, pushedRelease, searchCriteria),
+                    decision = new DownloadDecision(FallbackRemoteGame(parsedGameInfo, report, isPushed, searchCriteria),
                         new DownloadRejection(DownloadRejectionReason.Error, "Unexpected error processing release"));
                 }
 

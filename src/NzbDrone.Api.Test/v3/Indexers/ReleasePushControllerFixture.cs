@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using FluentAssertions;
 using FluentValidation;
 using Microsoft.AspNetCore.Http;
@@ -13,6 +14,7 @@ using NzbDrone.Core.Download;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Profiles.Qualities;
+using NzbDrone.Core.Qualities;
 using NzbDrone.Test.Common;
 using Gamarr.Api.V3.Indexers;
 using Gamarr.Http.REST;
@@ -119,6 +121,63 @@ namespace NzbDrone.Api.Test.v3.Indexers
             var pushed = CapturePushedRelease(Release("https://indexer.invalid/x.torrent", MagnetUrl, DownloadProtocol.Torrent));
 
             pushed.Guid.Should().Be("PUSH-https://indexer.invalid/x.torrent");
+        }
+
+        [Test]
+        public void should_answer_a_grabbed_release_without_a_grab_message()
+        {
+            var resource = Push(new GrabOutcome(ProcessedDecisionResult.Grabbed));
+
+            resource.GrabResult.Should().Be(ProcessedDecisionResult.Grabbed);
+            resource.GrabMessage.Should().BeNull();
+        }
+
+        // An approved release can still fail to reach the client. The caller has to be able to
+        // read why from the response, not go and find it in a log.
+        [Test]
+        public void should_answer_why_an_approved_release_was_not_grabbed()
+        {
+            var resource = Push(new GrabOutcome(ProcessedDecisionResult.Failed, "Download client failed"));
+
+            resource.Approved.Should().BeTrue();
+            resource.GrabResult.Should().Be(ProcessedDecisionResult.Failed);
+            resource.GrabMessage.Should().Be("Download client failed");
+
+            ExceptionVerification.ExpectedWarns(1);
+        }
+
+        private ReleaseResource Push(GrabOutcome outcome)
+        {
+            var decision = new DownloadDecision(new RemoteGame
+            {
+                Release = new ReleaseInfo
+                {
+                    Title = "Some.Game.2026-GROUP",
+                    DownloadUrl = "https://indexer.invalid/x.torrent",
+                    PublishDate = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc)
+                },
+                ParsedGameInfo = new ParsedGameInfo { Quality = new QualityModel(Quality.Unknown) }
+            });
+
+            Mocker.GetMock<IQualityProfileService>()
+                .Setup(s => s.GetDefaultProfile(It.IsAny<string>(), It.IsAny<Quality>(), It.IsAny<Quality[]>()))
+                .Returns(new QualityProfile { Items = new List<QualityProfileQualityItem>() });
+
+            Mocker.GetMock<IMakeDownloadDecision>()
+                .Setup(s => s.GetRssDecision(It.IsAny<List<ReleaseInfo>>(), true))
+                .Returns(new List<DownloadDecision> { decision });
+
+            Mocker.GetMock<IProcessDownloadDecisions>()
+                .Setup(s => s.ProcessDecision(decision, It.IsAny<int?>()))
+                .Returns(Task.FromResult(outcome));
+
+            Subject.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
+            Subject.ControllerContext.HttpContext.Request.Method = "POST";
+            Subject.ControllerContext.HttpContext.Request.Path = "/api/v3/release/push";
+
+            var result = Subject.Create(Release("https://indexer.invalid/x.torrent", null, DownloadProtocol.Torrent));
+
+            return result.Value.Should().ContainSingle().Subject;
         }
 
         private ReleaseInfo CapturePushedRelease(ReleaseResource resource)
