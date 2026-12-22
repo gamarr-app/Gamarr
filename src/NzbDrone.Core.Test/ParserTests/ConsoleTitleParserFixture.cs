@@ -339,5 +339,49 @@ namespace NzbDrone.Core.Test.ParserTests
         {
             ConsoleTitleParser.Normalize(postTitle).Should().NotBe("Hollow Knight");
         }
+
+        // A bracketed list of what the dump holds - "[NSP + XCI + Update 3.0.0]" -
+        // parsed, but as a game whose name ended at the first "+" ("Game [NSP +"),
+        // so it matched nothing (38 names in the sweep of real Switch releases).
+        // The whole trailing run of tag groups goes, and the title is the game's.
+        [TestCase("Luigi's Mansion 3 [NSP + XCI + NSZ + Update 1.2.0]", "Luigi's Mansion 3")]
+        [TestCase("Super Mario Maker 2 [NSP + XCI + Update 3.0.0]", "Super Mario Maker 2")]
+        [TestCase("Xenoblade Chronicles 2 [USA][NSP + XCI + DLCs + Update 2.0.2]", "Xenoblade Chronicles 2")]
+        [TestCase("Resident Evil 4 {NSP + Update 1.0.1]", "Resident Evil 4")]
+        [TestCase("The Legend of Heroes Trails of Cold Steel III [NSP + Update + DLC]", "The Legend of Heroes Trails of Cold Steel III")]
+
+        // The tracker's tag groups around a title id and the container words after.
+        [TestCase("Super Mario Party Jamboree [0100965017338000][v0][US](Dumped) xci", "Super Mario Party Jamboree")]
+        [TestCase("Super Mario Party Jamboree [0100965017338000] [v1 1 0][US](SuperXCI) xci rar", "Super Mario Party Jamboree")]
+        [TestCase("The Legend of Zelda Echoes of Wisdom [01008CF01BAAC000][v1 0 1][US](SuperXCI) xci part1 rar", "The Legend of Zelda Echoes of Wisdom")]
+        [TestCase("Animal Crossing: New Horizons (Switch XCI)", "Animal Crossing: New Horizons")]
+
+        // A game + its add-ons, said with "+" instead of in a bracket.
+        [TestCase("Super Mario Party Jamboree + Update [SWITCH]", "Super Mario Party Jamboree")]
+        [TestCase("[SWITCH] Pokken Tournament DX + Update [1.3.3] + DLC [XCI] [AIO]", "Pokken Tournament DX")]
+        public void should_parse_a_dump_that_lists_its_parts_to_the_game_title(string postTitle, string expected)
+        {
+            var parsed = Parser.Parser.ParseGameTitle(postTitle);
+
+            parsed.Should().NotBeNull();
+            parsed.GameTitle.Should().Be(expected);
+            parsed.Platform.Should().Be(PlatformFamily.NintendoSwitch);
+        }
+
+        // The year is the game's, not the dump's, so it survives the strip.
+        [Test]
+        public void should_keep_the_year_when_a_dump_tag_run_is_removed()
+        {
+            ConsoleTitleParser.RemoveTrailingTags("Game Title [NSP + Update 1.0.1] (2021)").Should().Be("Game Title (2021)");
+        }
+
+        // Without a dump marker in it, a trailing group may be part of the game.
+        [TestCase("Game Title [Special Edition] (2021)")]
+        [TestCase("Hollow Knight [FitGirl Repack]")]
+        [TestCase("Mario + Rabbids Kingdom Battle")]
+        public void should_not_strip_trailing_groups_that_carry_no_dump_marker(string postTitle)
+        {
+            ConsoleTitleParser.RemoveTrailingTags(postTitle).Should().BeNull();
+        }
     }
 }

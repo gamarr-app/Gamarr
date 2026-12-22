@@ -2,6 +2,7 @@ using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
+using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Test.Framework;
 
 namespace NzbDrone.Core.Test.ParserTests
@@ -31,6 +32,34 @@ namespace NzbDrone.Core.Test.ParserTests
         {
             QualityParser.ParseSwitchTitleIdKind(title).Should().Be(ReleaseContentType.Unknown);
             QualityParser.ParseContentType(title).Should().Be(ReleaseContentType.Unknown);
+        }
+
+        // "Game [NSP + Update 1.0.1]" is a full game with its update in the box, and
+        // read as an update-only release it would never import over its base. Real
+        // names from the sweep of the Switch releases on the indexers (#222).
+        [TestCase("Luigi's Mansion 3 [NSP + XCI + NSZ + Update 1.2.0]")]
+        [TestCase("Super Mario Maker 2 [NSP + XCI + Update 3.0.0]")]
+        [TestCase("Resident Evil 4 {NSP + Update 1.0.1]")]
+        [TestCase("Xenoblade Chronicles 2 [USA][NSP + XCI + DLCs + Update 2.0.2]")]
+        [TestCase("The Legend of Heroes Trails of Cold Steel III [NSP + Update + DLC]")]
+        [TestCase("Super Mario Party Jamboree + Update [SWITCH]")]
+        [TestCase("[SWITCH] Pokken Tournament DX + Update [1.3.3] + DLC [XCI] [AIO]")]
+        [TestCase("Donkey Kong Bananza Switch 2 Dump (1.0.0 + update 3.2.0 + dlc 1.0.0)")]
+        [TestCase("Dead Space [build 10602756 + DLC] (2023) PC | RePack от Decepticon | Digital Deluxe Edition")]
+        public void should_read_a_bundle_of_game_and_add_ons_as_the_game(string title)
+        {
+            QualityParser.ParseContentType(title).Should().Be(ReleaseContentType.Unknown);
+            QualityParser.ParseQuality(title).Quality.Should().NotBe(Quality.UpdateOnly);
+        }
+
+        // ...while an update or DLC that is not listed after a game still is one.
+        [TestCase("Splatoon 3 Update 9.3.0 (NSP)", ReleaseContentType.UpdateOnly)]
+        [TestCase("Super Mario Party Jamboree Update 1.1.0 [NSP]", ReleaseContentType.UpdateOnly)]
+        [TestCase("Game.Name.Update.Only-CODEX", ReleaseContentType.UpdateOnly)]
+        [TestCase("Fate/Samurai Remnant - DLC [NSZ]", ReleaseContentType.DlcOnly)]
+        public void should_still_read_an_add_on_that_is_not_a_bundled_list_as_one(string title, ReleaseContentType expected)
+        {
+            QualityParser.ParseContentType(title).Should().Be(expected);
         }
 
         [Test]

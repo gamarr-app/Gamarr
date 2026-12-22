@@ -91,6 +91,11 @@ namespace NzbDrone.Core.Parser
         // RemoveRegionMetadata hands it back.
         private const string TrackerDecoration = @"(?:\s*(?:\[[^\]]*\]|\([^)]*\)))*";
 
+        // One bracketed, parenthesised or braced tag group. A brace closed by a
+        // bracket is not a typo of this pattern: "{NSP + Update 1.0.1]" is how a
+        // real release is written.
+        private const string TagGroup = @"(?:\[[^\[\]]*\]|\([^()]*\)|\{[^{}\[\]]*[}\]])";
+
         // Leading platform prefix: "[Switch NSP] Game Name", "[NSW] Game Name".
         // A prefix moves the start of the title, which no existing regex allows
         // for - they all pin the title to the start of the string.
@@ -145,6 +150,31 @@ namespace NzbDrone.Core.Parser
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private static readonly Regex HasLetterRegex = new Regex(@"[A-Za-z]", RegexOptions.Compiled);
+
+        // The whole run of tag groups at the end of a name, with the bare container
+        // and archive words a tracker leaves between and after them:
+        // "[0100965017338000][v0][US](Dumped) xci rar", "[USA][NSP + XCI + DLCs]",
+        // "(Switch XCI) (Clean Rip)". Leftmost, so it starts at the first group of
+        // the run.
+        private static readonly Regex TrailingTagRunRegex = new Regex(
+            @"(?:[\s._-]*" + TagGroup + @"|[\s._-]+(?:nsp|nsz|xci|nup|rar|zip|7z|part\d+)\b)+[\s._-]*$",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // What makes such a run a console dump's and not the game's own: a dump
+        // container, a title id, or the platform alone in its brackets. Without
+        // one the run may be anything ("[Special Edition] (2021)").
+        private static readonly Regex TagRunMarkerRegex = new Regex(
+            @"\b(?:NSP|NSZ|XCI|NUP)\b|[\[(]\s*(?:Nintendo\s+)?(?:N?Switch(?:[\s._-]*2)?|NSW2?)\s*[\])]",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        private static readonly Regex YearGroupRegex = new Regex(@"[\[(](?:19|20)\d{2}[\])]", RegexOptions.Compiled);
+
+        // "Game + Update 1.0.1", "Game + 1.6.0 Update", "Game + 76 DLCs": the
+        // add-ons a bundle lists after the game. Only ever after a "+", so
+        // "Mario + Rabbids Kingdom Battle" is not touched.
+        private static readonly Regex TrailingBundleElementRegex = new Regex(
+            @"[\s._]*\+[\s._]*(?:v?\d[\d.]*[\s._]*)?(?:Updat\w*|Patch(?:es)?|DLCs?|Language[\s._]+Packs?)\b(?:[\s._]*v?\d[\d.]*)?(?:[\s._]*[\[(]v?[\d.]+[\])])*[\s._]*$",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private static readonly Regex UnderscoreRegex = new Regex(@"_+", RegexOptions.Compiled);
 
@@ -340,6 +370,14 @@ namespace NzbDrone.Core.Parser
                 // tag worth reporting on its own, but it hides the phrase behind it.
                 current = Shorten(current, TrailingContainerTokenRegex.Replace(current, string.Empty));
 
+                var withoutRun = RemoveTrailingTagRun(current);
+
+                if (withoutRun != null)
+                {
+                    stripped = true;
+                    current = withoutRun;
+                }
+
                 var withoutPhrase = Shorten(current, TrailingPlatformPhraseRegex.Replace(current, string.Empty));
 
                 if (withoutPhrase != current)
@@ -347,6 +385,10 @@ namespace NzbDrone.Core.Parser
                     stripped = true;
                     current = withoutPhrase;
                 }
+
+                // The add-ons a bundle lists are only reached once the dump tags
+                // after them are off, and are not a reason to strip by themselves.
+                current = Shorten(current, TrailingBundleElementRegex.Replace(current, string.Empty));
             }
             while (current != previous);
 
@@ -566,9 +608,35 @@ namespace NzbDrone.Core.Parser
             current = Shorten(current, TrailingContainerTokenRegex.Replace(current, string.Empty));
             current = Shorten(current, TrailingGroupRegex.Replace(current, string.Empty));
             current = Shorten(current, TrailingPlatformPhraseRegex.Replace(current, string.Empty));
+            current = Shorten(current, TrailingBundleElementRegex.Replace(current, string.Empty));
             current = Shorten(current, BareConsoleTokenRegex.Replace(current, string.Empty));
 
             return current;
+        }
+
+        // The trailing run of tag groups, when it is a console dump's, off the end
+        // of the name. The year group in it is the one thing that belongs to the
+        // game, so it goes back: the year regexes read it, and the gate that
+        // matches a release to a game by year needs it.
+        private static string RemoveTrailingTagRun(string value)
+        {
+            var run = TrailingTagRunRegex.Match(value);
+
+            if (!run.Success || (!TagRunMarkerRegex.IsMatch(run.Value) && !SwitchTitleId.Pattern.IsMatch(run.Value)))
+            {
+                return null;
+            }
+
+            var head = value.Substring(0, run.Index).TrimEnd(EdgeTrim);
+
+            if (head.Length == 0 || !HasLetterRegex.IsMatch(head))
+            {
+                return null;
+            }
+
+            var year = YearGroupRegex.Match(run.Value);
+
+            return year.Success ? head + " " + year.Value : head;
         }
 
         // Only accept a reduction that leaves a usable name behind, so a release

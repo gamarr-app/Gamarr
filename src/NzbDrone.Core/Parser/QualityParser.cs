@@ -153,6 +153,22 @@ namespace NzbDrone.Core.Parser
         private static readonly Regex VersionedUpdateRegex = new (@"\b(?:UPDATE|PATCH|HOTFIX)[\s._-]?(?:v?\d|BUILD\b)",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+        // What a release lists is not what it is. Two spellings of that:
+        //  * a group that lists dump containers joined with "+" -
+        //    "Game [NSP + XCI + Update 3.0.0]", "{NSP + Update 1.0.1]",
+        //    "[XCI+UPD+DLC+BK]" - which is a full dump naming its parts, so
+        //    nothing in it says the release is an update or add-on;
+        //  * a "+" list after a game's own name - "Game + Update v1.1 + 2 DLCs" -
+        //    which bundles an update and DLC WITH the game.
+        // Without this "Update 1.0.1" inside the bundle made a whole game read
+        // as an update-only release (38 + 6 names in a sweep of real Switch
+        // releases), and a release the library would not import over its base.
+        private static readonly Regex ContainerListGroupRegex = new (@"[\[({](?=[^\[\](){}]*\b(?:NSP|NSZ|XCI|NUP)\b)(?=[^\[\](){}]*\+)[^\[\](){}]*[\])}]",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        private static readonly Regex BundledAddonRegex = new (@"(?<=\+\s*)(?:v?\d[\d.]*\s*)?(?:UPDAT\w*|PATCH(?:ES)?|HOTFIX|DLCS?|LANGUAGE[\s._-]?PACKS?)\b(?:[\s._-]*v?\d[\d.]*)?",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
         // Repacker bundles are full games even when the name carries an
         // update number ("FIFA 15 Update 8 RePack от R.G. Механики",
         // "FitGirl Repack ... Day 1 Patch Build 8008283") — they must not
@@ -458,6 +474,9 @@ namespace NzbDrone.Core.Parser
                 return ReleaseContentType.Demo;
             }
 
+            // Only what the release IS counts from here on, not what it lists.
+            normalizedName = MaskBundledContent(normalizedName);
+
             // Check for update/patch only first (most specific)
             if (UpdatePatchOnlyRegex.IsMatch(normalizedName))
             {
@@ -605,8 +624,10 @@ namespace NzbDrone.Core.Parser
             // ContentType channels agree on what counts as an update
             // ("Update.Build.r35080" and "Update.22" included) — and on what
             // does not (repacker bundles that merely mention an update).
-            if (UpdatePatchOnlyRegex.IsMatch(normalizedName) ||
-                ((VersionedUpdateRegex.IsMatch(normalizedName) || normalizedName.ContainsIgnoreCase("hotfix")) &&
+            var updateName = MaskBundledContent(normalizedName);
+
+            if (UpdatePatchOnlyRegex.IsMatch(updateName) ||
+                ((VersionedUpdateRegex.IsMatch(updateName) || updateName.ContainsIgnoreCase("hotfix")) &&
                  !FullRepackerRegex.IsMatch(normalizedName)))
             {
                 result.SourceDetectionSource = QualityDetectionSource.Name;
@@ -731,6 +752,28 @@ namespace NzbDrone.Core.Parser
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Blank out the parts of a name that list what a release contains rather
+        /// than what it is (see <see cref="ContainerListGroupRegex"/>).
+        /// </summary>
+        /// <remarks>
+        /// A "+" list bundles its add-ons WITH a game only when what stands before
+        /// the first "+" is itself the game: "Fate/Samurai Remnant - DLC+Update" is
+        /// an add-on pair, so its markers are left alone.
+        /// </remarks>
+        private static string MaskBundledContent(string normalizedName)
+        {
+            var masked = ContainerListGroupRegex.Replace(normalizedName, " ");
+            var plusIndex = masked.IndexOf('+');
+
+            if (plusIndex < 0 || ParseContentType(masked.Substring(0, plusIndex)) != ReleaseContentType.Unknown)
+            {
+                return masked;
+            }
+
+            return BundledAddonRegex.Replace(masked, " ");
         }
 
         private static QualityModel ParseQualityModifiers(string name, string normalizedName)
