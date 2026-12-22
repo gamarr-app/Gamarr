@@ -426,7 +426,32 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("[HAC-P-ALGHB(JPN)]ロックマンX アニバーサリー コレクション 2[XCI]", "ロックマンX アニバーサリー コレクション 2")]
         [TestCase("[HAC-P-AAAAA(JPN)]ゼルダの伝説 ブレス オブ ザ ワイルド[v1.6.0][XCI+NSP+DLC+UPD]", "ゼルダの伝説 ブレス オブ ザ ワイルド")]
         [TestCase("[HAC-P-AQENA(JPN)]Cytus α[v1.0.3][XCI+UPD+CD+BK+攻略]", "Cytus α")]
+        [TestCase("[HAC-P-AGY7A(JPN)]歧路旅人/オクトパストラベラー[v1.0.3][XCI+UPD+OSTx2+地图工具+官方替换封面+壁纸]", "歧路旅人/オクトパストラベラー")]
+        [TestCase("[HAC-P-AR28A(JPN)]この世の果てで恋を唄う少女ＹＵ－ＮＯ[v1.0.3][XCI+UPD+BK+初回封入特典]", "この世の果てで恋を唄う少女ＹＵ－ＮＯ")]
+        [TestCase("[HAC-P-AQTHA(JPN)]ソードアート・オンライン –ホロウ・リアリゼーション– DELUXE EDITION[v1.0.1][XCI+UPD+BK]", "ソードアート・オンライン –ホロウ・リアリゼーション– DELUXE EDITION")]
+        [TestCase("[HAC-P-AF59A(JPN)]リディー＆スールのアトリエ ～不思議な絵画の錬金術士～[v1.0.6][XCI+DLC+UPD+BK+CD+BOOK]", "リディー＆スールのアトリエ ～不思議な絵画の錬金術士～")]
+        [TestCase("[HAC-P-ASHEA~B(JPN)]スーパーロボット大戦T プレミアムアニメソング&サウンドエディション 早期購入特典[v1.0.4][限定版+通常版XCI+NSP+UPD+DLC+BK]", "スーパーロボット大戦T プレミアムアニメソング&サウンドエディション 早期購入特典")]
+        [TestCase("[KTGS-S0398]リディー＆スールのアトリエ ～不思議な絵画の錬金術士～[v1.0.6][XCI+NSP+DLC+UPD+BK+CD+BOOK]", "リディー＆スールのアトリエ ～不思議な絵画の錬金術士～")]
+        [TestCase("[BNEI-00065]テイルズ オブ ヴェスペリア REMASTER[v1.0.2][XCI+UPD+DLC+BK+BDRip]", "テイルズ オブ ヴェスペリア REMASTER")]
+        [TestCase("[INTI-0005]Dragon Marked For Death 限定版 トレーダー特典[Ver.2.1.1][OST+BK+XCI+DLC]", "Dragon Marked For Death 限定版 トレーダー特典")]
         public void should_parse_a_title_in_another_script_behind_a_catalogue_code(string postTitle, string expected)
+        {
+            var parsed = Parser.Parser.ParseGameTitle(postTitle);
+
+            parsed.Should().NotBeNull();
+            parsed.GameTitle.Should().Be(expected);
+            parsed.Platform.Should().Be(PlatformFamily.NintendoSwitch);
+        }
+
+        // What a dump's tags leave between the name and the container they anchor on
+        // is no part of the name either: the platform phrase ("- Nintendo Switch NSP")
+        // and the groups of a catalogue name ("(World) (En Ja Fr) (Rev 2) xci"). The
+        // number glued to "Caligula2" is a word of the title once the tags are off.
+        [TestCase("Okami HD - Nintendo Switch NSP", "Okami HD")]
+        [TestCase("Caligula2 - Nintendo Switch - NSP", "Caligula2")]
+        [TestCase("Legend of Zelda  The  Breath of the Wild (World) (En Ja Fr De Es It Nl Ru) (Rev 2) xci", "Legend of Zelda The Breath of the Wild")]
+        [TestCase("Donkey Kong Country  Tropical Freeze (World) (En Ja Fr De Es It) (Rev 1) xci", "Donkey Kong Country Tropical Freeze")]
+        public void should_strip_what_the_tags_leave_before_the_container_they_anchor_on(string postTitle, string expected)
         {
             var parsed = Parser.Parser.ParseGameTitle(postTitle);
 
@@ -453,6 +478,7 @@ namespace NzbDrone.Core.Test.ParserTests
 
         [TestCase("A Game")]
         [TestCase("30 Rock")]
+        [TestCase("Caligula2")]
         [TestCase("Backup_slsgdgfcs")]
         public void should_not_read_an_uncleaned_name_the_fallback_never_read(string postTitle)
         {

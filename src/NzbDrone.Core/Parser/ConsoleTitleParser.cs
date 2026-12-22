@@ -141,8 +141,10 @@ namespace NzbDrone.Core.Parser
         //  * the scene group "3DMGAME-Title" / "3DMGAME Title", which sits in
         //    front of the name instead of behind it.
         // The code is matched case-sensitively so that "[abc d efgh]" is not one.
+        // A publisher's own product code stands there too on Japanese dumps
+        // ("[KTGS-S0430]", "[INTI-0005]", "[BNEI-00065]").
         private static readonly Regex LeadingTagRegex = new Regex(
-            @"^\s*(?:\[\s*\]|\[(?-i:(?:HAC|BEE|WUP|CTR|KTR|RVL|TWL|NTR)[\s-][A-Z][\s-][A-Z0-9~]{4,8}(?:\([A-Za-z]{2,4}\))?)\]|3DMGAME[\s._-]+)\s*",
+            @"^\s*(?:\[\s*\]|\[(?-i:(?:HAC|BEE|WUP|CTR|KTR|RVL|TWL|NTR)[\s-][A-Z][\s-][A-Z0-9~]{4,8}(?:\([A-Za-z]{2,4}\))?|[A-Z]{3,5}-[A-Z]?\d{4,5})\]|3DMGAME[\s._-]+)\s*",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // One trailing bracketed or parenthesised group: "[NSP]", "(Base Game)",
@@ -369,11 +371,19 @@ namespace NzbDrone.Core.Parser
             // The prefix is not removed instead, because it cannot be: "Nintendo
             // Switch Sports" is a real game and dropping its first two words
             // would leave "Sports".
-            if (DumpTokenAnchorRegex.IsMatch(match.Groups["region"].Value) &&
-                LeadingBarePlatformPrefixRegex.IsMatch(cleaned))
+            var anchorIsDump = DumpTokenAnchorRegex.IsMatch(match.Groups["region"].Value);
+
+            if (anchorIsDump && LeadingBarePlatformPrefixRegex.IsMatch(cleaned))
             {
                 return null;
             }
+
+            // What the dump's own tags left between the name and the anchor is not
+            // part of the name either: "Game (World) (En Ja Fr) (Rev 2) xci" anchors
+            // on the xci, and "Game - Nintendo Switch NSP" on the NSP. The container
+            // was the marker that made those groups a dump's, so it counts here.
+            cleaned = RemoveTrailingTagRun(cleaned, anchorIsDump) ?? cleaned;
+            cleaned = Shorten(cleaned, TrailingPlatformPhraseRegex.Replace(cleaned, string.Empty));
 
             // The tracker decoration after the tag (see TrackerDecoration) carries
             // the release year, so it goes back on the end of the cleaned name.
@@ -460,6 +470,7 @@ namespace NzbDrone.Core.Parser
 
             var current = title.TrimEnd(EdgeTrim);
             var stripped = false;
+            var containerStripped = false;
             string previous;
 
             do
@@ -467,12 +478,17 @@ namespace NzbDrone.Core.Parser
                 previous = current;
 
                 // A bare container token ("Game - Nintendo Switch nsp") is not a
-                // tag worth reporting on its own, but it hides the phrase behind it.
-                current = Shorten(current, TrailingContainerTokenRegex.Replace(current, string.Empty));
+                // tag worth reporting on its own, but it hides the phrase behind it,
+                // and it is the marker that makes the groups before it a dump's:
+                // "Game (World) (En Ja Fr) (Rev 2) xci".
+                var withoutContainer = Shorten(current, TrailingContainerTokenRegex.Replace(current, string.Empty));
 
-                var withoutRun = RemoveTrailingTagRun(current);
+                containerStripped = containerStripped || withoutContainer != current;
+                current = withoutContainer;
 
-                if (withoutRun != null)
+                var withoutRun = RemoveTrailingTagRun(current, containerStripped);
+
+                if (withoutRun != null && withoutRun != current)
                 {
                     stripped = true;
                     current = withoutRun;
@@ -745,12 +761,14 @@ namespace NzbDrone.Core.Parser
         // The trailing run of tag groups, when it is a console dump's, off the end
         // of the name. The year group in it is the one thing that belongs to the
         // game, so it goes back: the year regexes read it, and the gate that
-        // matches a release to a game by year needs it.
-        private static string RemoveTrailingTagRun(string value)
+        // matches a release to a game by year needs it. A run needs a marker of its
+        // own to be a dump's, unless the caller has already taken a dump container
+        // off the end of the name (isDump).
+        private static string RemoveTrailingTagRun(string value, bool isDump = false)
         {
             var run = TrailingTagRunRegex.Match(value);
 
-            if (!run.Success || (!TagRunMarkerRegex.IsMatch(run.Value) && !SwitchTitleId.Pattern.IsMatch(run.Value)))
+            if (!run.Success || (!isDump && !TagRunMarkerRegex.IsMatch(run.Value) && !SwitchTitleId.Pattern.IsMatch(run.Value)))
             {
                 return null;
             }

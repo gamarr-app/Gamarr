@@ -112,11 +112,24 @@ namespace NzbDrone.Core.Parser
         // shapes above the fallback.
         private const string BareTitleMetadataWord = @"(?:NSW|NSP|NSZ|XCI|NUP|WUX|WUD|CIA|EUR|USA|JPN|JAP|ASIA|KOR|CHN|TWN|HKG|LATAM|PAL|NTSC|INT|INTERNAL|READNFO|NFOFIX|DIRFIX|SAMPLEFIX|RERIP|PROPER|REPACK|MULTI|DLC|DLCS|UPDATE|PATCH|KIOSK|DEMO|TRIAL|PREVIEW|UPD|BK|CD|OST|AIO)\b";
 
+        // A word in a script with no case also carries the punctuation Japanese and
+        // Chinese titles join and bracket their words with: the katakana middle dot
+        // ("ソードアート・オンライン"), the full-width ampersand and hyphen, a slash or
+        // ampersand between the two halves of a bilingual name
+        // ("歧路旅人/オクトパストラベラー"), a tilde inside the word, and a wave or en
+        // dash glued to the word it opens and closes ("～アーランドの錬金術士～",
+        // "–ホロウ・リアリゼーション–"). Each joiner has a letter on both sides and the
+        // word must hold a caseless letter, so a Latin "Game/Title" is not one.
+        private const string CaselessWord =
+            @"[~\uFF5E\u301C\u2013\u2014\uFF0D]?(?=[\p{L}\p{M}\p{Nd}]*\p{Lo})[\p{L}\p{M}\p{Nd}]+" +
+            @"(?:[\u30FB\uFF65\uFF06\uFF0F\uFF0D&/~\uFF5E][\p{L}\p{M}\p{Nd}]+)*[~\uFF5E\u301C\u2013\u2014\uFF0D]?";
+
         // The extra word shapes that are only safe on a NORMALISED pass, i.e.
         // one whose title came back from ConsoleTitleParser.Normalize or
         // RemoveRegionMetadata and therefore no longer carries the dump,
         // platform, region or group tokens (#222): an all-caps brand or acronym
-        // word ("ABCD", "NBA", "WRC24") and a digit-led token ("2K24").
+        // word ("ABCD", "NBA", "WRC24"), a digit-led token ("2K24") and a word
+        // with a number glued on ("Caligula2", "Persona5").
         // These must NEVER be offered on the first, raw pass - see the comment
         // on the DLC-component shape for why.
         //
@@ -130,7 +143,7 @@ namespace NzbDrone.Core.Parser
         // numbered strings read as a game ("30 Rock", "A to Z"), which the strict
         // fallback has never done; on a name a console retry has already cleaned
         // there is evidence it is a dump's title.
-        private const string NormalizedBareTitleExtraWord = @"(?!" + BareTitleMetadataWord + @")\p{Lu}{2,}\d*|\d+\p{Lu}+\d*|(?=[\p{L}\p{M}\p{Nd}]*\p{Lo})[\p{L}\p{M}\p{Nd}]+";
+        private const string NormalizedBareTitleExtraWord = @"(?!" + BareTitleMetadataWord + @")\p{Lu}{2,}\d*|\d+\p{Lu}+\d*|\p{Lu}" + BareLower + @"+\d{1,2}|" + CaselessWord;
 
         private const string NormalizedBareTitleExtraFirstWord = NormalizedBareTitleExtraWord + @"|\d{1,4}(?:st|nd|rd|th)(?=\s)|\d{1,4}(?=\s)|\p{Lu}(?=\s)";
 
