@@ -113,7 +113,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
                 {
                     ReadAll(streams[i]).Should().Equal(Content(i));
 
-                    pool.OpenCount.Should().BeLessOrEqualTo(8);
+                    pool.OpenCount.Should().BeLessThanOrEqualTo(8);
                 }
 
                 // Every volume was read and none disposed: the limit was reached and held.
