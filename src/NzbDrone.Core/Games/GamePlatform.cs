@@ -210,10 +210,14 @@ namespace NzbDrone.Core.Games
                 return true;
             }
 
+            // "PC" is the generic member of the PC family, the platform a release
+            // gets from a PC-only scene group or a tracker's "Windows" field: it
+            // names no operating system, so it fits an entry for any of them.
             return (IsNintendoFamily(wanted) && actual == PlatformFamily.Nintendo) ||
                 (wanted == PlatformFamily.Nintendo && IsNintendoFamily(actual)) ||
                 (IsPlayStationFamily(wanted) && actual == PlatformFamily.PlayStation) ||
-                (wanted == PlatformFamily.PlayStation && IsPlayStationFamily(actual));
+                (wanted == PlatformFamily.PlayStation && IsPlayStationFamily(actual)) ||
+                (IsPcFamily(wanted) && actual == PlatformFamily.PC);
         }
 
         /// <summary>

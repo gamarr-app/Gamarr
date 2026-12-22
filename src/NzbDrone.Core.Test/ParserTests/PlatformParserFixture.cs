@@ -120,6 +120,109 @@ namespace NzbDrone.Core.Test.ParserTests
             resultString.Should().BeNull();
         }
 
+        // A scene group that releases for PC only says the platform when the name
+        // carries no tag. Both names are the live releases that reached Switch
+        // entries as "Unrailed!" and "Moving Out 2".
+        [TestCase("Unrailed-RUNE")]
+        [TestCase("Moving Out 2-RUNE")]
+        [TestCase("Unrailed-RUNE.iso")]
+        [TestCase("Cyberpunk.2077.v2.1-CODEX")]
+        [TestCase("Elden.Ring.v1.17.2-rune")]
+        [TestCase("The.Settlers.3.Ultimate.Collection.v1.60.Win11.GOG-DINOByTES")]
+        [TestCase("FIFA.2005-RELOADED")]
+        public void should_parse_pc_from_a_pc_only_release_group(string postTitle)
+        {
+            PlatformParser.ParsePlatform(postTitle).Should().Be(PlatformFamily.PC);
+            PlatformParser.ParsePlatformString(postTitle).Should().Be("PC");
+        }
+
+        // The two releases that reached Switch entries: the parser itself, not just
+        // the platform fallback, has to come back with PC.
+        [TestCase("Unrailed-RUNE", "RUNE")]
+        [TestCase("Moving Out 2-RUNE", "RUNE")]
+        public void should_parse_a_pc_only_group_release_as_pc(string postTitle, string group)
+        {
+            var parsed = Parser.Parser.ParseGameTitle(postTitle);
+
+            parsed.Should().NotBeNull();
+            parsed.ReleaseGroup.Should().Be(group);
+            parsed.Platform.Should().Be(PlatformFamily.PC);
+        }
+
+        [Test]
+        public void should_use_the_release_group_the_caller_already_parsed()
+        {
+            PlatformParser.ParsePlatform("Unrailed", "RUNE").Should().Be(PlatformFamily.PC);
+            PlatformParser.ParsePlatform("Unrailed", "rune").Should().Be(PlatformFamily.PC);
+            PlatformParser.ParsePlatform("Unrailed", "VENOM").Should().Be(PlatformFamily.Unknown);
+            PlatformParser.ParsePlatform("Unrailed", null).Should().Be(PlatformFamily.Unknown);
+            PlatformParser.ParsePlatformString("Unrailed", "RUNE").Should().Be("PC");
+        }
+
+        // An explicit platform in the name always outranks the group, so a group
+        // that also puts out console titles is never read as PC.
+        [TestCase("Unrailed Nintendo Switch-RUNE", PlatformFamily.NintendoSwitch)]
+        [TestCase("Unrailed [NSP]-RUNE", PlatformFamily.NintendoSwitch)]
+        [TestCase("Unrailed.Linux-RUNE", PlatformFamily.Linux)]
+        [TestCase("Unrailed.MacOS-CODEX", PlatformFamily.Mac)]
+        [TestCase("Unrailed PS4-PLAZA", PlatformFamily.PlayStation)]
+        public void should_prefer_an_explicit_platform_tag_to_the_release_group(string postTitle, PlatformFamily expected)
+        {
+            PlatformParser.ParsePlatform(postTitle).Should().Be(expected);
+        }
+
+        // Groups whose releases are not all PC, or that are ordinary words, stay silent.
+        [TestCase("Unrailed-VENOM")]
+        [TestCase("Unrailed-LiGHTFORCE")]
+        [TestCase("Unrailed-GGn")]
+        [TestCase("Unrailed-rG")]
+        [TestCase("Sonic-Unleashed")]
+        [TestCase("Unrailed-BiGMAC")]
+        [TestCase("Unrailed-FitGirl")]
+        [TestCase("Unrailed")]
+        public void should_not_guess_pc_from_a_group_that_is_not_pc_only(string postTitle)
+        {
+            PlatformParser.ParsePlatform(postTitle).Should().Be(PlatformFamily.Unknown);
+            PlatformParser.ParsePlatformString(postTitle).Should().BeNull();
+        }
+
+        [Test]
+        public void should_read_the_pc_only_groups_from_the_one_scene_group_list()
+        {
+            foreach (var group in new[] { "PLAZA", "CODEX", "SKIDROW", "CPY", "EMPRESS", "FLT", "RUNE", "TENOKE", "DINOByTES", "GOG" })
+            {
+                SceneGroups.IsPcExclusive(group).Should().BeTrue(group);
+                SceneGroups.HyphenAlternation.Split('|').Should().Contain(group);
+            }
+
+            SceneGroups.IsPcExclusive("VENOM").Should().BeFalse();
+            SceneGroups.IsPcExclusive(null).Should().BeFalse();
+            SceneGroups.HyphenAlternation.Split('|').Should().Contain(new[] { "rG", "Unleashed", "GGn", "BiGMAC" });
+        }
+
+        [TestCase("Game Title (2022).xcz", PlatformFamily.NintendoSwitch)]
+        [TestCase("Game Title (2022).nsp", PlatformFamily.NintendoSwitch)]
+        [TestCase("Mario Kart World.NUP", PlatformFamily.NintendoSwitch2)]
+        [TestCase("Game.iso", PlatformFamily.Unknown)]
+        [TestCase("Game.exe", PlatformFamily.Unknown)]
+        [TestCase("Game", PlatformFamily.Unknown)]
+        [TestCase(null, PlatformFamily.Unknown)]
+        public void should_name_the_platform_of_a_file_extension(string path, PlatformFamily expected)
+        {
+            PlatformParser.ParseFileExtensionPlatform(path).Should().Be(expected);
+        }
+
+        [TestCase(PlatformFamily.NintendoSwitch, true)]
+        [TestCase(PlatformFamily.NintendoSwitch2, true)]
+        [TestCase(PlatformFamily.Nintendo3DS, true)]
+        [TestCase(PlatformFamily.PC, false)]
+        [TestCase(PlatformFamily.PlayStation, false)]
+        [TestCase(PlatformFamily.Unknown, false)]
+        public void should_know_which_platforms_have_a_file_format_of_their_own(PlatformFamily platform, bool expected)
+        {
+            PlatformParser.HasConsoleExtensions(platform).Should().Be(expected);
+        }
+
         [TestCase("Kirby and the Forgotten Land [01004D300C5AE000][v0].nsp", PlatformFamily.NintendoSwitch, "Switch")]
         [TestCase("Kirby and the Forgotten Land [01004D300C5AE000][v0].nsz", PlatformFamily.NintendoSwitch, "Switch")]
         [TestCase("Game Title (2022).xci", PlatformFamily.NintendoSwitch, "Switch")]

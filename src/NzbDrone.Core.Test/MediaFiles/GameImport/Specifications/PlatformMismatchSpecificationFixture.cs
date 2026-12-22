@@ -77,6 +77,36 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Specifications
             Subject.IsSatisfiedBy(localGame, null).Accepted.Should().BeFalse();
         }
 
+        // The live import: /data/Downloads/complete/Unrailed-RUNE, whose only file
+        // rune-unrailed.iso names nothing, went into the Switch entry.
+        [Test]
+        public void should_reject_a_pc_scene_group_release_folder_for_a_switch_entry()
+        {
+            var localGame = Make(PlatformFamily.NintendoSwitch, PlatformFamily.Unknown, "Unrailed-RUNE");
+
+            var decision = Subject.IsSatisfiedBy(localGame, null);
+
+            decision.Accepted.Should().BeFalse();
+            decision.Reason.Should().Be(ImportRejectionReason.PlatformMismatch);
+        }
+
+        [Test]
+        public void should_reject_a_pc_scene_group_folder_name_for_a_switch_entry_when_the_path_is_not_the_folder()
+        {
+            var localGame = Make(PlatformFamily.NintendoSwitch, PlatformFamily.Unknown, "rune-unrailed.iso");
+            localGame.FolderGameInfo = Parser.Parser.ParseGameTitle("Unrailed-RUNE");
+
+            Subject.IsSatisfiedBy(localGame, null).Accepted.Should().BeFalse();
+        }
+
+        [TestCase(PlatformFamily.PC)]
+        [TestCase(PlatformFamily.Linux)]
+        [TestCase(PlatformFamily.Unknown)]
+        public void should_accept_a_pc_scene_group_release_for_pc_family_and_agnostic_entries(PlatformFamily entryPlatform)
+        {
+            Subject.IsSatisfiedBy(Make(entryPlatform, PlatformFamily.Unknown, "Unrailed-RUNE"), null).Accepted.Should().BeTrue();
+        }
+
         [Test]
         public void should_detect_platform_from_archive_entry_name()
         {

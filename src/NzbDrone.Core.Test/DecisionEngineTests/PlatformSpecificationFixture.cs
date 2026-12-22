@@ -170,6 +170,43 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
             result.Reason.Should().Be(DownloadRejectionReason.WantedPlatform);
         }
 
+        // A release of a PC-only scene group reads as PC (PlatformParser), which a console
+        // entry refuses however the release arrived. "Unrailed! NSP" pushed by a helper that
+        // appended the tag was the PC release "Unrailed-RUNE".
+        [TestCase(false)]
+        [TestCase(true)]
+        public void should_reject_a_pc_release_for_a_console_entry(bool pushed)
+        {
+            _remoteGame.Game.Platform = PlatformFamily.NintendoSwitch;
+            _remoteGame.ParsedGameInfo = Parser.Parser.ParseGameTitle("Unrailed-RUNE");
+
+            var result = Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation(pushed, null));
+
+            result.Accepted.Should().BeFalse();
+            result.Reason.Should().Be(DownloadRejectionReason.WantedPlatform);
+        }
+
+        [TestCase(PlatformFamily.PC)]
+        [TestCase(PlatformFamily.Linux)]
+        [TestCase(PlatformFamily.Mac)]
+        public void should_accept_a_pc_release_for_any_pc_family_entry(PlatformFamily entryPlatform)
+        {
+            _remoteGame.Game.Platform = entryPlatform;
+            _remoteGame.ParsedGameInfo = Parser.Parser.ParseGameTitle("Unrailed-RUNE");
+
+            Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation()).Accepted.Should().BeTrue();
+        }
+
+        [Test]
+        public void should_reject_a_pc_release_for_a_profile_that_prefers_only_a_console()
+        {
+            _remoteGame.Game.Platform = PlatformFamily.Unknown;
+            _remoteGame.ParsedGameInfo = Parser.Parser.ParseGameTitle("Moving Out 2-RUNE");
+            _remoteGame.Game.QualityProfile.PreferredPlatforms = new List<PlatformFamily> { PlatformFamily.NintendoSwitch };
+
+            Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation()).Accepted.Should().BeFalse();
+        }
+
         // An Unknown entry is platform-agnostic (a multi-platform title stays Unknown on purpose),
         // so being pushed must not give it a platform: the profile's preferences still decide.
         [Test]

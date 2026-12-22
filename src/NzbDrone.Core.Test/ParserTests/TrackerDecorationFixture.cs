@@ -175,6 +175,18 @@ namespace NzbDrone.Core.Test.ParserTests
             parsed.Year.Should().Be(year);
         }
 
+        // The platform a PC-only scene group implies is not the name's own tag, so
+        // a tracker's explicit field outranks it.
+        [Test]
+        public void should_let_the_tracker_platform_outrank_the_one_a_scene_group_implies()
+        {
+            var parsed = Parser.Parser.ParseGameTitle("ELDEN.RING.Tarnished.Edition-RUNE (2022) [Switch / Multi-Language / Full ISO]");
+
+            parsed.Should().NotBeNull();
+            parsed.ReleaseGroup.Should().Be("RUNE");
+            parsed.Platform.Should().Be(PlatformFamily.NintendoSwitch);
+        }
+
         // The same names without the decoration read exactly as they did.
         [TestCase("Cyberpunk.2077.v2.1-CODEX", "Cyberpunk 2077", 0, "CODEX")]
         [TestCase("FIFA.2005-RELOADED", "FIFA 2005", 0, "RELOADED")]
@@ -189,7 +201,7 @@ namespace NzbDrone.Core.Test.ParserTests
             parsed.PrimaryGameTitle.Should().Be(title);
             parsed.Year.Should().Be(year);
             parsed.ReleaseGroup.Should().Be(group);
-            parsed.Platform.Should().Be(PlatformFamily.Unknown);
+            parsed.Platform.Should().Be(PlatformFamily.PC, "every one of these groups releases for PC only");
         }
     }
 }

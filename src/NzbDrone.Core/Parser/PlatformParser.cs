@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using NLog;
 using NzbDrone.Common.Instrumentation;
@@ -195,6 +199,22 @@ namespace NzbDrone.Core.Parser
         // .iso is deliberately absent: PS2/PSP/Wii/GameCube and plain PC discs
         // all use it, so it says nothing about the platform.
         //
+        // This table is also what says which platforms have a file format of
+        // their own at all (see HasConsoleExtensions), which the import side
+        // uses to tell a console release from a PC one.
+        private static readonly Dictionary<string, PlatformFamily> ConsoleExtensions = new (StringComparer.OrdinalIgnoreCase)
+        {
+            { ".nsp", PlatformFamily.NintendoSwitch },
+            { ".nsz", PlatformFamily.NintendoSwitch },
+            { ".xci", PlatformFamily.NintendoSwitch },
+            { ".xcz", PlatformFamily.NintendoSwitch },
+            { ".nup", PlatformFamily.NintendoSwitch2 },
+            { ".wux", PlatformFamily.NintendoWiiU },
+            { ".wud", PlatformFamily.NintendoWiiU },
+            { ".3ds", PlatformFamily.Nintendo3DS },
+            { ".cia", PlatformFamily.Nintendo3DS }
+        };
+
         // The separator is [.\s] rather than a literal dot because indexers do
         // not preserve it. Prowlarr hands real releases over with the dot
         // normalised to whitespace — the live title is
@@ -202,7 +222,7 @@ namespace NzbDrone.Core.Parser
         // dot-only pattern matched none of them and this fallback never fired
         // on anything but hand-written fixtures.
         private static readonly Regex ConsoleExtensionRegex = new Regex(
-            @"[.\s](?<extension>nsp|nsz|xci|nup|wux|wud|3ds|cia)\s*$",
+            @"[.\s](?<extension>" + string.Join("|", ConsoleExtensions.Keys.Select(e => e.TrimStart('.'))) + @")\s*$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         /// <summary>
@@ -211,6 +231,32 @@ namespace NzbDrone.Core.Parser
         /// <param name="title">Release title to parse</param>
         /// <returns>Detected platform family, or Unknown if not detected</returns>
         public static PlatformFamily ParsePlatform(string title)
+        {
+            var platform = ParseTaggedPlatform(title);
+
+            if (platform != PlatformFamily.Unknown || string.IsNullOrWhiteSpace(title))
+            {
+                return platform;
+            }
+
+            return ParsePlatformFromReleaseGroup(ReleaseGroupParser.ParseReleaseGroup(title));
+        }
+
+        /// <summary>
+        /// Parse platform from release title, with the release group the caller
+        /// has already parsed from it, so that it is not read a second time.
+        /// </summary>
+        /// <param name="title">Release title to parse</param>
+        /// <param name="releaseGroup">The release group of that title, if it has one</param>
+        /// <returns>Detected platform family, or Unknown if not detected</returns>
+        public static PlatformFamily ParsePlatform(string title, string releaseGroup)
+        {
+            var platform = ParseTaggedPlatform(title);
+
+            return platform != PlatformFamily.Unknown ? platform : ParsePlatformFromReleaseGroup(releaseGroup);
+        }
+
+        private static PlatformFamily ParseTaggedPlatform(string title)
         {
             if (string.IsNullOrWhiteSpace(title))
             {
@@ -403,6 +449,35 @@ namespace NzbDrone.Core.Parser
         /// <returns>Platform string like "PS3", "Xbox 360", "Switch", etc.</returns>
         public static string ParsePlatformString(string title)
         {
+            var platform = ParseTaggedPlatformString(title);
+
+            if (platform != null || string.IsNullOrWhiteSpace(title))
+            {
+                return platform;
+            }
+
+            return ParsePlatformStringFromReleaseGroup(ReleaseGroupParser.ParseReleaseGroup(title));
+        }
+
+        /// <summary>
+        /// Parse specific platform string from release title, with the release group
+        /// the caller has already parsed from it.
+        /// </summary>
+        /// <param name="title">Release title to parse</param>
+        /// <param name="releaseGroup">The release group of that title, if it has one</param>
+        /// <returns>Platform string like "PS3", "Xbox 360", "Switch", "PC", etc.</returns>
+        public static string ParsePlatformString(string title, string releaseGroup)
+        {
+            return ParseTaggedPlatformString(title) ?? ParsePlatformStringFromReleaseGroup(releaseGroup);
+        }
+
+        private static string ParsePlatformStringFromReleaseGroup(string releaseGroup)
+        {
+            return ParsePlatformFromReleaseGroup(releaseGroup) == PlatformFamily.PC ? "PC" : null;
+        }
+
+        private static string ParseTaggedPlatformString(string title)
+        {
             if (string.IsNullOrWhiteSpace(title))
             {
                 return null;
@@ -587,23 +662,51 @@ namespace NzbDrone.Core.Parser
                 return PlatformFamily.Unknown;
             }
 
-            switch (match.Groups["extension"].Value.ToLowerInvariant())
+            return ConsoleExtensions.TryGetValue("." + match.Groups["extension"].Value, out var platform)
+                ? platform
+                : PlatformFamily.Unknown;
+        }
+
+        /// <summary>
+        /// The platform a file's own extension names: ".nsp" is a Switch dump.
+        /// Unknown for every extension that is not a console format of its own,
+        /// ".iso" and ".bin" included.
+        /// </summary>
+        public static PlatformFamily ParseFileExtensionPlatform(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
             {
-                case "nsp":
-                case "nsz":
-                case "xci":
-                    return PlatformFamily.NintendoSwitch;
-                case "nup":
-                    return PlatformFamily.NintendoSwitch2;
-                case "wux":
-                case "wud":
-                    return PlatformFamily.NintendoWiiU;
-                case "3ds":
-                case "cia":
-                    return PlatformFamily.Nintendo3DS;
-                default:
-                    return PlatformFamily.Unknown;
+                return PlatformFamily.Unknown;
             }
+
+            return ConsoleExtensions.TryGetValue(Path.GetExtension(path), out var platform)
+                ? platform
+                : PlatformFamily.Unknown;
+        }
+
+        /// <summary>
+        /// Whether the platform has a file format of its own (Switch: nsp, nsz,
+        /// xci, xcz), so a release for it can be told from another platform's by
+        /// the files it holds.
+        /// </summary>
+        public static bool HasConsoleExtensions(PlatformFamily platform)
+        {
+            return ConsoleExtensions.ContainsValue(platform);
+        }
+
+        // A scene group that only releases for PC says the platform when the name
+        // carries no tag. It is the last resort, after every tag and the file
+        // extension: an explicit platform in the name always wins, which is what
+        // keeps a group that also does console titles from being read as PC.
+        private static PlatformFamily ParsePlatformFromReleaseGroup(string releaseGroup)
+        {
+            if (SceneGroups.IsPcExclusive(releaseGroup))
+            {
+                Logger.Trace("Detected PC platform from release group {0}", releaseGroup);
+                return PlatformFamily.PC;
+            }
+
+            return PlatformFamily.Unknown;
         }
     }
 }

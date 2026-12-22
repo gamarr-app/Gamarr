@@ -105,6 +105,23 @@ namespace NzbDrone.Core.MediaFiles
             ".msix"
         };
 
+        // The file formats that only a PC release is made of: the installers
+        // above, the disc image a scene release ships (".iso" is a PS2 or Wii
+        // disc too, but never a Switch or 3DS file), and the GOG and DODI repack
+        // containers. What a release for a console with a format of its own
+        // (PlatformParser.HasConsoleExtensions) must not consist of.
+        public static HashSet<string> PcPayloadExtensions
+        {
+            get
+            {
+                var extensions = WindowsInstallerExtensions;
+
+                extensions.UnionWith(new[] { ".iso", ".gog", ".doi" });
+
+                return extensions;
+            }
+        }
+
         // Files that carry no game content either way: a readme, a checksum
         // list, GOG's install metadata. A payload that is nothing but an
         // installer plus one of these is still "nothing but an installer" —

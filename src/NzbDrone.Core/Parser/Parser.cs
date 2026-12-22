@@ -13,10 +13,6 @@ namespace NzbDrone.Core.Parser
 {
     public static class Parser
     {
-        // Hyphenated scene groups seen in real release names (srrdb corpus).
-        // Shared by every "-GROUP$" regex below so new groups land in one place.
-        private const string HyphenSceneGroups = "PLAZA|CODEX|SKIDROW|CPY|EMPRESS|FLT|HOODLUM|RAZOR1911|RAZOR|RazorDOX|RELOADED|PROPHET|DARKSiDERS|TiNYiSO|CHRONOS|SiMPLEX|RUNE|HI2U|TENOKE|DELiGHT|DINOByTES|bADkARMA|PLAYMAGiC|voices38|I_KnoW|InsaneRamZes|BiGMAC|rG|Unleashed|TRSi|kDD|oNePiEcE|GOG|GGn";
-
         // The release tags a dotted scene name carries between its version and its
         // group: "Game.v1.5.REPACK2-GROUP", "Game.v3.618.MULTi22.REPACK-GROUP",
         // "Game.v1.512.105.0.Incl.DLC-GROUP". They are metadata of the release, not
@@ -181,11 +177,11 @@ namespace NzbDrone.Core.Parser
             // Scene release with version AND platform suffix: "Sandwalkers.v2.2.3.Linux-I_KnoW" → "Sandwalkers"
             // MUST BE FIRST - Strip version and platform suffix before release group
             // Optional middle tokens cover "v2.52.incl.DLC.MacOS-BiGMAC" style names
-            new Regex($@"^(?<title>.+?)[._]v\d+(?:[._]\d+)*(?:[._][^-]*?)?[._](?:Linux|MacOS|Mac|Win(?:dows)?|x64|x86)-(?<releasegroup>{HyphenSceneGroups})$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+            new Regex($@"^(?<title>.+?)[._]v\d+(?:[._]\d+)*(?:[._][^-]*?)?[._](?:Linux|MacOS|Mac|Win(?:dows)?|x64|x86)-(?<releasegroup>{SceneGroups.HyphenAlternation})$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
 
             // Scene release with platform suffix (dot-separated, no version): "Lust.Theory.Season.3.MacOS-I_KnoW" → "Lust Theory Season 3"
             // MUST BE EARLY - Strip platform suffix using greedy match
-            new Regex($@"^(?<title>.+?)\.(?:Linux|MacOS|Mac|Win(?:dows)?|x64|x86)-(?<releasegroup>{HyphenSceneGroups})$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+            new Regex($@"^(?<title>.+?)\.(?:Linux|MacOS|Mac|Win(?:dows)?|x64|x86)-(?<releasegroup>{SceneGroups.HyphenAlternation})$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
 
             // German language releases: "Game.German-DELiGHT" → "Game"
             // MUST BE EARLY - Strip .German suffix before release group
@@ -388,11 +384,11 @@ namespace NzbDrone.Core.Parser
 
             // Scene release with underscore platform suffix: "Kinsfolk_Linux-bADkARMA" → "Kinsfolk Linux" (keeps platform name)
             // Note: Underscore-separated platform is kept as part of the title (converts to space)
-            new Regex($@"^(?<title>(?![(\[]).+?_(?:Linux|MacOS|Mac|Win(?:dows)?|x64|x86|AMIGA))-(?<releasegroup>{HyphenSceneGroups})$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+            new Regex($@"^(?<title>(?![(\[]).+?_(?:Linux|MacOS|Mac|Win(?:dows)?|x64|x86|AMIGA))-(?<releasegroup>{SceneGroups.HyphenAlternation})$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
 
             // Scene release with hyphenated group: "ELDEN RING-PLAZA" or "Game.Name-CODEX"
             // Match title up to hyphen followed by known scene group
-            new Regex($@"^(?<title>(?![(\[]).+?)-(?<releasegroup>{HyphenSceneGroups}){TrailingYearAndTagsSuffix}$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+            new Regex($@"^(?<title>(?![(\[]).+?)-(?<releasegroup>{SceneGroups.HyphenAlternation}){TrailingYearAndTagsSuffix}$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
 
             // The same for a group outside the known list: "Some.Game.Name-GROUP (2019) [Deluxe 2021]".
             // The generic GameName-GROUP fallback is near the END of the array, after the
@@ -406,7 +402,7 @@ namespace NzbDrone.Core.Parser
             // Scene groups: CODEX, PLAZA, SKIDROW, CPY, EMPRESS, RELOADED, etc.
             // Repackers: FitGirl, DODI, XATAB, Elamigos, etc.
             // Optional version (v20251216) and REPACK before group are stripped from title
-            new Regex($@"^(?<title>(?![(\[]).+?)(?:[._]v\d+(?:[._]\d+)*)?(?:[._]REPACK)?[-_. ](?<releasegroup>{HyphenSceneGroups}|DOGE|ALI213|3DM|STEAMPUNKS|FCKDRM|ANOMALY|VREX|FITGIRL|DODI|XATAB|ELAMIGOS|COREPACK|KAOS|MASQUERADE|STEAM[-_.]?RIP|EPIC[-_.]?RIP|P2P)(?:[-_. ]?REPACK)?(?:\.[a-z0-9]{{2,4}})?$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+            new Regex($@"^(?<title>(?![(\[]).+?)(?:[._]v\d+(?:[._]\d+)*)?(?:[._]REPACK)?[-_. ](?<releasegroup>{SceneGroups.HyphenAlternation}|DOGE|ALI213|3DM|STEAMPUNKS|FCKDRM|ANOMALY|VREX|FITGIRL|DODI|XATAB|ELAMIGOS|COREPACK|KAOS|MASQUERADE|STEAM[-_.]?RIP|EPIC[-_.]?RIP|P2P)(?:[-_. ]?REPACK)?(?:\.[a-z0-9]{{2,4}})?$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
 
             // Russian tracker format: [DL] Title [L] [langs] (year, genre) (date) [source]
             // Example: [DL] The Witness [L] [RUS + ENG + 13 / ENG] (2016, Adventure) (21-12-2017) [GOG]
@@ -723,8 +719,10 @@ namespace NzbDrone.Core.Parser
             // release name that carries no tag of its own. It is a statement and
             // not a guess, so it is used whichever shape read the name: the
             // release name's own tag ("NSW", "Linux") wins, the tracker's field
-            // fills in when the name had none.
-            if (result != null && result.Platform == Games.PlatformFamily.Unknown)
+            // fills in when the name had none. A PC read off the release group is
+            // not a tag of the name's own (no tag ever reads as PC), so the
+            // tracker's field outranks it.
+            if (result != null && result.Platform is Games.PlatformFamily.Unknown or Games.PlatformFamily.PC)
             {
                 var decoration = TrackerDecoration.Parse(title);
 
@@ -994,8 +992,8 @@ namespace NzbDrone.Core.Parser
                                     Logger.Debug("Content type parsed: {0}", result.ContentType);
                                 }
 
-                                result.Platform = PlatformParser.ParsePlatform(title);
-                                result.PlatformString = PlatformParser.ParsePlatformString(title);
+                                result.Platform = PlatformParser.ParsePlatform(title, result.ReleaseGroup);
+                                result.PlatformString = PlatformParser.ParsePlatformString(title, result.ReleaseGroup);
                                 if (result.Platform != Games.PlatformFamily.Unknown)
                                 {
                                     Logger.Debug("Platform parsed: {0} ({1})", result.Platform, result.PlatformString);

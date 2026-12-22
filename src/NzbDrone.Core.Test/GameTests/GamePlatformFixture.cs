@@ -73,6 +73,19 @@ namespace NzbDrone.Core.Test.GameTests
         }
 
         [Test]
+        public void should_match_the_generic_pc_release_to_every_pc_family_entry_and_no_console()
+        {
+            GamePlatform.PlatformMatches(PlatformFamily.PC, PlatformFamily.PC).Should().BeTrue();
+            GamePlatform.PlatformMatches(PlatformFamily.Linux, PlatformFamily.PC).Should().BeTrue();
+            GamePlatform.PlatformMatches(PlatformFamily.Mac, PlatformFamily.PC).Should().BeTrue();
+            GamePlatform.PlatformMatches(PlatformFamily.NintendoSwitch, PlatformFamily.PC).Should().BeFalse();
+            GamePlatform.PlatformMatches(PlatformFamily.PlayStation, PlatformFamily.PC).Should().BeFalse();
+
+            // An explicit operating system still has to be the entry's own.
+            GamePlatform.PlatformMatches(PlatformFamily.PC, PlatformFamily.Linux).Should().BeFalse();
+        }
+
+        [Test]
         public void should_not_resolve_an_unlisted_nintendo_console_to_pc_or_atari()
         {
             var family = GamePlatform.MapPlatformFamily(GamePlatform.CommonPlatforms.GameCube, 5);
