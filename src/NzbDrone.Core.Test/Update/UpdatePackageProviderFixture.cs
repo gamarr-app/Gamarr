@@ -229,5 +229,49 @@ namespace NzbDrone.Core.Test.Update
 
             ExceptionVerification.ExpectedWarns(1);
         }
+
+        [Test]
+        public void should_list_one_change_per_bullet_of_the_release_body()
+        {
+            GivenReleases(new List<GitHubRelease>
+            {
+                new GitHubRelease
+                {
+                    TagName = "v2.0.0",
+                    Prerelease = false,
+                    PublishedAt = DateTime.UtcNow,
+                    HtmlUrl = "https://github.com/gamarr-app/Gamarr/releases/tag/v2.0.0",
+                    Body = "## What's Changed\n* Fixed: Something broke (1a2b3c4d) by @Claude\n* Something new (5e6f7a8b) by @Claude\n\n**Full Changelog**: https://github.com/gamarr-app/Gamarr/compare/v1.9.0...v2.0.0",
+                    Assets = RuntimeAssets("2.0.0")
+                }
+            });
+
+            var result = Subject.GetLatestUpdate("main", new Version(1, 0, 0));
+
+            result.Changes.Fixed.Should().Equal("Something broke");
+            result.Changes.New.Should().Equal("Something new");
+        }
+
+        [Test]
+        public void should_list_one_change_per_bullet_in_recent_updates()
+        {
+            GivenReleases(new List<GitHubRelease>
+            {
+                new GitHubRelease
+                {
+                    TagName = "v2.0.0",
+                    Prerelease = false,
+                    PublishedAt = DateTime.UtcNow,
+                    HtmlUrl = "https://github.com/gamarr-app/Gamarr/releases/tag/v2.0.0",
+                    Body = "## What's Changed\n* Fix: Something broke (1a2b3c4d) by @Claude\n* Something new (5e6f7a8b) by @Claude\n"
+                }
+            });
+
+            var result = Subject.GetRecentUpdates("main", new Version(1, 0, 0), null);
+
+            result.Should().HaveCount(1);
+            result[0].Changes.Fixed.Should().Equal("Something broke");
+            result[0].Changes.New.Should().Equal("Something new");
+        }
     }
 }

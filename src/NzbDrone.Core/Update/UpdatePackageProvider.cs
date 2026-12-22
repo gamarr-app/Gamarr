@@ -79,7 +79,7 @@ namespace NzbDrone.Core.Update
                     FileName = asset.Name,
                     Url = asset.BrowserDownloadUrl,
                     Hash = GetAssetHash(release, asset),
-                    Changes = new UpdateChanges { New = new List<string> { release.Body } }
+                    Changes = ReleaseNotesParser.Parse(release.Body)
                 };
             }
             catch (Exception ex)
@@ -109,7 +109,7 @@ namespace NzbDrone.Core.Update
                         ReleaseDate = r.PublishedAt,
                         FileName = r.TagName,
                         Url = r.HtmlUrl,
-                        Changes = new UpdateChanges { New = new List<string> { r.Body } }
+                        Changes = ReleaseNotesParser.Parse(r.Body)
                     })
                     .Where(p => p.Version != null)
                     .Take(10)
