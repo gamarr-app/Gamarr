@@ -176,12 +176,13 @@ namespace NzbDrone.Core.Download
         // (IndexerFactory.FilterBlockedIndexers); every grab entry point funnels through here, so
         // this is the one place that gives all of them the same treatment. In particular it also
         // covers the second and later releases of a single batch, whose decisions were made
-        // before the first grab in that batch armed the block.
+        // before the first grab in that batch armed the block. Magnet-only and pushed releases
+        // are exempt, as they are from BlockedIndexerSpecification (RemoteGame.IgnoresIndexerStatus).
         private void EnsureIndexerIsNotBlocked(RemoteGame remoteGame)
         {
             var indexerId = remoteGame.Release.IndexerId;
 
-            if (indexerId <= 0 || remoteGame.Release.IsMagnetOnly)
+            if (indexerId <= 0 || remoteGame.IgnoresIndexerStatus)
             {
                 return;
             }

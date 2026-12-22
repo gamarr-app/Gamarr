@@ -45,6 +45,7 @@ namespace NzbDrone.Core.Test.Download
             _parseResult = Builder<RemoteGame>.CreateNew()
                    .With(c => c.Game = Builder<Game>.CreateNew().Build())
                    .With(c => c.Release = releaseInfo)
+                   .With(c => c.ReleaseSource = ReleaseSourceType.Rss)
                    .Build();
 
             Mocker.GetMock<IIndexerStatusService>()
@@ -308,6 +309,23 @@ namespace NzbDrone.Core.Test.Download
             // A magnet never touches the indexer, so its failure state cannot stop the grab. This
             // is the manual-push recovery route and it is reached for precisely when an indexer is
             // failing; BlockedIndexerSpecification makes the same exception on the decision side.
+            mock.Verify(c => c.Download(It.IsAny<RemoteGame>(), It.IsAny<IIndexer>()), Times.Once());
+            VerifyEventPublished<GameGrabbedEvent>();
+        }
+
+        [Test]
+        public async Task should_still_grab_a_pushed_release_from_a_blocked_indexer()
+        {
+            var mock = WithUsenetClient();
+
+            _parseResult.ReleaseSource = ReleaseSourceType.ReleasePush;
+
+            WithBlockedIndexer(_parseResult.Release.IndexerId);
+
+            await Subject.DownloadReport(_parseResult, null);
+
+            // The release has a download url, so it is not magnet-only: it is the push itself
+            // that exempts it, in step with BlockedIndexerSpecification on the decision side.
             mock.Verify(c => c.Download(It.IsAny<RemoteGame>(), It.IsAny<IIndexer>()), Times.Once());
             VerifyEventPublished<GameGrabbedEvent>();
         }

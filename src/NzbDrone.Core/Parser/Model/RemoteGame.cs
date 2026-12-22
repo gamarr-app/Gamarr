@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.Download.Clients;
 using NzbDrone.Core.Languages;
@@ -31,6 +32,16 @@ namespace NzbDrone.Core.Parser.Model
         public TorrentSeedConfiguration SeedConfiguration { get; set; }
         public List<Language> Languages { get; set; }
         public ReleaseSourceType ReleaseSource { get; set; }
+
+        // An indexer that is blocked after failures cannot serve the .torrent/.nzb a normal grab
+        // fetches back from it, so the decision engine and the grab itself both refuse to try.
+        // That says nothing about two kinds of release: a magnet-only one is handed straight to
+        // the download client, and a pushed one carries a download location the caller chose
+        // rather than one the indexer handed Gamarr, so a push is also the manual route round an
+        // indexer that is failing. Both gates have to agree on this or one of them blocks a grab
+        // the other lets through, so the test lives here.
+        [JsonIgnore]
+        public bool IgnoresIndexerStatus => ReleaseSource == ReleaseSourceType.ReleasePush || Release?.IsMagnetOnly == true;
 
         public RemoteGame()
         {

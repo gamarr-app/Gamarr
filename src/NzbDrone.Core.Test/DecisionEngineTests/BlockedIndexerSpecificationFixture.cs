@@ -79,5 +79,37 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
 
             Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation()).Accepted.Should().BeFalse();
         }
+
+        // A push carries a download location the caller chose, and is the manual route round an
+        // indexer that is failing, so being blocked must not refuse it even with a download url.
+        [Test]
+        public void should_return_true_for_a_pushed_release_from_a_blocked_indexer()
+        {
+            WithBlockedIndexer();
+
+            _remoteGame.ReleaseSource = ReleaseSourceType.ReleasePush;
+            _remoteGame.Release = new TorrentInfo
+            {
+                IndexerId = 1,
+                DownloadUrl = "http://my.indexer/file.torrent"
+            };
+
+            Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation(true, null)).Accepted.Should().BeTrue();
+        }
+
+        [Test]
+        public void should_return_false_for_a_release_from_rss_with_a_blocked_indexer()
+        {
+            WithBlockedIndexer();
+
+            _remoteGame.ReleaseSource = ReleaseSourceType.Rss;
+            _remoteGame.Release = new TorrentInfo
+            {
+                IndexerId = 1,
+                DownloadUrl = "http://my.indexer/file.torrent"
+            };
+
+            Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation()).Accepted.Should().BeFalse();
+        }
     }
 }

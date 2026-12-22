@@ -31,12 +31,13 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
             // This check exists because grabbing normally means fetching the .torrent/.nzb back
             // from the indexer, which a blocked indexer will not serve. A release that carries
             // only a magnet is handed straight to the download client and never touches the
-            // indexer at all, so the indexer's failure state says nothing about whether the grab
-            // can succeed. Rejecting it here breaks the manual-push recovery route at exactly the
-            // moment anyone reaches for it: when the indexer is failing.
-            if (subject.Release.IsMagnetOnly)
+            // indexer at all, and a pushed release carries a download location the caller picked,
+            // so in neither case does the indexer's failure state say anything about whether the
+            // grab can succeed. Rejecting them here breaks the manual-push recovery route at
+            // exactly the moment anyone reaches for it: when the indexer is failing.
+            if (subject.IgnoresIndexerStatus)
             {
-                _logger.Debug("Release '{0}' is magnet-only, so a blocked indexer cannot prevent the grab.", subject.Release.Title);
+                _logger.Debug("Release '{0}' is magnet-only or pushed, so a blocked indexer cannot prevent the grab.", subject.Release.Title);
 
                 return DownloadSpecDecision.Accept();
             }
