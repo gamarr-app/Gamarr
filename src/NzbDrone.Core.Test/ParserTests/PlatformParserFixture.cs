@@ -333,5 +333,80 @@ namespace NzbDrone.Core.Test.ParserTests
             PlatformParser.ParsePlatform(postTitle).Should().Be(expectedFamily);
             PlatformParser.ParsePlatformString(postTitle).Should().Be(expectedString);
         }
+
+        // "Switch" is a word and NSW is New South Wales: on their own they named a
+        // console for about 320 of the 883 non-game names in the sweep of real
+        // release names. These are verbatim, and none of them carries a second marker.
+        [TestCase("Time Switch S01E03 MULTI 1080p WEB H264-HiggsBoson")]
+        [TestCase("Dateline NBC 2021 10 08 Kill Switch 1080p HEVC x265-MeGusta")]
+        [TestCase("Tonight 2023 01 19 Your Car Time to Switch XviD-AFG")]
+        [TestCase("Circle Switch")]
+        [TestCase("NRL 2019 State Of Origin Game 3 NSW vs QLD UNCUT HDTV x264-PLU")]
+        [TestCase("NRLW.2025.State.Of.Origin.Game.1.QLD.Vs.NSW.1080p.HDTV.H264-DARKSPORT")]
+        [TestCase("Escape from the City S01E21 Orange NSW The Hatchs XviD-AFG")]
+        [TestCase("Selling Houses Australia - S09E05 -Stroud-NSW")]
+        [TestCase("Travel Guides S08E10 Country NSW 1080p HDTV x264-NGP")]
+        [TestCase("Paper.Mario.The.Origami.King.v1.01.NSW.for.PC.REPACK-KaOs")]
+        [TestCase("Pikmin 4 (v1 0 1 Switch Emulators  MULTi11) [FitGirl Repack]")]
+        [TestCase("Super Mario Bros. Wonder [v 1.0.0 + эмуляторы Switch] (2023) PC | RePack-FitGirl")]
+        [TestCase("満員バスで巨乳が押し付けられ、勃起したチ○ポがスカートをめくり上げてくる SW-274 (SWITCH) 2014 WEB-DL 1080p")]
+        public void should_not_read_a_bare_switch_or_nsw_as_the_platform(string postTitle)
+        {
+            PlatformParser.ParsePlatform(postTitle).Should().Be(PlatformFamily.Unknown);
+            PlatformParser.ParsePlatformString(postTitle).Should().BeNull();
+        }
+
+        // ...but each is enough beside a second marker: the NSW tail of a scene name
+        // (NSW and then nothing but metadata), the platform in brackets, or a phrase
+        // that names it as the target.
+        [TestCase("Splatoon.2.USA.NSW-BigBlueBox")]
+        [TestCase("Quest Hunter NSW TRB")]
+        [TestCase("Tales of Autumn REPACK NSW TRB")]
+        [TestCase("Super.Mario.Odyssey.NSW-BigBlueBox PROPER")]
+        [TestCase("Splatoon 2 EUR NSW BigBlueBox")]
+        [TestCase("3DMGAME-Splatoon.2.EUR.NSW")]
+        [TestCase("Mario_Kart_8_Deluxe_v002_NSW-HR.xci")]
+        [TestCase("[NSW] Oreimo 2 - Especiales")]
+        [TestCase("SMURFS KART (SWITCH)")]
+        [TestCase("Pokémon Legends: Arceus [Switch]")]
+        [TestCase("Memories Off Collection for Switch")]
+        [TestCase("Angry Birds Trilogy Switch port")]
+        public void should_read_a_switch_marker_that_is_corroborated_as_the_platform(string postTitle)
+        {
+            PlatformParser.ParsePlatform(postTitle).Should().Be(PlatformFamily.NintendoSwitch);
+            PlatformParser.ParsePlatformString(postTitle).Should().Be("Switch");
+        }
+
+        // "Nintendo" corroborates a bare "Switch" unless it is another Nintendo
+        // platform's name, and a name for another console says that console.
+        [TestCase("Mighty Switch Force! - Nintendo 3DS", PlatformFamily.Nintendo3DS, "3DS")]
+        [TestCase("Kill.Switch - Game Boy Advance", PlatformFamily.NintendoGBA, "GBA")]
+        public void should_not_let_a_switch_word_hide_the_platform_a_name_gives(string postTitle, PlatformFamily expectedFamily, string expectedString)
+        {
+            PlatformParser.ParsePlatform(postTitle).Should().Be(expectedFamily);
+            PlatformParser.ParsePlatformString(postTitle).Should().Be(expectedString);
+        }
+
+        // A download size is not a Game Boy: "7.6-GB" is hyphenated as often as it is
+        // spaced, and the Switch word that used to hide it is no longer there.
+        [TestCase("Red Dead Redemption v1 0 40 57107 Bonus Content MULTi13 FitGirl Repack Selective Download from 5.4-GB")]
+        [TestCase("Game Title MULTi13 FitGirl Repack Selective Download from 39.3-GB")]
+        public void should_not_read_a_hyphenated_download_size_as_a_game_boy(string postTitle)
+        {
+            PlatformParser.ParsePlatform(postTitle).Should().Be(PlatformFamily.Unknown);
+            PlatformParser.ParsePlatformString(postTitle).Should().BeNull();
+        }
+
+        // A tracker's platform field is the platform, bare word or not.
+        [TestCase("Switch", PlatformFamily.NintendoSwitch)]
+        [TestCase("NSW", PlatformFamily.NintendoSwitch)]
+        [TestCase("Nintendo Switch", PlatformFamily.NintendoSwitch)]
+        [TestCase("Switch 2", PlatformFamily.NintendoSwitch2)]
+        [TestCase("PS4", PlatformFamily.PlayStation)]
+        [TestCase("Kill Switch Now", PlatformFamily.Unknown)]
+        public void should_parse_a_platform_field(string platformName, PlatformFamily expected)
+        {
+            PlatformParser.ParsePlatformName(platformName).Should().Be(expected);
+        }
     }
 }

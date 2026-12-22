@@ -219,6 +219,22 @@ namespace NzbDrone.Core.Parser
             @"(?<=[\s._-])(?:NSW|NSP|NSZ|XCI|NUP|WUX|WUD|CIA)\b" + SceneTail + @"[\s._-]*$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+        // The NSW tag of a Switch scene name, read as a platform: NSW in capitals and
+        // nothing but release metadata after it, the same anchoring discipline as the
+        // region strip. "Splatoon.2.USA.NSW-BigBlueBox" and "Quest Hunter NSW TRB"
+        // qualify; "NSW vs QLD" and "Orange NSW The Hatchs" do not.
+        private static readonly Regex SwitchSceneTailRegex = new Regex(
+            @"(?<=[\s._-])(?-i:NSW)\b" + SceneTail + @"[\s._-]*$",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // What a video release carries and a console dump never does. A rugby match
+        // or a TV episode can end in "NSW" and then in nothing but metadata
+        // ("NSW 1080p HDTV x264-GRP", "S09E05 -Stroud-NSW"), and a video can carry
+        // "(SWITCH)" as the name of a studio.
+        private static readonly Regex VideoReleaseRegex = new Regex(
+            @"\bS\d{1,3}E\d{1,3}\b|\b(?:HDTV|PDTV|WEB[\s._-]?DL|WEB[\s._-]?Rip|BluRay|BDRip|DVDRip|XviD|HEVC)\b|\b[xh][\s._]?26[45]\b",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
         private static readonly Regex DottedWordsRegex = new Regex(@"^[^.\s]+(?:\.[^.\s]+)+$", RegexOptions.Compiled);
 
         // A BARE leading console-platform prefix: "Nintendo Switch Hollow Knight
@@ -378,6 +394,30 @@ namespace NzbDrone.Core.Parser
             var groupMatch = TrailingGroupNameRegex.Match(tail, anchorIndex);
 
             return (groupMatch.Success ? cleaned + "-" + groupMatch.Groups["group"].Value : cleaned) + decoration;
+        }
+
+        /// <summary>
+        /// Whether a release name ends in the NSW tag of a Switch scene release.
+        /// </summary>
+        /// <remarks>
+        /// NSW is overwhelmingly "New South Wales" in real release names, so the bare
+        /// word proves nothing: it counts only as the start of a metadata tail (see
+        /// <see cref="RegionPlatformToken"/>), on a name that is not a video release.
+        /// </remarks>
+        public static bool HasSwitchSceneTail(string title)
+        {
+            return !title.IsNullOrWhiteSpace() &&
+                   SwitchSceneTailRegex.IsMatch(title) &&
+                   !IsVideoRelease(title);
+        }
+
+        /// <summary>
+        /// Whether a release name carries what a video release has and a console
+        /// dump never does: an episode number, a video source or codec.
+        /// </summary>
+        public static bool IsVideoRelease(string title)
+        {
+            return !title.IsNullOrWhiteSpace() && VideoReleaseRegex.IsMatch(title);
         }
 
         /// <summary>

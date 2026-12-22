@@ -60,8 +60,44 @@ namespace NzbDrone.Core.Parser
             @"\bNS2\b",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+        // The forms that name the console outright wherever they stand: "Nintendo
+        // Switch" and "NSwitch".
+        //
+        // The bare words are NOT here. "Switch" is a word ("Kill Switch", "Time
+        // Switch S01E03") and NSW is overwhelmingly New South Wales ("NSW vs QLD"):
+        // on their own, about 320 of the 883 non-game names in a sweep of real
+        // release names were tagged Switch. They count only beside a corroborating
+        // marker, below.
         private static readonly Regex SwitchRegex = new Regex(
-            @"\b(?:Switch|NSW|NSwitch|Nintendo\s*Switch)\b|\[(?:Switch|NSW|NSwitch|Nintendo\s*Switch)\]",
+            @"\b(?:NSwitch|Nintendo\s*Switch)\b",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // The platform alone in brackets, the way a tracker tags it: "[Switch]",
+        // "(SWITCH)", "[NSW]".
+        private static readonly Regex SwitchTagRegex = new Regex(
+            @"[\[(]\s*(?:Switch|NSwitch)\s*[\])]|\[NSW\]",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        private static readonly Regex BareSwitchRegex = new Regex(
+            @"\bSwitch\b",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // A bare "Switch" that is said to be the platform a release is for: "for
+        // Switch", "on Switch", "Switch port", "Switch edition".
+        private static readonly Regex SwitchPhraseRegex = new Regex(
+            @"\b(?:for|on)\s+(?:the\s+)?Switch\b|\bSwitch\s+(?:1\s+)?(?:port|version|edition)\b",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // "Nintendo" corroborates a bare "Switch" unless it is the name of another
+        // Nintendo platform: "Mighty Switch Force! - Nintendo 3DS" is a 3DS game.
+        private static readonly Regex NintendoRegex = new Regex(
+            @"\bNintendo\b(?![\s._-]*(?:3DS|2DS|DSi?\b|Wii|Game\s*Boy|GB[AC]?\b|64\b|GameCube|NES\b|SNES\b|Famicom))",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // A platform FIELD (a tracker's "[Switch / Multi-Language / ...]") holds the
+        // platform, so the bare word is the platform there.
+        private static readonly Regex BareSwitchNameRegex = new Regex(
+            @"^\s*(?:Switch|NSW)\s*$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // The dump container names double as platform tags in the wild:
@@ -107,9 +143,9 @@ namespace NzbDrone.Core.Parser
         // it's already reachable, adding it here only grows the maintenance
         // surface for no gain. Do not add bare/short tokens (e.g. a 3-letter
         // tag that could be a group, a region code, or noise — that is the
-        // same collision class as the NSW/"New South Wales" false-positive
-        // already parked on SwitchRegex) or common words, even if they
-        // co-occur with a verified group in a blocked title.
+        // same collision class as the NSW/"New South Wales" false positive,
+        // which is why SwitchRegex no longer accepts a bare NSW) or common
+        // words, even if they co-occur with a verified group in a blocked title.
         private static readonly Regex SwitchReleaseGroupRegex = new Regex(
             @"\bSuperXCi\b",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -139,7 +175,7 @@ namespace NzbDrone.Core.Parser
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private static readonly Regex NintendoGBRegex = new Regex(
-            @"(?<!(?<!\d)\d{1,3}(?:[.,]\d+)?\s*)\bGB\b|\b(?:Game\s*Boy|Nintendo\s*Game\s*Boy)\b|\[(?:GB|Game\s*Boy|Nintendo\s*Game\s*Boy)\]",
+            @"(?<!(?<!\d)\d{1,3}(?:[.,]\d+)?[\s-]*)\bGB\b|\b(?:Game\s*Boy|Nintendo\s*Game\s*Boy)\b|\[(?:GB|Game\s*Boy|Nintendo\s*Game\s*Boy)\]",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // PC/Mac/Linux platforms
@@ -199,6 +235,24 @@ namespace NzbDrone.Core.Parser
             }
 
             return ParseNamedPlatform(title);
+        }
+
+        /// <summary>
+        /// Parse a platform from a field that is known to hold a platform name
+        /// ("Switch", "PS4"), not from a whole release name.
+        /// </summary>
+        /// <param name="platformName">The platform as a tracker wrote it</param>
+        /// <returns>Detected platform family, or Unknown if not detected</returns>
+        public static PlatformFamily ParsePlatformName(string platformName)
+        {
+            var platform = ParsePlatform(platformName);
+
+            if (platform == PlatformFamily.Unknown && !string.IsNullOrWhiteSpace(platformName) && BareSwitchNameRegex.IsMatch(platformName))
+            {
+                return PlatformFamily.NintendoSwitch;
+            }
+
+            return platform;
         }
 
         private static PlatformFamily ParseNamedPlatform(string title)
@@ -503,12 +557,20 @@ namespace NzbDrone.Core.Parser
                    SwitchTitleId.ParsePlatform(title) == PlatformFamily.NintendoSwitch2;
         }
 
+        // The bare words "Switch" and NSW prove nothing by themselves (see
+        // SwitchRegex), so each needs a second marker: a container, a title id, the
+        // NSW tail of a scene name, "Nintendo", a phrase that names the console, or
+        // the brackets of a tracker's tag - on a release that is not a video.
         private static bool IsSwitch(string title)
         {
             return SwitchRegex.IsMatch(title) ||
+                   (SwitchTagRegex.IsMatch(title) && !ConsoleTitleParser.IsVideoRelease(title)) ||
                    SwitchContainerRegex.IsMatch(title) ||
                    SwitchReleaseGroupRegex.IsMatch(title) ||
-                   SwitchTitleId.ParsePlatform(title) == PlatformFamily.NintendoSwitch;
+                   SwitchTitleId.ParsePlatform(title) == PlatformFamily.NintendoSwitch ||
+                   ConsoleTitleParser.HasSwitchSceneTail(title) ||
+                   SwitchPhraseRegex.IsMatch(title) ||
+                   (BareSwitchRegex.IsMatch(title) && NintendoRegex.IsMatch(title));
         }
 
         /// <summary>

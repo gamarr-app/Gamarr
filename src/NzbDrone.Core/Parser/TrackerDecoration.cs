@@ -79,7 +79,7 @@ namespace NzbDrone.Core.Parser
             }
 
             var platformName = match.Groups["platform"].Value.Replace('_', ' ').Trim();
-            var platform = WindowsPlatformRegex.IsMatch(platformName) ? PlatformFamily.PC : PlatformParser.ParsePlatform(platformName);
+            var platform = WindowsPlatformRegex.IsMatch(platformName) ? PlatformFamily.PC : PlatformParser.ParsePlatformName(platformName);
 
             if (platform == PlatformFamily.Unknown)
             {
