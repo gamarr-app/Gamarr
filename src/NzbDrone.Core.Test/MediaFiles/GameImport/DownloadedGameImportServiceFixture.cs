@@ -33,6 +33,7 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport
         {
             _game = Builder<Game>.CreateNew()
                 .With(g => g.Path = @"C:\games\Game Title".AsOsAgnostic())
+                .With(g => g.Platform = PlatformFamily.Unknown)
                 .With(g => g.GameMetadata = new GameMetadata { Title = "Game Title" })
                 .Build();
 
@@ -379,6 +380,104 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport
             GivenSuccessfulFolderImport();
 
             Subject.ProcessPath(_folderPath, ImportMode.Auto, _game, _downloadClientItem);
+
+            Mocker.GetMock<IMakeImportDecision>()
+                  .Verify(v => v.GetImportDecisions(
+                      It.Is<List<string>>(l => l.Count == 1 && l.First() == _folderPath),
+                      _game,
+                      _downloadClientItem,
+                      It.IsAny<ParsedGameInfo>(),
+                      true,
+                      It.IsAny<bool>()), Times.Once());
+        }
+
+        private void GivenReleaseFolderHolding(params string[] fileNames)
+        {
+            var files = fileNames.Select(f => Path.Combine(_folderPath, f)).ToArray();
+
+            Mocker.GetMock<IDiskScanService>()
+                  .Setup(s => s.GetVideoFiles(_folderPath, It.IsAny<bool>()))
+                  .Returns(files);
+
+            Mocker.GetMock<IDiskScanService>()
+                  .Setup(s => s.FilterPaths(_folderPath, It.IsAny<IEnumerable<string>>(), It.IsAny<bool>()))
+                  .Returns<string, IEnumerable<string>, bool>((basePath, paths, filterExtras) => paths.ToList());
+        }
+
+        private void VerifyImportedAs(params string[] fileNames)
+        {
+            var expected = fileNames.Select(f => Path.Combine(_folderPath, f)).ToList();
+
+            Mocker.GetMock<IMakeImportDecision>()
+                  .Verify(v => v.GetImportDecisions(
+                      It.Is<List<string>>(l => l.SequenceEqual(expected)),
+                      _game,
+                      _downloadClientItem,
+                      It.IsAny<ParsedGameInfo>(),
+                      true,
+                      It.IsAny<bool>()), Times.Once());
+        }
+
+        [Test]
+        public void should_import_the_game_files_and_archives_of_a_console_release_folder_one_by_one()
+        {
+            // A BlueRoms Switch release: .7z files, an update .nsp, and litter. As
+            // one folder unit the .7z files were copied into the game folder and
+            // replaced the working base game.
+            _game.Platform = PlatformFamily.NintendoSwitch;
+            GivenGameParsedFromFolder();
+            GivenSuccessfulFolderImport();
+            GivenReleaseFolderHolding("Game (World) (Rev 3).7z", "Game [01007EF00011E800][v65536].nsp");
+
+            Subject.ProcessPath(_folderPath, ImportMode.Copy, _game, _downloadClientItem);
+
+            VerifyImportedAs("Game (World) (Rev 3).7z", "Game [01007EF00011E800][v65536].nsp");
+
+            Mocker.GetMock<IMakeImportDecision>()
+                  .Verify(v => v.GetImportDecisions(
+                      It.Is<List<string>>(l => l.Contains(_folderPath)),
+                      It.IsAny<Game>(),
+                      It.IsAny<DownloadClientItem>(),
+                      It.IsAny<ParsedGameInfo>(),
+                      It.IsAny<bool>(),
+                      It.IsAny<bool>()), Times.Never());
+        }
+
+        [Test]
+        public void should_keep_a_console_release_folder_without_archives_as_one_unit()
+        {
+            // Folder-shaped console releases (a disc dump with its sidecars) are
+            // not a wrapper around anything.
+            _game.Platform = PlatformFamily.NintendoSwitch;
+            GivenGameParsedFromFolder();
+            GivenSuccessfulFolderImport();
+            GivenReleaseFolderHolding("Game.xci");
+
+            Subject.ProcessPath(_folderPath, ImportMode.Copy, _game, _downloadClientItem);
+
+            Mocker.GetMock<IMakeImportDecision>()
+                  .Verify(v => v.GetImportDecisions(
+                      It.Is<List<string>>(l => l.Count == 1 && l.First() == _folderPath),
+                      _game,
+                      _downloadClientItem,
+                      It.IsAny<ParsedGameInfo>(),
+                      true,
+                      It.IsAny<bool>()), Times.Once());
+        }
+
+        [TestCase(PlatformFamily.Unknown)]
+        [TestCase(PlatformFamily.PC)]
+        [TestCase(PlatformFamily.Linux)]
+        [TestCase(PlatformFamily.Mac)]
+        public void should_keep_a_pc_release_folder_with_archives_as_one_unit(PlatformFamily platform)
+        {
+            // An installer tree is the game, archives and all.
+            _game.Platform = platform;
+            GivenGameParsedFromFolder();
+            GivenSuccessfulFolderImport();
+            GivenReleaseFolderHolding("Game.part1.rar", "Game.part2.rar", "setup.exe");
+
+            Subject.ProcessPath(_folderPath, ImportMode.Copy, _game, _downloadClientItem);
 
             Mocker.GetMock<IMakeImportDecision>()
                   .Verify(v => v.GetImportDecisions(

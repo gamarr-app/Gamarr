@@ -438,6 +438,7 @@ namespace NzbDrone.Core.Test.RemotePathMappingsTests
 
             _game = Builder<Game>.CreateNew()
                 .With(g => g.Path = Path.Combine(_dataRoot, "games", "Game Title"))
+                .With(g => g.Platform = PlatformFamily.Unknown)
                 .With(g => g.GameMetadata = new GameMetadata { Title = "Game Title" })
                 .Build();
 

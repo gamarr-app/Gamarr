@@ -8,6 +8,8 @@ using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.MediaFiles.GameImport;
+using NzbDrone.Core.Parser.Model;
 using SharpCompress.Archives;
 using SharpCompress.Archives.Rar;
 using SharpCompress.Common;
@@ -34,6 +36,17 @@ namespace NzbDrone.Core.MediaFiles.Archives
         /// The message names the file and says why, and is fit to show the user.
         /// </exception>
         GameArchiveInspection InspectImportUnit(string path, bool allowWholeArchive = false);
+
+        /// <summary>
+        /// Why importing this unit as it stands would put something in the game
+        /// folder that cannot be played, or null when it would not. Archives are
+        /// never a console game file: an archive path that was not inspected for
+        /// extraction would be copied across as a .7z, and so would the archives
+        /// of a console release folder. PC folders carry archives as ordinary
+        /// assets and are never judged here.
+        /// </summary>
+        string FindUnplayableImportReason(LocalGame localGame);
+
         void ExtractEntry(GameArchiveInspection inspection, string destinationPath);
         void ExtractArchive(GameArchiveInspection inspection, string destinationFolder);
     }
@@ -240,6 +253,39 @@ namespace NzbDrone.Core.MediaFiles.Archives
 
                 return null;
             }
+        }
+
+        public string FindUnplayableImportReason(LocalGame localGame)
+        {
+            var path = localGame?.Path;
+
+            // An inspected archive is extracted on import, so what lands is the
+            // game file inside it (or the PC tree), not the archive.
+            if (path.IsNullOrWhiteSpace() || localGame.ArchiveInspection != null)
+            {
+                return null;
+            }
+
+            if (!_diskProvider.FolderExists(path))
+            {
+                return IsArchiveFile(path)
+                    ? $"'{Path.GetFileName(path)}' is an archive that was not extracted, importing it would leave an unplayable archive in the game folder"
+                    : null;
+            }
+
+            if (ImportDecisionMaker.AllowsWholeArchiveExtraction(localGame.Game))
+            {
+                return null;
+            }
+
+            var archive = _diskProvider.GetFiles(path, true)
+                .FirstOrDefault(f => IsArchiveFile(f) &&
+                                     !DiskScanService.IsExcludedPath(path, f) &&
+                                     !_ignoredExtensionService.IsIgnored(f));
+
+            return archive == null
+                ? null
+                : $"The release folder holds the archive '{Path.GetFileName(archive)}' which was not extracted, importing the folder would leave an unplayable archive in the game folder";
         }
 
         /// <summary>

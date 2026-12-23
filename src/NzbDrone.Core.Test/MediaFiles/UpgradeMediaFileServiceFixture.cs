@@ -5,6 +5,7 @@ using Moq;
 using NUnit.Framework;
 using NzbDrone.Common.Disk;
 using NzbDrone.Core.MediaFiles;
+using NzbDrone.Core.MediaFiles.Archives;
 using NzbDrone.Core.MediaFiles.GameImport;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Parser.Model;
@@ -90,6 +91,46 @@ namespace NzbDrone.Core.Test.MediaFiles
             Subject.UpgradeGameFile(_gameFile, _localGame);
 
             Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFile(It.IsAny<string>(), It.IsAny<string>()), Times.Once());
+        }
+
+        private void GivenImportIsUnplayable()
+        {
+            Mocker.GetMock<IGameArchiveService>()
+                  .Setup(c => c.FindUnplayableImportReason(_localGame))
+                  .Returns("The release folder holds the archive 'Game.7z' which was not extracted");
+        }
+
+        [Test]
+        public void should_not_touch_the_existing_file_for_an_import_that_is_not_playable()
+        {
+            // The existing base was recycled before the new one was moved in; with
+            // the recycle bin off that deleted a working game for a .7z.
+            GivenSingleGameWithSingleGameFile();
+            GivenImportIsUnplayable();
+
+            Assert.Throws<UnplayableImportException>(() => Subject.UpgradeGameFile(_gameFile, _localGame));
+
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFile(It.IsAny<string>(), It.IsAny<string>()), Times.Never());
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFolder(It.IsAny<string>()), Times.Never());
+            Mocker.GetMock<IMediaFileService>().Verify(v => v.Delete(It.IsAny<GameFile>(), It.IsAny<DeleteMediaFileReason>()), Times.Never());
+            Mocker.GetMock<IMoveGameFiles>().Verify(v => v.MoveGameFile(It.IsAny<GameFile>(), It.IsAny<LocalGame>()), Times.Never());
+            Mocker.GetMock<IMoveGameFiles>().Verify(v => v.CopyGameFile(It.IsAny<GameFile>(), It.IsAny<LocalGame>()), Times.Never());
+
+            ExceptionVerification.ExpectedWarns(1);
+        }
+
+        [Test]
+        public void should_not_move_a_component_that_is_not_playable_either()
+        {
+            GivenSingleGameWithSingleGameFile();
+            GivenImportIsUnplayable();
+            _localGame.FileGameInfo = new ParsedGameInfo { ContentType = ReleaseContentType.UpdateOnly };
+
+            Assert.Throws<UnplayableImportException>(() => Subject.UpgradeGameFile(_gameFile, _localGame, true));
+
+            Mocker.GetMock<IMoveGameFiles>().Verify(v => v.CopyGameFile(It.IsAny<GameFile>(), It.IsAny<LocalGame>()), Times.Never());
+
+            ExceptionVerification.ExpectedWarns(1);
         }
 
         [Test]

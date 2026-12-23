@@ -179,8 +179,12 @@ namespace NzbDrone.Core.MediaFiles.GameImport
         /// entries in a real library never set one. A console platform keeps the
         /// original exactly-one-ROM-entry rule, where collapsing a release into
         /// one file is both possible and what the library scanner wants.
+        ///
+        /// Public because it is also the line between the two ways a release
+        /// folder is imported: a PC folder as one unit, a console folder holding
+        /// archives as one unit per game file and archive.
         /// </summary>
-        private static bool AllowsWholeArchiveExtraction(Game game)
+        public static bool AllowsWholeArchiveExtraction(Game game)
         {
             if (game == null)
             {

@@ -91,7 +91,7 @@ namespace NzbDrone.Core.Test.MediaFiles
         {
             Mocker.GetMock<IParsingService>()
                   .Setup(s => s.GetGame(It.IsAny<string>()))
-                  .Returns(Builder<Game>.CreateNew().Build());
+                  .Returns(Builder<Game>.CreateNew().With(g => g.Platform = PlatformFamily.Unknown).Build());
         }
 
         private void GivenSuccessfulImport()

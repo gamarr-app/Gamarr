@@ -70,16 +70,25 @@ namespace NzbDrone.Core.MediaFiles.GameImport
 
             var importResults = new List<ImportResult>();
 
-            foreach (var importDecision in qualifiedImports.OrderByDescending(e => e.LocalGame.Size))
+            // The base goes first, so that what lands beside it (an update, DLC)
+            // finds it in place: a component import points the game's primary file
+            // at itself, and the base import that follows would then take it for
+            // the base to replace.
+            foreach (var importDecision in qualifiedImports.OrderBy(e => e.LocalGame.IsComponentRelease).ThenByDescending(e => e.LocalGame.Size))
             {
                 var localGame = importDecision.LocalGame;
                 var oldFiles = new List<DeletedGameFile>();
 
                 try
                 {
-                    // check if already imported
-                    if (importResults.Select(r => r.ImportDecision.LocalGame.Game)
-                                         .Select(m => m.Id).Contains(localGame.Game.Id))
+                    // A game has one base file, so only the best base release of a
+                    // batch is imported. A component (update, DLC) does not compete
+                    // for that place: it lands alongside the base, which is how a
+                    // release folder holding the game and its update imports whole.
+                    if (!localGame.IsComponentRelease &&
+                        importResults.Where(r => !r.ImportDecision.LocalGame.IsComponentRelease)
+                                     .Select(r => r.ImportDecision.LocalGame.Game)
+                                     .Select(m => m.Id).Contains(localGame.Game.Id))
                     {
                         importResults.Add(new ImportResult(importDecision, "Game has already been imported"));
                         continue;

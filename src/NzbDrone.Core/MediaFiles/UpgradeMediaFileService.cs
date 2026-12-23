@@ -4,6 +4,7 @@ using System.Linq;
 using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
+using NzbDrone.Core.MediaFiles.Archives;
 using NzbDrone.Core.MediaFiles.GameImport;
 using NzbDrone.Core.Parser.Model;
 
@@ -20,24 +21,43 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IMediaFileService _mediaFileService;
         private readonly IMoveGameFiles _gameFileMover;
         private readonly IDiskProvider _diskProvider;
+        private readonly IGameArchiveService _gameArchiveService;
         private readonly Logger _logger;
 
         public UpgradeMediaFileService(IRecycleBinProvider recycleBinProvider,
                                        IMediaFileService mediaFileService,
                                        IMoveGameFiles gameFileMover,
                                        IDiskProvider diskProvider,
+                                       IGameArchiveService gameArchiveService,
                                        Logger logger)
         {
             _recycleBinProvider = recycleBinProvider;
             _mediaFileService = mediaFileService;
             _gameFileMover = gameFileMover;
             _diskProvider = diskProvider;
+            _gameArchiveService = gameArchiveService;
             _logger = logger;
         }
 
         public GameFileMoveResult UpgradeGameFile(GameFile gameFile, LocalGame localGame, bool copyOnly = false)
         {
             _logger.Trace("Upgrading game file.");
+
+            // Everything below recycles the file the game has now before the new
+            // one is moved in, and with the recycle bin off that is deletion. So
+            // first make sure what comes in is playable. NotArchiveSpecification
+            // rejects a loose archive and the folder import splits a console
+            // release into extractable units, so this is the backstop that stands
+            // between anything they miss (a release folder that still carries
+            // its .7z files) and the only working copy.
+            var unplayableReason = _gameArchiveService.FindUnplayableImportReason(localGame);
+
+            if (unplayableReason != null)
+            {
+                _logger.Warn("Not importing {0} for {1}, the existing game file is left alone: {2}", localGame.Path, localGame.Game, unplayableReason);
+
+                throw new UnplayableImportException(unplayableReason);
+            }
 
             var moveFileResult = new GameFileMoveResult();
 

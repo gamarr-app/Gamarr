@@ -7,7 +7,9 @@ using Moq;
 using NUnit.Framework;
 using NzbDrone.Common.Disk;
 using NzbDrone.Core.MediaFiles;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.MediaFiles.Archives;
+using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Test.Framework;
 using NzbDrone.Test.Common;
 using DictionarySizeLimits = SharpCompress.Common.DictionarySizeLimits;
@@ -189,6 +191,70 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             inspection.ArchivePath.Should().Be(Path.Combine(folder, "Kirby Return to Dream Land Deluxe.7z"));
             inspection.EntryName.Should().Be(EntryName);
             inspection.EntrySize.Should().Be(EntrySize);
+        }
+
+        private static LocalGame GivenImportOf(string path, PlatformFamily platform)
+        {
+            return new LocalGame { Path = path, Game = new Game { Platform = platform } };
+        }
+
+        [Test]
+        public void should_call_a_console_release_folder_that_still_holds_its_archive_unplayable()
+        {
+            // The folder import copies everything it is given: a .7z in a Switch
+            // game folder, replacing the working file the game had.
+            var folder = GivenReleaseFolder(true);
+
+            var reason = Subject.FindUnplayableImportReason(GivenImportOf(folder, PlatformFamily.NintendoSwitch));
+
+            reason.Should().Contain("Kirby Return to Dream Land Deluxe.7z");
+        }
+
+        [TestCase(PlatformFamily.Unknown)]
+        [TestCase(PlatformFamily.PC)]
+        [TestCase(PlatformFamily.Linux)]
+        [TestCase(PlatformFamily.Mac)]
+        public void should_not_call_a_pc_release_folder_with_an_archive_unplayable(PlatformFamily platform)
+        {
+            var folder = GivenReleaseFolder();
+
+            Subject.FindUnplayableImportReason(GivenImportOf(folder, platform)).Should().BeNull();
+        }
+
+        [Test]
+        public void should_not_count_an_archive_in_a_hidden_folder_of_a_console_release()
+        {
+            var folder = Path.Combine(TempFolder, "Kirby (BlueRoms)");
+
+            Directory.CreateDirectory(Path.Combine(folder, ".pad"));
+            File.Copy(_archivePath, Path.Combine(folder, ".pad", "filler.7z"));
+            File.WriteAllText(Path.Combine(folder, "Kirby.nsp"), "nsp");
+
+            Subject.FindUnplayableImportReason(GivenImportOf(folder, PlatformFamily.NintendoSwitch)).Should().BeNull();
+        }
+
+        [Test]
+        public void should_call_an_archive_file_that_was_not_inspected_unplayable()
+        {
+            Subject.FindUnplayableImportReason(GivenImportOf(_archivePath, PlatformFamily.NintendoSwitch)).Should().Contain("TestGameArchive.7z");
+        }
+
+        [Test]
+        public void should_not_call_an_inspected_archive_unplayable()
+        {
+            var localGame = GivenImportOf(_archivePath, PlatformFamily.NintendoSwitch);
+            localGame.ArchiveInspection = Subject.InspectImportUnit(_archivePath);
+
+            Subject.FindUnplayableImportReason(localGame).Should().BeNull();
+        }
+
+        [Test]
+        public void should_not_call_a_loose_game_file_unplayable()
+        {
+            var path = Path.Combine(TempFolder, "Kirby.nsp");
+            File.WriteAllText(path, "nsp");
+
+            Subject.FindUnplayableImportReason(GivenImportOf(path, PlatformFamily.NintendoSwitch)).Should().BeNull();
         }
 
         [Test]

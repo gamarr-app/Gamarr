@@ -327,6 +327,79 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport
             result.Where(i => i.Result == ImportResultType.Imported).Should().HaveCount(_approvedDecisions.Count);
         }
 
+        private ImportDecision GivenUpdateDecision(long size)
+        {
+            var baseGame = _approvedDecisions.First().LocalGame;
+
+            return new ImportDecision(
+                new LocalGame
+                {
+                    Game = baseGame.Game,
+                    Path = Path.Combine(baseGame.Game.Path, "Portal 2 Update.nsp"),
+                    Quality = new QualityModel(),
+                    Size = size,
+                    FileGameInfo = new ParsedGameInfo { ContentType = ReleaseContentType.UpdateOnly }
+                });
+        }
+
+        [Test]
+        public void should_import_an_update_alongside_the_base_of_the_same_release()
+        {
+            // A release folder holding the game and its update: both are for the
+            // one game, and the update was skipped as "already imported".
+            GivenExistingFileOnDisk();
+
+            var all = new List<ImportDecision>(_approvedDecisions) { GivenUpdateDecision(80.Megabytes()) };
+
+            var results = Subject.Import(all, false);
+
+            results.Where(i => i.Result == ImportResultType.Imported).Should().HaveCount(2);
+        }
+
+        [Test]
+        public void should_import_the_base_before_an_update_even_when_the_update_is_larger()
+        {
+            // The update points the game's primary file at itself, so the base
+            // import after it would take the update for the base to replace.
+            var imported = new List<LocalGame>();
+
+            Mocker.GetMock<IUpgradeMediaFiles>()
+                  .Setup(s => s.UpgradeGameFile(It.IsAny<GameFile>(), It.IsAny<LocalGame>(), It.IsAny<bool>()))
+                  .Callback<GameFile, LocalGame, bool>((file, localGame, copyOnly) => imported.Add(localGame))
+                  .Returns(new GameFileMoveResult());
+
+            var baseDecision = _approvedDecisions.First();
+            baseDecision.LocalGame.Size = 1.Megabytes();
+
+            Subject.Import(new List<ImportDecision> { GivenUpdateDecision(2.Gigabytes()), baseDecision }, true);
+
+            imported.Should().HaveCount(2);
+            imported.First().Should().BeSameAs(baseDecision.LocalGame);
+        }
+
+        [Test]
+        public void should_still_import_only_one_base_per_game_when_an_update_is_in_the_batch()
+        {
+            GivenExistingFileOnDisk();
+
+            _approvedDecisions.First().LocalGame.Size = 100.Megabytes();
+
+            var secondBase = new ImportDecision(new LocalGame
+            {
+                Game = _approvedDecisions.First().LocalGame.Game,
+                Path = @"C:\Test\Games\Portal 2\Portal 2 Other.nsp".AsOsAgnostic(),
+                Quality = new QualityModel(),
+                Size = 10.Megabytes()
+            });
+
+            var all = new List<ImportDecision>(_approvedDecisions) { GivenUpdateDecision(80.Megabytes()), secondBase };
+
+            var results = Subject.Import(all, false);
+
+            results.Where(i => i.Result == ImportResultType.Imported).Should().HaveCount(2);
+            results.Should().ContainSingle(i => i.Result == ImportResultType.Skipped && i.ImportDecision == secondBase);
+        }
+
         [Test]
         public void should_move_new_downloads()
         {

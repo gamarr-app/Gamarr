@@ -739,17 +739,23 @@ namespace NzbDrone.Core.MediaFiles
 
         public List<string> FilterPaths(string basePath, IEnumerable<string> paths, bool filterExtras = true)
         {
-            var filteredPaths =  paths.Where(path => !ExcludedSubFoldersRegex.IsMatch(basePath.GetRelativePath(path)))
-                                      .Where(path => !ExcludedFilesRegex.IsMatch(Path.GetFileName(path)))
-                                      .ToList();
+            return paths.Where(path => !IsExcludedPath(basePath, path, filterExtras)).ToList();
+        }
 
-            if (filterExtras)
-            {
-                filteredPaths = filteredPaths.Where(path => !ExcludedExtrasSubFolderRegex.IsMatch(basePath.GetRelativePath(path)))
-                                             .ToList();
-            }
+        /// <summary>
+        /// Whether a file under <paramref name="basePath"/> is release or system
+        /// litter and never part of a game: hidden folders (.pad), ._ / .DS_Store /
+        /// Thumbs.db files and, unless <paramref name="filterExtras"/> is off,
+        /// extras/other/sample folders. Static so everything that has to agree on
+        /// what a release folder really holds asks the same rule.
+        /// </summary>
+        public static bool IsExcludedPath(string basePath, string path, bool filterExtras = true)
+        {
+            var relativePath = basePath.GetRelativePath(path);
 
-            return filteredPaths;
+            return ExcludedSubFoldersRegex.IsMatch(relativePath) ||
+                   ExcludedFilesRegex.IsMatch(Path.GetFileName(path)) ||
+                   (filterExtras && ExcludedExtrasSubFolderRegex.IsMatch(relativePath));
         }
 
         private void SetPermissions(string path)
