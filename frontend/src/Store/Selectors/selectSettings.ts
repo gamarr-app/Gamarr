@@ -10,6 +10,7 @@ import {
   ValidationFailure,
   ValidationWarning,
 } from 'typings/pending';
+import getErrorMessage from 'Utilities/Object/getErrorMessage';
 
 interface ValidationFailures {
   errors: ValidationError[];
@@ -17,16 +18,32 @@ interface ValidationFailures {
 }
 
 function getValidationFailures(saveError?: Error): ValidationFailures {
+  if (!saveError || saveError.status !== 400) {
+    return {
+      errors: [],
+      warnings: [],
+    };
+  }
+
   // A 400 does not guarantee a validation-failure body: a reverse proxy or a
   // request rejected before it reached our controllers answers with an HTML
   // page or nothing at all, leaving responseJSON undefined.
-  if (
-    !saveError ||
-    saveError.status !== 400 ||
-    !Array.isArray(saveError.responseJSON)
-  ) {
+  if (!Array.isArray(saveError.responseJSON)) {
+    const errorMessage = getErrorMessage(saveError);
+
+    // Checks made past the controller's validator answer with one message and
+    // no property name, so it belongs to the form rather than to a field.
     return {
-      errors: [],
+      errors: errorMessage
+        ? [
+            {
+              isWarning: false,
+              propertyName: '',
+              errorMessage,
+              severity: 'error',
+            },
+          ]
+        : [],
       warnings: [],
     };
   }

@@ -17,7 +17,8 @@ function getErrorMessage(
     return error.statusBody.message;
   }
 
-  if (!error.responseJSON) {
+  // A body that is valid JSON need not be an object, and `in` throws on a string
+  if (!error.responseJSON || typeof error.responseJSON !== 'object') {
     return fallbackErrorMessage;
   }
 

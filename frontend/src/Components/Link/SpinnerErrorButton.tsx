@@ -18,7 +18,13 @@ function getTestResult(error: Error | string | undefined) {
     };
   }
 
-  if (typeof error === 'string' || error.status !== 400) {
+  // Only a list of validation failures can be all warnings. A 400 can also
+  // carry a single `{ message }`, a proxy's HTML page or nothing at all.
+  if (
+    typeof error === 'string' ||
+    error.status !== 400 ||
+    !Array.isArray(error.responseJSON)
+  ) {
     return {
       wasSuccessful: false,
       hasWarning: false,
@@ -26,7 +32,7 @@ function getTestResult(error: Error | string | undefined) {
     };
   }
 
-  const failures = error.responseJSON as ValidationFailure[];
+  const failures: ValidationFailure[] = error.responseJSON;
 
   const { hasError, hasWarning } = failures.reduce(
     (acc, failure) => {
