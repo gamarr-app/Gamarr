@@ -1,5 +1,6 @@
 module.exports = {
   testEnvironment: "jsdom",
+  setupFiles: ["<rootDir>/frontend/jest.setup.js"],
   roots: ["<rootDir>/frontend/src"],
   moduleDirectories: ["node_modules", "frontend/src", "frontend/src/Shims"],
   moduleFileExtensions: ["ts", "tsx", "js", "jsx"],

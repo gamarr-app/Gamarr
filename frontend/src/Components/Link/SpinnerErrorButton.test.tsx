@@ -5,6 +5,12 @@ import SpinnerErrorButton from './SpinnerErrorButton';
 
 import '@testing-library/jest-dom';
 
+// react-router is ESM-only and jest can't load it. The button renders no link.
+jest.mock('react-router', () => ({
+  __esModule: true,
+  Link: () => null,
+}));
+
 jest.mock('Components/Icon', () => ({
   __esModule: true,
   default: ({ kind }: { kind?: string }) => (
