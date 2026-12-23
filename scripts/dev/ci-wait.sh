@@ -23,6 +23,8 @@ FIND_TIMEOUT="${CI_WAIT_FIND_TIMEOUT:-600}"
 # gh reads GH_REPO; an empty --repo array would trip bash 3.2 under set -u.
 [ -n "${CI_WAIT_REPO:-}" ] && export GH_REPO="$CI_WAIT_REPO"
 
+HERE="$(cd "$(dirname "$0")" && pwd)"
+
 INNER=0
 if [ "${1:-}" = "--inner" ]; then INNER=1; shift; fi
 SHA="${1:-}"
@@ -35,18 +37,23 @@ fi
 if [ "$INNER" = "0" ]; then
     [ -x "$TRACK_JOB" ] || { echo "no track-job.sh at $TRACK_JOB" >&2; exit 1; }
     exec "$TRACK_JOB" --quiet here --run "ci-${SHA:0:8}" -- \
-        "$(cd "$(dirname "$0")" && pwd)/$(basename "$0")" --inner "$SHA"
+        "$HERE/$(basename "$0")" --inner "$SHA"
 fi
 
-# Inner half: runs detached under track-job.sh.
+# Inner half: runs detached under track-job.sh, which may start it outside the
+# repo, where gh cannot tell which repo is meant.
+cd "$HERE" || exit 1
+GH_ERR=$(mktemp)
+trap 'rm -f "$GH_ERR"' EXIT
 deadline=$(( $(date +%s) + FIND_TIMEOUT ))
 RUN_ID=""
 while :; do
     RUN_ID=$(gh run list --commit "$SHA" --workflow CI \
-        --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null)
+        --json databaseId --jq '.[0].databaseId // empty' 2>"$GH_ERR")
     [ -n "$RUN_ID" ] && break
     if [ "$(date +%s)" -ge "$deadline" ]; then
         echo "no CI run appeared for $SHA within ${FIND_TIMEOUT}s"
+        cat "$GH_ERR"
         exit 1
     fi
     sleep 15
@@ -62,7 +69,7 @@ while :; do
     sleep 20
 done
 
-[ "$CONCLUSION" = "failure" ] && "$(dirname "$0")/ci-errors.sh" "$RUN_ID"
+[ "$CONCLUSION" = "failure" ] && "$HERE/ci-errors.sh" "$RUN_ID"
 
 echo "CI run $RUN_ID for $SHA: $CONCLUSION"
 echo "run id: $RUN_ID"
