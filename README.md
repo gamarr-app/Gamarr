@@ -107,7 +107,7 @@ release is available, but updating still means pulling a new image:
 * **Download clients** — SABnzbd, NZBGet, qBittorrent, Deluge, rTorrent,
   Transmission, uTorrent, and more
 * **Virus scanning** — optional ClamAV scan of imports, with quarantine
-* **Notifications** — Discord, Telegram, Slack, Webhook, Apprise, Notifiarr, and
+* **Notifications** — Discord, Telegram, Slack, Webhook, Apprise, Notifiarr, RomM, and
   ~20 others
 * **Game-aware renaming** — tokens such as {Game Title}, {Edition Tags},
   {SteamAppId}
