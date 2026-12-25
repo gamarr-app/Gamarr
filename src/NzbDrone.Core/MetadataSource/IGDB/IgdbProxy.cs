@@ -168,14 +168,15 @@ namespace NzbDrone.Core.MetadataSource.IGDB
             }
 
             // IGDB tracks GOG product ids via the external_games endpoint
-            // Category 5 = GOG. Batched: one query resolves up to 200 ids.
+            // Source 5 = GOG. IGDB deprecated category in favour of external_game_source,
+            // so a row may carry either one. Batched: one query resolves up to 200 ids.
             // Chunks are kept well under the 500-row response limit because a
             // single uid can match multiple external_games rows (regional and
             // re-release entries); rows past the limit would be silently lost.
             foreach (var chunk in gogIds.Distinct().Chunk(200))
             {
                 var uidList = string.Join(",", chunk.Select(id => $"\"{id}\""));
-                var query = $"fields game, uid; where category = 5 & uid = ({uidList}); limit 500;";
+                var query = $"fields game, uid; where (external_game_source = 5 | category = 5) & uid = ({uidList}); limit 500;";
                 var externalGames = ExecuteQuery<IgdbExternalGameResource>("external_games", query);
 
                 if (externalGames == null)
