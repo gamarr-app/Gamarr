@@ -8,6 +8,9 @@ namespace NzbDrone.Core.Games
     // yet; Unknown / None means the source was asked and has no rating.
     public class GameCompatibility : MemberwiseEquatable<GameCompatibility>, IEmbeddedDocument
     {
+        // The app the ratings are for, which need not be the entry's own SteamAppId
+        public int SteamAppId { get; set; }
+
         public SteamDeckCategory SteamDeck { get; set; }
         public ProtonDbTier ProtonDb { get; set; }
     }

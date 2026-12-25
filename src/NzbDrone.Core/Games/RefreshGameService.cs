@@ -212,9 +212,12 @@ namespace NzbDrone.Core.Games
                 gameMetadata.DlcReferences = gameInfo.DlcReferences;
             }
 
-            if (gameMetadata.SteamAppId > 0 && game.IsPcEntry())
+            // A game added through IGDB has no SteamAppId of its own, so it is rated by the app IGDB links to
+            var ratedSteamAppId = gameMetadata.SteamAppId > 0 ? gameMetadata.SteamAppId : gameInfo.LinkedSteamAppId;
+
+            if (ratedSteamAppId > 0 && game.IsPcEntry())
             {
-                gameMetadata.Compatibility = _gameCompatibility.GetCompatibility(gameMetadata.SteamAppId, gameMetadata.Compatibility);
+                gameMetadata.Compatibility = _gameCompatibility.GetCompatibility(ratedSteamAppId, gameMetadata.Compatibility);
             }
 
             // add collection

@@ -36,6 +36,15 @@ namespace NzbDrone.Core.Games
         public int SteamAppId { get; set; }
 
         /// <summary>
+        /// The Steam app the metadata source links to this game, not stored.
+        /// It is not an identity like SteamAppId: several IGDB games (editions,
+        /// remasters) can link one app, and two entries with the same
+        /// SteamAppId are treated as the same title.
+        /// </summary>
+        [MemberwiseEqualityIgnore]
+        public int LinkedSteamAppId { get; set; }
+
+        /// <summary>
         /// Secondary identifier - IGDB ID (for metadata enrichment)
         /// </summary>
         public int IgdbId { get; set; }

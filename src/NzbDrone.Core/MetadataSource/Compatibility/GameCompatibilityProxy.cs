@@ -39,6 +39,12 @@ namespace NzbDrone.Core.MetadataSource.Compatibility
 
         public GameCompatibility GetCompatibility(int steamAppId, GameCompatibility previous)
         {
+            // Ratings of another app say nothing about this one
+            if (previous != null && previous.SteamAppId > 0 && previous.SteamAppId != steamAppId)
+            {
+                previous = null;
+            }
+
             var steamDeck = TryFetch("Steam Deck", steamAppId, FetchSteamDeck);
             var protonDb = TryFetch("ProtonDB", steamAppId, FetchProtonDb);
 
@@ -49,6 +55,7 @@ namespace NzbDrone.Core.MetadataSource.Compatibility
 
             return new GameCompatibility
             {
+                SteamAppId = steamAppId,
                 SteamDeck = steamDeck ?? previous?.SteamDeck ?? SteamDeckCategory.Unknown,
                 ProtonDb = protonDb ?? previous?.ProtonDb ?? ProtonDbTier.None
             };

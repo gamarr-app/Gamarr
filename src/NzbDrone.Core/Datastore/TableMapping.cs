@@ -184,7 +184,8 @@ namespace NzbDrone.Core.Datastore
             Mapper.Entity<UpdateHistory>("UpdateHistory").RegisterModel();
 
             Mapper.Entity<GameMetadata>("GameMetadata").RegisterModel()
-                .Ignore(s => s.Translations);
+                .Ignore(s => s.Translations)
+                .Ignore(s => s.LinkedSteamAppId);
 
             Mapper.Entity<GameCollection>("Collections").RegisterModel();
 

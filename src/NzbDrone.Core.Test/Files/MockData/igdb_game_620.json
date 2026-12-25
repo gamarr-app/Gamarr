@@ -96,7 +96,7 @@
       { "id": 20004, "category": 13, "url": "https://store.steampowered.com/app/620/Portal_2/", "trusted": true }
     ],
     "external_games": [
-      { "id": 15003, "category": 1, "uid": "620", "url": "https://store.steampowered.com/app/620" }
+      { "id": 15003, "external_game_source": 1, "uid": "620", "url": "https://store.steampowered.com/app/620" }
     ]
   }
 ]

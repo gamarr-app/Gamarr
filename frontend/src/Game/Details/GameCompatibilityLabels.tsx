@@ -43,7 +43,10 @@ function GameCompatibilityLabels(props: GameCompatibilityLabelsProps) {
       ) : null}
 
       {protonRating ? (
-        <Link to={`https://www.protondb.com/app/${steamAppId}`}>
+        // Ratings stored before they named their app belong to the entry's own
+        <Link
+          to={`https://www.protondb.com/app/${compatibility.steamAppId || steamAppId}`}
+        >
           <Label kind={protonRating.kind} size={sizes.LARGE}>
             {translate('ProtonDbRating', {
               rating: translate(protonRating.name),

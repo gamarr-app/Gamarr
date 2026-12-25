@@ -721,7 +721,10 @@ namespace NzbDrone.Core.MetadataSource.IGDB
                 CleanOriginalTitle = resource.Name.CleanGameTitle(),
                 Overview = resource.Summary ?? resource.Storyline,
                 GameType = (GameType)resource.Category,
-                Website = resource.Url
+                Website = resource.Url,
+
+                // An entry can link demos and re-releases too; the original app has the lowest number
+                LinkedSteamAppId = resource.ExternalGames?.Select(e => e.GetSteamAppId()).Where(id => id > 0).Min() ?? 0
             };
 
             // Release date

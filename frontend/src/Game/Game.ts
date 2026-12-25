@@ -65,6 +65,7 @@ export interface Ratings {
 }
 
 export interface GameCompatibility {
+  steamAppId: number;
   steamDeck: 'unknown' | 'unsupported' | 'playable' | 'verified';
   protonDb:
     'none' | 'borked' | 'bronze' | 'silver' | 'gold' | 'platinum' | 'native';

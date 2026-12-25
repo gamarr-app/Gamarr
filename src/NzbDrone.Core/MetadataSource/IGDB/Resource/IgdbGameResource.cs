@@ -560,8 +560,12 @@ namespace NzbDrone.Core.MetadataSource.IGDB.Resource
         [JsonProperty("id")]
         public int Id { get; set; }
 
+        // Deprecated by IGDB in favour of external_game_source, which uses the same numbers
         [JsonProperty("category")]
         public int Category { get; set; }
+
+        [JsonProperty("external_game_source")]
+        public int? ExternalGameSource { get; set; }
 
         [JsonProperty("game")]
         public int? Game { get; set; }
@@ -606,7 +610,7 @@ namespace NzbDrone.Core.MetadataSource.IGDB.Resource
         /// </summary>
         public int? GetSteamAppId()
         {
-            if (Category == 1 && !string.IsNullOrEmpty(Uid) && int.TryParse(Uid, out var steamId))
+            if ((ExternalGameSource ?? Category) == 1 && !string.IsNullOrEmpty(Uid) && int.TryParse(Uid, out var steamId))
             {
                 return steamId;
             }

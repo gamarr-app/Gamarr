@@ -18,6 +18,7 @@ namespace NzbDrone.Core.Test.Games
     public class RefreshGameServiceCompatibilityFixture : CoreTest<RefreshGameService>
     {
         private GameMetadata _game;
+        private GameMetadata _gameInfo;
         private Game _existingGame;
 
         [SetUp]
@@ -46,12 +47,13 @@ namespace NzbDrone.Core.Test.Games
                   .Setup(s => s.Get(_existingGame.GameMetadataId))
                   .Returns(_game);
 
-            var gameInfo = _game.JsonClone();
-            gameInfo.CollectionIgdbId = 0;
+            _gameInfo = _game.JsonClone();
+            _gameInfo.CollectionIgdbId = 0;
+            _gameInfo.LinkedSteamAppId = 0;
 
             Mocker.GetMock<IProvideGameInfo>()
                   .Setup(s => s.GetGameInfoByIgdbId(It.IsAny<int>()))
-                  .Returns(gameInfo);
+                  .Returns(_gameInfo);
 
             Mocker.GetMock<IRootFolderService>()
                   .Setup(s => s.GetBestRootFolderPath(It.IsAny<string>(), null))
@@ -80,6 +82,35 @@ namespace NzbDrone.Core.Test.Games
 
             Mocker.GetMock<IGameMetadataService>()
                   .Verify(v => v.Upsert(It.Is<GameMetadata>(m => m.Compatibility == compatibility)), Times.Once());
+        }
+
+        [Test]
+        public void should_rate_an_igdb_game_by_the_linked_app_without_making_it_the_identity()
+        {
+            _game.SteamAppId = 0;
+            _gameInfo.LinkedSteamAppId = 620;
+
+            WhenRefreshed();
+
+            Mocker.GetMock<IProvideGameCompatibility>()
+                  .Verify(v => v.GetCompatibility(620, null), Times.Once());
+
+            Mocker.GetMock<IGameMetadataService>()
+                  .Verify(v => v.Upsert(It.Is<GameMetadata>(m => m.SteamAppId == 0 && m.IgdbId == 100)), Times.Once());
+        }
+
+        [Test]
+        public void should_prefer_the_stored_app_over_the_linked_one()
+        {
+            _gameInfo.LinkedSteamAppId = 620;
+
+            WhenRefreshed();
+
+            Mocker.GetMock<IProvideGameCompatibility>()
+                  .Verify(v => v.GetCompatibility(1091500, null), Times.Once());
+
+            Mocker.GetMock<IGameMetadataService>()
+                  .Verify(v => v.Upsert(It.Is<GameMetadata>(m => m.SteamAppId == 1091500)), Times.Once());
         }
 
         [Test]

@@ -55,6 +55,20 @@ namespace NzbDrone.Core.Test.MetadataSource.Compatibility
 
             result.SteamDeck.Should().Be(SteamDeckCategory.Verified);
             result.ProtonDb.Should().Be(ProtonDbTier.Gold);
+            result.SteamAppId.Should().Be(1091500);
+        }
+
+        [Test]
+        public void should_not_keep_the_ratings_of_another_app()
+        {
+            _previous.SteamAppId = 620;
+            GivenFailure("store.steampowered.com", new HttpRequestException("no route"));
+            GivenResponse("www.protondb.com", ProtonGold);
+
+            var result = Subject.GetCompatibility(1091500, _previous);
+
+            result.SteamDeck.Should().Be(SteamDeckCategory.Unknown);
+            result.ProtonDb.Should().Be(ProtonDbTier.Gold);
         }
 
         [Test]
