@@ -12,7 +12,7 @@ using NzbDrone.Common.Http.Dispatchers;
 namespace NzbDrone.Core.Http
 {
     /// <summary>
-    /// HTTP dispatcher that returns mock data for IGDB and Steam API calls.
+    /// HTTP dispatcher that returns mock data for IGDB, Steam and ProtonDB API calls.
     /// This dispatcher wraps the real dispatcher and intercepts requests to mock URLs
     /// BEFORE any network call is made, allowing tests to run without network access.
     ///
@@ -22,6 +22,7 @@ namespace NzbDrone.Core.Http
     {
         private const string IgdbApiHost = "api.igdb.com";
         private const string SteamApiHost = "store.steampowered.com";
+        private const string ProtonDbHost = "www.protondb.com";
 
         private readonly ManagedHttpDispatcher _innerDispatcher;
         private readonly Logger _logger;
@@ -59,6 +60,15 @@ namespace NzbDrone.Core.Http
                     return new HttpResponse(request, headers, mockData, HttpStatusCode.OK);
                 }
 
+                // ProtonDB answers 404 with a web page for a game nobody has reported on
+                if (request.Url.Host.Contains(ProtonDbHost))
+                {
+                    var notFoundHeaders = new HttpHeader();
+                    notFoundHeaders.Add("Content-Type", "text/html");
+
+                    return new HttpResponse(request, notFoundHeaders, "<html><body>Not Found</body></html>", HttpStatusCode.NotFound);
+                }
+
                 // Return empty result instead of falling back to real request
                 // This prevents network calls when mock mode is enabled
                 _logger.Warn("MockHttpDispatcher: No mock data found for {0}, returning empty response", request.Url);
@@ -78,7 +88,7 @@ namespace NzbDrone.Core.Http
         private bool ShouldMockRequest(HttpRequest request)
         {
             var host = request.Url.Host;
-            return host.Contains(IgdbApiHost) || host.Contains(SteamApiHost);
+            return host.Contains(IgdbApiHost) || host.Contains(SteamApiHost) || host.Contains(ProtonDbHost);
         }
 
         private string GetMockData(HttpRequest request)
@@ -98,6 +108,11 @@ namespace NzbDrone.Core.Http
             if (host.Contains(SteamApiHost))
             {
                 return GetSteamMockData(request);
+            }
+
+            if (host.Contains(ProtonDbHost))
+            {
+                return GetProtonDbMockData(request);
             }
 
             return null;
@@ -161,6 +176,13 @@ namespace NzbDrone.Core.Http
         {
             var url = request.Url.ToString();
 
+            // Check for the Steam Deck compatibility report
+            var deckMatch = Regex.Match(url, @"ajaxgetdeckappcompatibilityreport\?nAppID=(\d+)", RegexOptions.IgnoreCase);
+            if (deckMatch.Success)
+            {
+                return LoadMockFile($"steam_deck_{deckMatch.Groups[1].Value}.json");
+            }
+
             // Check for app details endpoint
             if (url.Contains("appdetails"))
             {
@@ -212,6 +234,13 @@ namespace NzbDrone.Core.Http
 
             _logger.Debug("MockHttpDispatcher: Could not parse Steam URL: {0}", url);
             return null;
+        }
+
+        private string GetProtonDbMockData(HttpRequest request)
+        {
+            var match = Regex.Match(request.Url.ToString(), @"reports/summaries/(\d+)\.json", RegexOptions.IgnoreCase);
+
+            return match.Success ? LoadMockFile($"protondb_{match.Groups[1].Value}.json") : null;
         }
 
         private string LoadMockFile(string fileName)
