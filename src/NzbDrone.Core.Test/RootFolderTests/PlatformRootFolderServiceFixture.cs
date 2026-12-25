@@ -154,6 +154,44 @@ namespace NzbDrone.Core.Test.RootFolderTests
         // Null is now reserved for "this instance has no root folders at all";
         // anything else resolves, because failing the add outright is worse for
         // the user than landing in a folder they can move the game out of.
+        [TestCase(PlatformFamily.SonyPS4)]
+        [TestCase(PlatformFamily.SonyPS5)]
+        public void should_use_the_playstation_default_before_the_unknown_one(PlatformFamily platform)
+        {
+            GivenPlatformDefaults(Default(PlatformFamily.Unknown, "/media/Games"),
+                                  Default(PlatformFamily.PlayStation, "/media/PlayStation"));
+
+            Subject.GetDefaultRootFolderPath(platform).Should().Be("/media/PlayStation");
+        }
+
+        [Test]
+        public void should_prefer_the_ps5_default_over_the_playstation_one()
+        {
+            GivenPlatformDefaults(Default(PlatformFamily.PlayStation, "/media/PlayStation"),
+                                  Default(PlatformFamily.SonyPS5, "/media/PS5"));
+
+            Subject.GetDefaultRootFolderPath(PlatformFamily.SonyPS5).Should().Be("/media/PS5");
+        }
+
+        [Test]
+        public void should_not_use_a_ps5_default_for_a_generic_playstation_game()
+        {
+            GivenPlatformDefaults(Default(PlatformFamily.SonyPS5, "/media/PS5"),
+                                  Default(PlatformFamily.Unknown, "/media/Games"));
+
+            Subject.GetDefaultRootFolderPath(PlatformFamily.PlayStation).Should().Be("/media/Games");
+        }
+
+        [TestCase(PlatformFamily.SonyPS3, PlatformFamily.PlayStation)]
+        [TestCase(PlatformFamily.NintendoSwitch, PlatformFamily.Nintendo)]
+        public void should_not_use_a_generic_default_for_any_other_console(PlatformFamily platform, PlatformFamily generic)
+        {
+            GivenPlatformDefaults(Default(generic, "/media/Generic"),
+                                  Default(PlatformFamily.Unknown, "/media/Games"));
+
+            Subject.GetDefaultRootFolderPath(platform).Should().Be("/media/Games");
+        }
+
         [Test]
         public void should_return_null_when_nothing_is_configured_and_there_are_no_root_folders()
         {

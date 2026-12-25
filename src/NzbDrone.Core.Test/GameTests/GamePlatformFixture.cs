@@ -27,7 +27,8 @@ namespace NzbDrone.Core.Test.GameTests
         [TestCase(GamePlatform.CommonPlatforms.Windows, null, PlatformFamily.PC)]
         [TestCase(GamePlatform.CommonPlatforms.Linux, null, PlatformFamily.Linux)]
         [TestCase(GamePlatform.CommonPlatforms.Mac, null, PlatformFamily.Mac)]
-        [TestCase(GamePlatform.CommonPlatforms.PS5, 1, PlatformFamily.PlayStation)]
+        [TestCase(GamePlatform.CommonPlatforms.PS5, 1, PlatformFamily.SonyPS5)]
+        [TestCase(GamePlatform.CommonPlatforms.PS4, 1, PlatformFamily.SonyPS4)]
         [TestCase(GamePlatform.CommonPlatforms.PS3, 1, PlatformFamily.SonyPS3)]
         [TestCase(GamePlatform.CommonPlatforms.PSVita, 1, PlatformFamily.SonyPSVita)]
         [TestCase(GamePlatform.CommonPlatforms.XboxSeriesX, 2, PlatformFamily.Xbox)]
@@ -70,6 +71,45 @@ namespace NzbDrone.Core.Test.GameTests
             GamePlatform.PlatformMatches(PlatformFamily.Nintendo, family).Should().BeTrue();
             GamePlatform.PlatformMatches(PlatformFamily.NintendoSwitch2, PlatformFamily.Nintendo).Should().BeTrue();
             GamePlatform.PlatformMatches(PlatformFamily.NintendoSwitch, family).Should().BeFalse();
+        }
+
+        [TestCase(PlatformFamily.SonyPS5, 29)]
+        [TestCase(PlatformFamily.SonyPS4, 30)]
+        public void should_keep_ps4_and_ps5_apart_and_both_part_of_playstation(PlatformFamily family, int value)
+        {
+            var other = family == PlatformFamily.SonyPS5 ? PlatformFamily.SonyPS4 : PlatformFamily.SonyPS5;
+
+            ((int)family).Should().Be(value);
+            GamePlatform.PlatformMatches(PlatformFamily.PlayStation, family).Should().BeTrue();
+            GamePlatform.PlatformMatches(family, PlatformFamily.PlayStation).Should().BeTrue();
+            GamePlatform.PlatformMatches(family, other).Should().BeFalse();
+        }
+
+        [TestCase(PlatformFamily.PlayStation, PlatformFamily.SonyPS5, true)]
+        [TestCase(PlatformFamily.SonyPS4, PlatformFamily.PlayStation, true)]
+        [TestCase(PlatformFamily.SonyPS4, PlatformFamily.SonyPS4, true)]
+        [TestCase(PlatformFamily.SonyPS4, PlatformFamily.SonyPS5, false)]
+        [TestCase(PlatformFamily.PlayStation, PlatformFamily.SonyPS3, false)]
+        [TestCase(PlatformFamily.Nintendo, PlatformFamily.NintendoSwitch, false)]
+        public void should_count_a_playstation_entry_as_the_same_copy_as_a_ps4_or_ps5_one(PlatformFamily first, PlatformFamily second, bool expected)
+        {
+            GamePlatform.IsSameLibraryPlatform(first, second).Should().Be(expected);
+        }
+
+        [TestCase(PlatformFamily.SonyPS5, PlatformFamily.SonyPS4, PlatformFamily.PlayStation)]
+        [TestCase(PlatformFamily.SonyPS5, PlatformFamily.PlayStation, PlatformFamily.PlayStation)]
+        [TestCase(PlatformFamily.SonyPS5, PlatformFamily.SonyPS5, PlatformFamily.SonyPS5)]
+        [TestCase(PlatformFamily.SonyPS4, PlatformFamily.PC, PlatformFamily.Unknown)]
+        [TestCase(PlatformFamily.SonyPS4, PlatformFamily.SonyPS3, PlatformFamily.Unknown)]
+        public void should_collapse_playstation_platforms(PlatformFamily first, PlatformFamily second, PlatformFamily expected)
+        {
+            var platforms = new List<GamePlatform>
+            {
+                new GamePlatform { Family = first },
+                new GamePlatform { Family = second }
+            };
+
+            GamePlatform.UnambiguousFamily(platforms).Should().Be(expected);
         }
 
         [Test]

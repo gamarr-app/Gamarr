@@ -131,6 +131,8 @@ namespace NzbDrone.Core.RomCatalog
                 return new[]
                 {
                     PlatformFamily.PlayStation,
+                    PlatformFamily.SonyPS5,
+                    PlatformFamily.SonyPS4,
                     PlatformFamily.SonyPS3,
                     PlatformFamily.SonyPSP,
                     PlatformFamily.SonyPSVita

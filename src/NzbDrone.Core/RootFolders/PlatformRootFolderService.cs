@@ -130,22 +130,27 @@ namespace NzbDrone.Core.RootFolders
         /// The root folder a newly added game of this platform should land in,
         /// or null only when the instance has no root folders at all.
         ///
-        /// Resolution order: the entry for this exact PlatformFamily, then the
-        /// Unknown entry (the global catch-all), then an existing configured
-        /// root folder as a last resort.
+        /// Resolution order: the entry for this exact PlatformFamily, then for
+        /// PS4 and PS5 the PlayStation entry, then the Unknown entry (the
+        /// global catch-all), then an existing configured root folder as a
+        /// last resort.
         ///
         /// Matching is exact rather than family-aware: PlatformMatches() treats
         /// the generic Nintendo family as compatible with every Nintendo
         /// console, which is right for release filtering but would make
         /// "which folder?" ambiguous between, say, Switch and Wii. A platform
         /// with no entry of its own falls back to the Unknown entry, which is
-        /// the global default.
+        /// the global default. PS4 and PS5 are the exception: their games were
+        /// PlayStation ones before they had families of their own, so the
+        /// PlayStation folder is still theirs.
         /// </summary>
         public string GetDefaultRootFolderPath(PlatformFamily platform)
         {
             var all = All();
 
-            var match = all.FirstOrDefault(p => p.Platform == platform);
+            var match = all.FirstOrDefault(p => p.Platform == platform) ??
+                        all.FirstOrDefault(p => p.Platform == PlatformFamily.PlayStation &&
+                                                GamePlatform.IsSameLibraryPlatform(platform, p.Platform));
 
             if (match == null && platform != PlatformFamily.Unknown)
             {

@@ -13,6 +13,8 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
         private static readonly PlatformFamily[] ConsolePlatforms =
         {
             PlatformFamily.PlayStation,
+            PlatformFamily.SonyPS5,
+            PlatformFamily.SonyPS4,
             PlatformFamily.Xbox,
             PlatformFamily.Nintendo,
             PlatformFamily.NintendoSwitch,

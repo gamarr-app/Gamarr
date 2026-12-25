@@ -51,7 +51,9 @@ namespace NzbDrone.Core.Games
         SonyPS3 = 25,
         SonyPSP = 26,
         SonyPSVita = 27,
-        NintendoSwitch2 = 28
+        NintendoSwitch2 = 28,
+        SonyPS5 = 29,
+        SonyPS4 = 30
     }
 
     /// <summary>
@@ -114,7 +116,8 @@ namespace NzbDrone.Core.Games
                 CommonPlatforms.Windows => PlatformFamily.PC,
                 CommonPlatforms.Linux => PlatformFamily.Linux,
                 CommonPlatforms.Mac => PlatformFamily.Mac,
-                CommonPlatforms.PS5 or CommonPlatforms.PS4 => PlatformFamily.PlayStation,
+                CommonPlatforms.PS5 => PlatformFamily.SonyPS5,
+                CommonPlatforms.PS4 => PlatformFamily.SonyPS4,
                 CommonPlatforms.PS3 => PlatformFamily.SonyPS3,
                 CommonPlatforms.PSP => PlatformFamily.SonyPSP,
                 CommonPlatforms.PSVita => PlatformFamily.SonyPSVita,
@@ -146,7 +149,8 @@ namespace NzbDrone.Core.Games
         /// The single family a set of platforms unambiguously belongs to, or
         /// Unknown when it spans more than one. Multiplatform titles stay
         /// Unknown on purpose: Unknown means "any" to PlatformSpecification,
-        /// and pinning one arbitrarily would filter out valid releases.
+        /// and pinning one arbitrarily would filter out valid releases. PS4
+        /// and PS5 together are still PlayStation, which accepts either.
         /// </summary>
         public static PlatformFamily UnambiguousFamily(IEnumerable<GamePlatform> platforms)
         {
@@ -160,7 +164,28 @@ namespace NzbDrone.Core.Games
                                     .Distinct()
                                     .ToList();
 
-            return families.Count == 1 ? families[0] : PlatformFamily.Unknown;
+            if (families.Count == 1)
+            {
+                return families[0];
+            }
+
+            return families.Count > 1 && families.All(f => IsSameLibraryPlatform(PlatformFamily.PlayStation, f))
+                ? PlatformFamily.PlayStation
+                : PlatformFamily.Unknown;
+        }
+
+        /// <summary>
+        /// Whether two library entries of one title would be the same copy of
+        /// it. PS4 and PS5 were recorded as plain PlayStation before they had
+        /// families of their own, so a PlayStation entry stands for either of
+        /// them; PS4 and PS5 are different copies. Which releases an entry
+        /// accepts is <see cref="PlatformMatches"/>, not this.
+        /// </summary>
+        public static bool IsSameLibraryPlatform(PlatformFamily first, PlatformFamily second)
+        {
+            return first == second ||
+                (first == PlatformFamily.PlayStation && second is PlatformFamily.SonyPS4 or PlatformFamily.SonyPS5) ||
+                (second == PlatformFamily.PlayStation && first is PlatformFamily.SonyPS4 or PlatformFamily.SonyPS5);
         }
 
         public static bool IsNintendoFamily(PlatformFamily platform)
@@ -198,6 +223,8 @@ namespace NzbDrone.Core.Games
         public static bool IsPlayStationFamily(PlatformFamily platform)
         {
             return platform is PlatformFamily.PlayStation or
+                PlatformFamily.SonyPS5 or
+                PlatformFamily.SonyPS4 or
                 PlatformFamily.SonyPS3 or
                 PlatformFamily.SonyPSP or
                 PlatformFamily.SonyPSVita;

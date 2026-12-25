@@ -108,7 +108,8 @@ namespace NzbDrone.Core.Games
 
             var pathFamily = _platformRootFolderService.GetPlatformForPath(game.Path);
 
-            if (pathFamily != PlatformFamily.Unknown && pathFamily != game.Platform)
+            // A PlayStation folder holding a PS5 game is not a disagreement
+            if (pathFamily != PlatformFamily.Unknown && !GamePlatform.IsSameLibraryPlatform(game.Platform, pathFamily))
             {
                 _logger.Info("{0} is added as platform {1}, although {2} is under the {3} platform root folder", game, game.Platform, game.Path, pathFamily);
             }
@@ -247,9 +248,8 @@ namespace NzbDrone.Core.Games
         private static void EnsureNotBatchDuplicate(Game game, List<Game> accepted)
         {
             var clash = accepted.Any(x => SameGame(x, game) &&
-                                          (x.Platform == game.Platform ||
-                                           x.Platform == PlatformFamily.Unknown ||
-                                           game.Platform == PlatformFamily.Unknown));
+                                          (GameDuplicateValidator.PlatformsCollide(x.Platform, game.Platform) ||
+                                           GameDuplicateValidator.PlatformsCollide(game.Platform, x.Platform)));
 
             if (clash)
             {

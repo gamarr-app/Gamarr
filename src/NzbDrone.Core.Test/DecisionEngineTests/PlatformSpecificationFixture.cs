@@ -87,6 +87,34 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
             result.Reason.Should().Be(DownloadRejectionReason.WantedPlatform);
         }
 
+        [TestCase(PlatformFamily.PlayStation, PlatformFamily.SonyPS4, true)]
+        [TestCase(PlatformFamily.PlayStation, PlatformFamily.SonyPS5, true)]
+        [TestCase(PlatformFamily.SonyPS5, PlatformFamily.PlayStation, true)]
+        [TestCase(PlatformFamily.SonyPS3, PlatformFamily.PlayStation, true)]
+        [TestCase(PlatformFamily.SonyPS5, PlatformFamily.SonyPS4, false)]
+        [TestCase(PlatformFamily.SonyPS4, PlatformFamily.SonyPS5, false)]
+        public void should_tell_ps4_from_ps5_for_an_entry(PlatformFamily entry, PlatformFamily release, bool accepted)
+        {
+            _remoteGame.Game.Platform = entry;
+            _remoteGame.ParsedGameInfo.Platform = release;
+
+            Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation()).Accepted.Should().Be(accepted);
+        }
+
+        [TestCase(PlatformFamily.SonyPS4)]
+        [TestCase(PlatformFamily.SonyPS5)]
+        public void should_accept_ps4_and_ps5_for_a_playstation_preference_and_reject_them_without_one(PlatformFamily release)
+        {
+            _remoteGame.ParsedGameInfo.Platform = release;
+            _remoteGame.Game.QualityProfile.PreferredPlatforms = new List<PlatformFamily> { PlatformFamily.PlayStation };
+
+            Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation()).Accepted.Should().BeTrue();
+
+            _remoteGame.Game.QualityProfile.PreferredPlatforms = new List<PlatformFamily>();
+
+            Subject.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation()).Accepted.Should().BeFalse();
+        }
+
         [Test]
         public void should_accept_broad_nintendo_release_for_specific_nintendo_entry()
         {

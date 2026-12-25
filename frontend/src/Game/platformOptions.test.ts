@@ -1,6 +1,7 @@
 import platformLabel from './platformLabel';
 import platformOptions, {
   findUnambiguousPlatform,
+  getFallbackFolderPlatform,
   getUnambiguousPlatform,
   isPlatformed,
 } from './platformOptions';
@@ -35,6 +36,16 @@ describe('findUnambiguousPlatform', () => {
     ).toBe('linux');
   });
 
+  it('returns PlayStation for a title on PS4 and PS5', () => {
+    expect(
+      findUnambiguousPlatform([{ family: 'sonyPS4' }, { family: 'sonyPS5' }])
+    ).toBe('playStation');
+    expect(findUnambiguousPlatform([{ family: 'sonyPS5' }])).toBe('sonyPS5');
+    expect(
+      findUnambiguousPlatform([{ family: 'sonyPS4' }, { family: 'pc' }])
+    ).toBeUndefined();
+  });
+
   it('returns undefined when there is none or more than one', () => {
     expect(findUnambiguousPlatform(undefined)).toBeUndefined();
     expect(findUnambiguousPlatform([{ family: 'unknown' }])).toBeUndefined();
@@ -51,6 +62,17 @@ describe('getUnambiguousPlatform', () => {
       'unknown'
     );
     expect(getUnambiguousPlatform([{ family: 'xbox' }])).toBe('xbox');
+  });
+});
+
+describe('getFallbackFolderPlatform', () => {
+  it('sends PS4 and PS5, and nothing else, to the PlayStation folder', () => {
+    expect(getFallbackFolderPlatform('sonyPS4')).toBe('playStation');
+    expect(getFallbackFolderPlatform('sonyPS5')).toBe('playStation');
+    expect(getFallbackFolderPlatform('sonyPS3')).toBeUndefined();
+    expect(getFallbackFolderPlatform('nintendoSwitch')).toBeUndefined();
+    expect(getFallbackFolderPlatform('playStation')).toBeUndefined();
+    expect(getFallbackFolderPlatform('pc')).toBeUndefined();
   });
 });
 

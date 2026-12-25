@@ -254,6 +254,35 @@ describe('getUncoveredPlatforms', () => {
   });
 });
 
+describe('a library entry stored as generic PlayStation', () => {
+  const game = { steamAppId: 0, igdbId: 1942 };
+  const library = [{ ...game, platform: 'playStation' }];
+  const platforms = [{ family: 'sonyPS4' }, { family: 'sonyPS5' }];
+
+  it('should still cover the title once its metadata names PS4 and PS5', () => {
+    expect(isExistingGameOnPlatform(library, game, undefined, platforms)).toBe(
+      true
+    );
+    expect(isExistingGameOnPlatform(library, game, 'sonyPS5')).toBe(true);
+
+    const uncovered = getUncoveredPlatforms(library, game, platforms);
+
+    expect(uncovered).not.toContain('sonyPS4');
+    expect(uncovered).not.toContain('sonyPS5');
+    expect(uncovered).toContain('sonyPS3');
+  });
+
+  it('should keep PS4 and PS5 apart', () => {
+    const ps4 = [{ ...game, platform: 'sonyPS4' }];
+
+    expect(isExistingGameOnPlatform(ps4, game, 'sonyPS5')).toBe(false);
+    expect(getUncoveredPlatforms(ps4, game, platforms)?.[0]).toBe('sonyPS5');
+    expect(getUncoveredPlatforms(ps4, game, platforms)).not.toContain(
+      'playStation'
+    );
+  });
+});
+
 describe('getImportPlatform', () => {
   const mappings = [{ platform: 'nintendoSwitch', path: '/roms/switch' }];
 

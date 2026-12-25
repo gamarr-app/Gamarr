@@ -38,7 +38,9 @@ namespace NzbDrone.Core.AutoTagging.Specifications
             return platforms.Any(p =>
                 Value.ContainsIgnoreCase(p.Name) ||
                 (!string.IsNullOrEmpty(p.Abbreviation) && Value.ContainsIgnoreCase(p.Abbreviation)) ||
-                Value.ContainsIgnoreCase(p.Family.ToString()));
+                Value.ContainsIgnoreCase(p.Family.ToString()) ||
+                (Value.ContainsIgnoreCase(nameof(PlatformFamily.PlayStation)) &&
+                 GamePlatform.IsSameLibraryPlatform(PlatformFamily.PlayStation, p.Family)));
         }
 
         public override NzbDroneValidationResult Validate()

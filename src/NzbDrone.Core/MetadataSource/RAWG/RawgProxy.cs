@@ -536,6 +536,16 @@ namespace NzbDrone.Core.MetadataSource.RAWG
                 return PlatformFamily.Mac;
             }
 
+            if (slug == "playstation5")
+            {
+                return PlatformFamily.SonyPS5;
+            }
+
+            if (slug == "playstation4")
+            {
+                return PlatformFamily.SonyPS4;
+            }
+
             if (slug.Contains("playstation") || slug.Contains("ps"))
             {
                 return PlatformFamily.PlayStation;

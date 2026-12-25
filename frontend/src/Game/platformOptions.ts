@@ -16,6 +16,8 @@ const platformOptions: PlatformOption[] = [
   { key: 'linux', value: 'Linux' },
   { key: 'mac', value: 'macOS', shortValue: 'Mac' },
   { key: 'playStation', value: 'PlayStation', shortValue: 'PS' },
+  { key: 'sonyPS5', value: 'Sony PlayStation 5', shortValue: 'PS5' },
+  { key: 'sonyPS4', value: 'Sony PlayStation 4', shortValue: 'PS4' },
   { key: 'sonyPS3', value: 'Sony PlayStation 3' },
   { key: 'sonyPSP', value: 'Sony PSP' },
   { key: 'sonyPSVita', value: 'Sony PlayStation Vita' },
@@ -46,20 +48,53 @@ const platformOptions: PlatformOption[] = [
 export const isPlatformed = (platform?: string): platform is string =>
   !!platform && platform !== 'unknown';
 
+const isPS4OrPS5 = (platform: string) =>
+  platform === 'sonyPS4' || platform === 'sonyPS5';
+
+/**
+ * Whether two library entries of one title would be the same copy of it: a
+ * PlayStation entry stands for a PS4 or a PS5 one, which were recorded as plain
+ * PlayStation before they had platforms of their own. Mirrors
+ * GamePlatform.IsSameLibraryPlatform on the backend.
+ */
+export function isSameLibraryPlatform(first?: string, second?: string) {
+  return (
+    first === second ||
+    (first === 'playStation' && !!second && isPS4OrPS5(second)) ||
+    (second === 'playStation' && !!first && isPS4OrPS5(first))
+  );
+}
+
+/**
+ * The other platform whose root folder holds this one's games when it has none
+ * of its own: the PlayStation folder, for PS4 and PS5 only. Mirrors
+ * PlatformRootFolderService.GetDefaultRootFolderPath on the backend.
+ */
+export function getFallbackFolderPlatform(platform: string) {
+  return isPS4OrPS5(platform) ? 'playStation' : undefined;
+}
+
 /**
  * The single family a set of platforms unambiguously belongs to, or undefined
- * when it names none or spans more than one. Mirrors
+ * when it names none or spans more than one (PS4 with PS5 is PlayStation).
+ * Mirrors
  * GamePlatform.UnambiguousFamily on the backend, which is what an add without
  * an explicit platform ends up with.
  */
 export function findUnambiguousPlatform(
   platforms: { family?: string }[] | undefined
 ): string | undefined {
-  const [family, ...rest] = [
+  const families = [
     ...new Set((platforms ?? []).map((p) => p.family).filter(isPlatformed)),
   ];
 
-  return family && rest.length === 0 ? family : undefined;
+  if (families.length <= 1) {
+    return families[0];
+  }
+
+  return families.every((f) => isSameLibraryPlatform('playStation', f))
+    ? 'playStation'
+    : undefined;
 }
 
 /** findUnambiguousPlatform, as 'unknown' (any platform) when there isn't one. */

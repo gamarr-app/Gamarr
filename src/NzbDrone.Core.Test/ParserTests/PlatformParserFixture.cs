@@ -12,8 +12,18 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Portal 2 (2011) [Ps3][EUR FREE][MULTi5]", PlatformFamily.SonyPS3, "PS3")]
         [TestCase("Game Title 2023 PS3 EUR ISO", PlatformFamily.SonyPS3, "PS3")]
         [TestCase("Game.Title.2023.PlayStation3.EUR.ISO", PlatformFamily.SonyPS3, "PS3")]
-        [TestCase("Game Title (2023) [PS4] [USA]", PlatformFamily.PlayStation, "PS4")]
-        [TestCase("Game.Title.2023.PS5.EUR.PKG", PlatformFamily.PlayStation, "PS5")]
+        [TestCase("Game Title (2023) [PS4] [USA]", PlatformFamily.SonyPS4, "PS4")]
+        [TestCase("Game.Title.2023.PS5.EUR.PKG", PlatformFamily.SonyPS5, "PS5")]
+        [TestCase("Game Title PlayStation 5", PlatformFamily.SonyPS5, "PS5")]
+        [TestCase("Game Title PlayStation 4", PlatformFamily.SonyPS4, "PS4")]
+        [TestCase("Game Title [PS4/PS5]", PlatformFamily.PlayStation, "PS4/PS5")]
+        [TestCase("Game Title PS4 PS5", PlatformFamily.PlayStation, "PS4/PS5")]
+        [TestCase("Game Title (PS4/5)", PlatformFamily.PlayStation, "PS4/PS5")]
+        [TestCase("Game Title PlayStation 5 & 4", PlatformFamily.PlayStation, "PS4/PS5")]
+        [TestCase("Game Title [PS3/PS4]", PlatformFamily.PlayStation, "PS3/PS4")]
+        [TestCase("Game Title PS5 PS3", PlatformFamily.PlayStation, "PS3/PS5")]
+        [TestCase("Game Title (PS3/4)", PlatformFamily.PlayStation, "PS3/PS4")]
+        [TestCase("Game Title PS3/4/5", PlatformFamily.PlayStation, "PS3/PS4/PS5")]
         [TestCase("Game Title 2023 PSVita USA VPK", PlatformFamily.SonyPSVita, "PS Vita")]
         [TestCase("Game.Title.2023.PSP.EUR.ISO", PlatformFamily.SonyPSP, "PSP")]
         public void should_parse_playstation_platform(string postTitle, PlatformFamily expectedFamily, string expectedString)
@@ -165,7 +175,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Unrailed [NSP]-RUNE", PlatformFamily.NintendoSwitch)]
         [TestCase("Unrailed.Linux-RUNE", PlatformFamily.Linux)]
         [TestCase("Unrailed.MacOS-CODEX", PlatformFamily.Mac)]
-        [TestCase("Unrailed PS4-PLAZA", PlatformFamily.PlayStation)]
+        [TestCase("Unrailed PS4-PLAZA", PlatformFamily.SonyPS4)]
         public void should_prefer_an_explicit_platform_tag_to_the_release_group(string postTitle, PlatformFamily expected)
         {
             PlatformParser.ParsePlatform(postTitle).Should().Be(expected);
@@ -505,7 +515,8 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("NSW", PlatformFamily.NintendoSwitch)]
         [TestCase("Nintendo Switch", PlatformFamily.NintendoSwitch)]
         [TestCase("Switch 2", PlatformFamily.NintendoSwitch2)]
-        [TestCase("PS4", PlatformFamily.PlayStation)]
+        [TestCase("PS4", PlatformFamily.SonyPS4)]
+        [TestCase("PS5", PlatformFamily.SonyPS5)]
         [TestCase("Kill Switch Now", PlatformFamily.Unknown)]
         public void should_parse_a_platform_field(string platformName, PlatformFamily expected)
         {

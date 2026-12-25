@@ -14,12 +14,18 @@ namespace NzbDrone.Core.Parser
         private static readonly Logger Logger = NzbDroneLogger.GetLogger(typeof(PlatformParser));
 
         // PlayStation platforms
-        private static readonly Regex PlayStationRegex = new Regex(
+        private static readonly Regex PlayStation5Regex = new Regex(
             @"\b(?:PS5|PlayStation\s*5)\b|\[(?:PS5|PlayStation\s*5)\]",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private static readonly Regex PlayStation4Regex = new Regex(
             @"\b(?:PS4|PlayStation\s*4)\b|\[(?:PS4|PlayStation\s*4)\]",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // "PS3/4", "PS4/5": one release for several consoles, naming the later
+        // ones by their number alone
+        private static readonly Regex PlayStationNumberListRegex = new Regex(
+            @"\b(?:PS|PlayStation\s*)(?<number>[345])(?:\s*[/&]\s*(?<number>[345]))+\b",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private static readonly Regex PlayStation3Regex = new Regex(
@@ -304,16 +310,22 @@ namespace NzbDrone.Core.Parser
         private static PlatformFamily ParseNamedPlatform(string title)
         {
             // Check PlayStation platforms (most specific first)
-            if (PlayStationRegex.IsMatch(title))
+            if (ParsePlayStationConsoles(title).Count > 1)
+            {
+                Logger.Trace("Detected more than one PlayStation console in title");
+                return PlatformFamily.PlayStation;
+            }
+
+            if (PlayStation5Regex.IsMatch(title))
             {
                 Logger.Trace("Detected PS5 platform in title");
-                return PlatformFamily.PlayStation;
+                return PlatformFamily.SonyPS5;
             }
 
             if (PlayStation4Regex.IsMatch(title))
             {
                 Logger.Trace("Detected PS4 platform in title");
-                return PlatformFamily.PlayStation;
+                return PlatformFamily.SonyPS4;
             }
 
             if (PlayStation3Regex.IsMatch(title))
@@ -502,7 +514,14 @@ namespace NzbDrone.Core.Parser
         private static string ParseNamedPlatformString(string title)
         {
             // PlayStation
-            if (PlayStationRegex.IsMatch(title))
+            var playStationConsoles = ParsePlayStationConsoles(title);
+
+            if (playStationConsoles.Count > 1)
+            {
+                return string.Join("/", playStationConsoles);
+            }
+
+            if (PlayStation5Regex.IsMatch(title))
             {
                 return "PS5";
             }
@@ -619,6 +638,36 @@ namespace NzbDrone.Core.Parser
             }
 
             return null;
+        }
+
+        // Which of PS3, PS4 and PS5 a release names, oldest first. One naming
+        // several is for any of them, which is what the generic PlayStation
+        // family says.
+        private static List<string> ParsePlayStationConsoles(string title)
+        {
+            var numbers = PlayStationNumberListRegex.Matches(title)
+                                                    .SelectMany(m => m.Groups["number"].Captures)
+                                                    .Select(c => c.Value)
+                                                    .ToList();
+
+            var consoles = new List<string>();
+
+            if (numbers.Contains("3") || PlayStation3Regex.IsMatch(title))
+            {
+                consoles.Add("PS3");
+            }
+
+            if (numbers.Contains("4") || PlayStation4Regex.IsMatch(title))
+            {
+                consoles.Add("PS4");
+            }
+
+            if (numbers.Contains("5") || PlayStation5Regex.IsMatch(title))
+            {
+                consoles.Add("PS5");
+            }
+
+            return consoles;
         }
 
         // The title id is a platform marker in its own right (see SwitchTitleId):

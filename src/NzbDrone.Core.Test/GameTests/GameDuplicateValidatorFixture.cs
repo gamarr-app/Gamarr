@@ -64,6 +64,24 @@ namespace NzbDrone.Core.Test.GameTests
             Subject.FindDuplicate(GivenGame(0, 405460, 0, PlatformFamily.NintendoN64)).Should().BeNull();
         }
 
+        [TestCase(PlatformFamily.PlayStation, PlatformFamily.SonyPS5)]
+        [TestCase(PlatformFamily.PlayStation, PlatformFamily.SonyPS4)]
+        [TestCase(PlatformFamily.SonyPS5, PlatformFamily.PlayStation)]
+        public void should_not_add_a_second_copy_next_to_a_playstation_ps4_or_ps5_entry(PlatformFamily owned, PlatformFamily added)
+        {
+            GivenLibrary(GivenGame(1, 405460, 0, owned));
+
+            Subject.FindDuplicate(GivenGame(0, 405460, 0, added)).Should().NotBeNull();
+        }
+
+        [Test]
+        public void should_allow_a_ps5_copy_next_to_a_ps4_one()
+        {
+            GivenLibrary(GivenGame(1, 405460, 0, PlatformFamily.SonyPS4));
+
+            Subject.FindDuplicate(GivenGame(0, 405460, 0, PlatformFamily.SonyPS5)).Should().BeNull();
+        }
+
         [Test]
         public void should_allow_platformed_add_next_to_legacy_unknown_entry()
         {

@@ -53,6 +53,18 @@ namespace NzbDrone.Core.Test.AutoTagging.Specifications
         }
 
         [Test]
+        public void should_still_match_a_playstation_rule_once_the_metadata_names_ps5()
+        {
+            _game.GameMetadata.Value.Platforms = new List<GamePlatform>
+            {
+                new GamePlatform { Name = "PlayStation 5", Abbreviation = "PS5", Family = PlatformFamily.SonyPS5 }
+            };
+            Subject.Value = new List<string> { "PlayStation" };
+
+            Subject.IsSatisfiedBy(_game).Should().BeTrue();
+        }
+
+        [Test]
         public void should_return_false_when_game_has_no_matching_platform()
         {
             Subject.Value = new List<string> { "Xbox", "Nintendo" };

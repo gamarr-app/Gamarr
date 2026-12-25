@@ -4,6 +4,7 @@ import { createSelector } from 'reselect';
 import { Error } from 'App/State/AppSectionState';
 import { GamePlatform, Image } from 'Game/Game';
 import platformOptions, {
+  getFallbackFolderPlatform,
   getUnambiguousPlatform,
   isPlatformed,
 } from 'Game/platformOptions';
@@ -257,8 +258,10 @@ function AddNewGameModalContentConnector(
 
     appliedPlatformRef.current = effectivePlatform;
 
+    const fallbackPlatform = getFallbackFolderPlatform(effectivePlatform);
     const defaultRootFolder =
       platformRootFolders.items.find((i) => i.platform === effectivePlatform) ??
+      platformRootFolders.items.find((i) => i.platform === fallbackPlatform) ??
       platformRootFolders.items.find((i) => i.platform === 'unknown');
 
     if (defaultRootFolder) {
@@ -283,9 +286,11 @@ function AddNewGameModalContentConnector(
           ? getPlatformForPath(platformRootFolders.items, value)
           : undefined;
 
+      // A PlayStation folder holds a PS5 game, so picking it keeps PS5
       if (
         folderPlatform &&
         folderPlatform !== selectedPlatform &&
+        folderPlatform !== getFallbackFolderPlatform(selectedPlatform ?? '') &&
         availablePlatformOptions.some((o) => o.key === folderPlatform)
       ) {
         // The folder the user picked stays, the platform's own default folder

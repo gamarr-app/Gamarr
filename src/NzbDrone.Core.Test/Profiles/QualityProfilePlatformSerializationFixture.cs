@@ -18,6 +18,8 @@ namespace NzbDrone.Core.Test.Profiles
         [TestCase(PlatformFamily.Linux, "linux")]
         [TestCase(PlatformFamily.Mac, "mac")]
         [TestCase(PlatformFamily.PlayStation, "playStation")]
+        [TestCase(PlatformFamily.SonyPS5, "sonyPS5")]
+        [TestCase(PlatformFamily.SonyPS4, "sonyPS4")]
         [TestCase(PlatformFamily.SonyPS3, "sonyPS3")]
         [TestCase(PlatformFamily.SonyPSP, "sonyPSP")]
         [TestCase(PlatformFamily.SonyPSVita, "sonyPSVita")]

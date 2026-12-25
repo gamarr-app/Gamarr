@@ -12,8 +12,9 @@ namespace NzbDrone.Core.Games
     // existing row had).
     //
     // The same title is allowed once per platform (#150). A platformed add
-    // collides only with an entry of the SAME platform; an Unknown add
-    // collides with any entry. An existing Unknown entry does not block a
+    // collides only with an entry of the SAME platform (PlayStation being the
+    // same as PS4 or PS5, see IsSameLibraryPlatform); an Unknown add collides
+    // with any entry. An existing Unknown entry does not block a
     // platformed add: that is the upgrade path for legacy libraries.
     public class GameDuplicateValidator
     {
@@ -64,7 +65,7 @@ namespace NzbDrone.Core.Games
 
         public static bool PlatformsCollide(PlatformFamily existing, PlatformFamily added)
         {
-            return added == PlatformFamily.Unknown || existing == added;
+            return added == PlatformFamily.Unknown || GamePlatform.IsSameLibraryPlatform(existing, added);
         }
     }
 }

@@ -1,6 +1,7 @@
 import platformOptions, {
   findUnambiguousPlatform,
   isPlatformed,
+  isSameLibraryPlatform,
 } from 'Game/platformOptions';
 
 /**
@@ -231,7 +232,7 @@ export function isExistingGameOnPlatform(
   }
 
   if (isPlatformed(platform)) {
-    return matches.some((m) => m.platform === platform);
+    return matches.some((m) => isSameLibraryPlatform(m.platform, platform));
   }
 
   const wanted = new Set(
@@ -243,7 +244,7 @@ export function isExistingGameOnPlatform(
   }
 
   return [...wanted].every((family) =>
-    matches.some((m) => m.platform === family)
+    matches.some((m) => isSameLibraryPlatform(m.platform, family))
   );
 }
 
@@ -284,7 +285,7 @@ export function isSameImport(a: PlatformIdentity, b: PlatformIdentity) {
     isSameGame(a, b) &&
     (!isPlatformed(a.platform) ||
       !isPlatformed(b.platform) ||
-      a.platform === b.platform)
+      isSameLibraryPlatform(a.platform, b.platform))
   );
 }
 
@@ -318,7 +319,10 @@ export function getUncoveredPlatforms(
 
   return [...families]
     .filter(isPlatformed)
-    .filter((family) => !matches.some((m) => m.platform === family));
+    .filter(
+      (family) =>
+        !matches.some((m) => isSameLibraryPlatform(m.platform, family))
+    );
 }
 
 /**

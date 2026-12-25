@@ -107,7 +107,10 @@ interface LibraryGame {
   platform: string;
 }
 
-function createTestStore(library: LibraryGame[] = []) {
+function createTestStore(
+  library: LibraryGame[] = [],
+  rootFolders = platformRootFolders
+) {
   const store = createStore(
     // The app's root reducer unpacks batched actions, so must this one
     enableBatching(
@@ -118,7 +121,7 @@ function createTestStore(library: LibraryGame[] = []) {
         settings: () => ({
           platformRootFolders: {
             isPopulated: true,
-            items: platformRootFolders,
+            items: rootFolders,
           },
         }),
         app: () => ({ dimensions: { isSmallScreen: false } }),
@@ -344,6 +347,27 @@ describe('AddNewGameModalContentConnector', () => {
 
       expect(getDefaults(store).platform).toBe('xbox');
       expect(getDefaults(store).rootFolderPath).toBe('/roms/switch-2/roms');
+    });
+  });
+
+  describe('with a generic PlayStation root folder', () => {
+    const rootFolders = [
+      ...platformRootFolders,
+      { id: 3, platform: 'playStation', path: '/roms/playstation' },
+    ];
+
+    it('should use it for a PS5 add and keep PS5 when it is picked', () => {
+      const store = createTestStore([], rootFolders);
+      givenDefaults(store, { platform: 'pc', rootFolderPath: '/games/PC' });
+      renderConnector(store);
+
+      change('platform', 'sonyPS5');
+
+      expect(getDefaults(store).rootFolderPath).toBe('/roms/playstation');
+
+      change('rootFolderPath', '/roms/playstation');
+
+      expect(getDefaults(store).platform).toBe('sonyPS5');
     });
   });
 });
