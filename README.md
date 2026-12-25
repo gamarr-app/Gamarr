@@ -93,6 +93,8 @@ release is available, but updating still means pulling a new image:
 * **Update retention** — keep the newest N updates plus the newest of each major
   version, and send older ones to the recycle bin. Configurable, or keep
   everything
+* **Steam Deck and Linux ratings** — PC games show Valve's Steam Deck rating
+  and the ProtonDB tier
 * **Multi-platform titles** — one library entry per platform, each with its own
   folder, profile, and platform-filtered searches. The poster index groups
   platform siblings into one card with per-platform status chips

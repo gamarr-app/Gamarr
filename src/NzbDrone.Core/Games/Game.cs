@@ -49,6 +49,13 @@ namespace NzbDrone.Core.Games
 
         public bool HasFile => GameFileId > 0;
 
+        // An entry with no platform set is a PC entry too: per-entry platform
+        // is optional and most PC entries never set one.
+        public bool IsPcEntry()
+        {
+            return Platform == PlatformFamily.Unknown || GamePlatform.IsPcFamily(Platform);
+        }
+
         // compatibility properties
         public string Title
         {

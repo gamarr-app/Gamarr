@@ -64,6 +64,12 @@ export interface Ratings {
   metacritic: RatingValues;
 }
 
+export interface GameCompatibility {
+  steamDeck: 'unknown' | 'unsupported' | 'playable' | 'verified';
+  protonDb:
+    'none' | 'borked' | 'bronze' | 'silver' | 'gold' | 'platinum' | 'native';
+}
+
 export interface AlternativeTitle extends ModelBase {
   sourceType: string;
   title: string;
@@ -121,6 +127,7 @@ interface Game extends ModelBase {
   genres: string[];
   keywords: string[];
   ratings: Ratings;
+  compatibility?: GameCompatibility;
   popularity: number;
   certification: string;
   statistics?: Statistics;

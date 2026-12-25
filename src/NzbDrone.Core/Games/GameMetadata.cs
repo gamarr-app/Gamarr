@@ -60,6 +60,9 @@ namespace NzbDrone.Core.Games
         public int Year { get; set; }
         public Ratings Ratings { get; set; }
 
+        // Steam Deck / ProtonDB ratings of a PC game, null until looked up
+        public GameCompatibility Compatibility { get; set; }
+
         public int CollectionIgdbId { get; set; }
         public string CollectionTitle { get; set; }
         public DateTime? LastInfoSync { get; set; }
@@ -228,6 +231,14 @@ namespace NzbDrone.Core.Games
             return Year == year ||
                    SecondaryYear == year ||
                    (Platforms?.Any(p => p.ReleaseYear == year) ?? false);
+        }
+
+        // Metadata sources don't carry these ratings, so a row rebuilt from
+        // one (import list sync, add) must not erase what is stored.
+        public override void UseDbFieldsFrom(GameMetadata other)
+        {
+            base.UseDbFieldsFrom(other);
+            Compatibility ??= other.Compatibility;
         }
 
         public DateTime PhysicalReleaseDate()

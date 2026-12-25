@@ -75,6 +75,7 @@ import translate from 'Utilities/String/translate';
 import AddGamePlatformModal from './AddGamePlatformModal';
 import GameComponentsTable from './Components/GameComponentsTable';
 import DlcList from './Dlc/DlcList';
+import GameCompatibilityLabels from './GameCompatibilityLabels';
 import GameDetailsLinks from './GameDetailsLinks';
 import GameReleaseDates from './GameReleaseDates';
 import GameStatusLabel from './GameStatusLabel';
@@ -516,6 +517,7 @@ function GameDetails({ gameId }: GameDetailsProps) {
     runtime,
     certification,
     ratings,
+    compatibility,
     path,
     statistics = {} as Statistics,
     qualityProfileId,
@@ -773,6 +775,12 @@ function GameDetails({ gameId }: GameDetailsProps) {
                   <span className={styles.rating}>
                     <MetacriticRating ratings={ratings} iconSize={20} />
                   </span>
+                ) : null}
+                {compatibility ? (
+                  <GameCompatibilityLabels
+                    compatibility={compatibility}
+                    steamAppId={steamAppId}
+                  />
                 ) : null}
               </div>
 

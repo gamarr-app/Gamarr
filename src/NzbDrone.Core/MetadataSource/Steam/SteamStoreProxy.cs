@@ -26,10 +26,13 @@ namespace NzbDrone.Core.MetadataSource.Steam
     /// </summary>
     public class SteamStoreProxy : ISearchForNewGame
     {
-        private const string StoreApiBaseUrl = "https://store.steampowered.com/api/";
+        // Shared by everything that asks the Steam store
+        internal const string RateLimitKey = "steam_store";
 
         // Steam has undocumented rate limits; keep requests to 1 per second
-        private static readonly TimeSpan RateLimitInterval = TimeSpan.FromSeconds(1);
+        internal static readonly TimeSpan RateLimitInterval = TimeSpan.FromSeconds(1);
+
+        private const string StoreApiBaseUrl = "https://store.steampowered.com/api/";
 
         private readonly IHttpClient _httpClient;
         private readonly IGameService _gameService;
@@ -529,7 +532,7 @@ namespace NzbDrone.Core.MetadataSource.Steam
 
         private void EnforceRateLimit()
         {
-            _rateLimitService.WaitAndPulse("steam_store", RateLimitInterval);
+            _rateLimitService.WaitAndPulse(RateLimitKey, RateLimitInterval);
         }
 
         private bool IsNonGameContent(string title)

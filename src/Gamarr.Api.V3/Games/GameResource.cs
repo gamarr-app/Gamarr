@@ -135,6 +135,7 @@ namespace Gamarr.Api.V3.Games
         public DateTime Added { get; set; }
         public AddGameOptions AddOptions { get; set; }
         public Ratings Ratings { get; set; }
+        public GameCompatibility Compatibility { get; set; }
         public GameFileResource GameFile { get; set; }
         public GameCollectionResource Collection { get; set; }
         public float Popularity { get; set; }
@@ -282,6 +283,7 @@ namespace Gamarr.Api.V3.Games
                 AddOptions = model.AddOptions,
                 AlternateTitles = model.GameMetadata.Value.AlternativeTitles.ToResource(),
                 Ratings = model.GameMetadata.Value.Ratings,
+                Compatibility = model.IsPcEntry() ? model.GameMetadata.Value.Compatibility : null,
                 GameFile = gameFile,
                 YouTubeTrailerId = model.GameMetadata.Value.YouTubeTrailerId,
                 Studio = model.GameMetadata.Value.Studio,

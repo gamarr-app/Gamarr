@@ -186,12 +186,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport
         /// </summary>
         public static bool AllowsWholeArchiveExtraction(Game game)
         {
-            if (game == null)
-            {
-                return true;
-            }
-
-            return game.Platform == PlatformFamily.Unknown || GamePlatform.IsPcFamily(game.Platform);
+            return game == null || game.IsPcEntry();
         }
 
         public ImportDecision GetDecision(LocalGame localGame, DownloadClientItem downloadClientItem)

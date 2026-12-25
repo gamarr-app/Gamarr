@@ -12,6 +12,7 @@ using NzbDrone.Core.MediaFiles.Events;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.MetadataSource;
+using NzbDrone.Core.MetadataSource.Compatibility;
 using NzbDrone.Core.Games.AlternativeTitles;
 using NzbDrone.Core.Games.Collections;
 using NzbDrone.Core.Games.Commands;
@@ -34,6 +35,7 @@ namespace NzbDrone.Core.Games
         private readonly IDiskScanService _diskScanService;
         private readonly ICheckIfGameShouldBeRefreshed _checkIfGameShouldBeRefreshed;
         private readonly IConfigService _configService;
+        private readonly IProvideGameCompatibility _gameCompatibility;
         private readonly Logger _logger;
 
         public RefreshGameService(IProvideGameInfo gameInfo,
@@ -47,6 +49,7 @@ namespace NzbDrone.Core.Games
                                     IDiskScanService diskScanService,
                                     ICheckIfGameShouldBeRefreshed checkIfGameShouldBeRefreshed,
                                     IConfigService configService,
+                                    IProvideGameCompatibility gameCompatibility,
                                     Logger logger)
         {
             _gameInfo = gameInfo;
@@ -60,6 +63,7 @@ namespace NzbDrone.Core.Games
             _diskScanService = diskScanService;
             _checkIfGameShouldBeRefreshed = checkIfGameShouldBeRefreshed;
             _configService = configService;
+            _gameCompatibility = gameCompatibility;
             _logger = logger;
         }
 
@@ -206,6 +210,11 @@ namespace NzbDrone.Core.Games
             if (gameInfo.DlcReferences != null && gameInfo.DlcReferences.Any())
             {
                 gameMetadata.DlcReferences = gameInfo.DlcReferences;
+            }
+
+            if (gameMetadata.SteamAppId > 0 && game.IsPcEntry())
+            {
+                gameMetadata.Compatibility = _gameCompatibility.GetCompatibility(gameMetadata.SteamAppId, gameMetadata.Compatibility);
             }
 
             // add collection
