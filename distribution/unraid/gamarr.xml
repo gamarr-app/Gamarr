@@ -9,15 +9,19 @@
   <Support>https://github.com/gamarr-app/Gamarr/issues</Support>
   <Project>https://github.com/gamarr-app/Gamarr</Project>
   <Overview>Gamarr is a PVR for games - Radarr for your game backlog. It monitors your Steam and GOG wishlists (and other import lists), searches your Usenet indexers and torrent trackers through Prowlarr or directly, grabs releases with your download client, and imports them into an organized library. It tracks game versions and can automatically upgrade to newer builds and updates, is DLC-aware, and pulls rich metadata (covers, screenshots, developer info) from Steam, IGDB and RAWG. Works with qBittorrent, SABnzbd, Transmission, Deluge, NZBGet and the rest of the usual *arr download clients.</Overview>
-  <Category>Downloaders: MediaApp:Other Status:Stable</Category>
+  <Category>Downloaders: MediaApp:Other</Category>
   <WebUI>http://[IP]:[PORT:6767]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/gamarr-app/Gamarr/main/distribution/unraid/gamarr.xml</TemplateURL>
   <Icon>https://raw.githubusercontent.com/gamarr-app/Gamarr/main/Logo/256.png</Icon>
-  <ExtraParams/>
-  <PostArgs/>
-  <DonateText/>
-  <DonateLink/>
-  <Requires/>
+  <Screenshot>https://raw.githubusercontent.com/gamarr-app/Gamarr/main/docs/screenshots/library.png</Screenshot>
+  <Screenshot>https://raw.githubusercontent.com/gamarr-app/Gamarr/main/docs/screenshots/game-details.png</Screenshot>
+  <ExtraSearchTerms>games radarr sonarr arr pvr usenet torrent rom</ExtraSearchTerms>
+  <License>GPL-3.0</License>
+  <DefaultTagDescription>Stable releases</DefaultTagDescription>
+  <Branch>
+    <Tag>nightly</Tag>
+    <TagDescription>Built from the newest code. Gets fixes first, but can have bugs.</TagDescription>
+  </Branch>
   <Config Name="WebUI Port" Target="6767" Default="6767" Mode="tcp" Description="Port for the Gamarr web interface." Type="Port" Display="always" Required="true" Mask="false">6767</Config>
   <Config Name="Config" Target="/config" Default="/mnt/user/appdata/gamarr" Mode="rw" Description="Gamarr configuration and database." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/gamarr</Config>
   <Config Name="Games Library" Target="/games" Default="/mnt/user/games" Mode="rw" Description="Your organized game library (where imports end up)." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/games</Config>

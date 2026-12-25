@@ -6,17 +6,14 @@ It defines the image, the web UI port, and the `/config`, `/games` and
 
 ## Getting it listed in CA
 
-Two routes; either works, and the first is faster to get accepted.
+Submit this repository once at [ca.unraid.net/submit/new](https://ca.unraid.net/submit/new):
+sign in with an Unraid account, enter `https://github.com/gamarr-app/Gamarr`,
+fix anything the scan reports, and confirm. After that CA rereads the template
+from `main` by itself.
 
-1. **PR to the selfhosters community template repo** — fork
-   [selfhosters/unRAID-CA-templates](https://github.com/selfhosters/unRAID-CA-templates),
-   copy `gamarr.xml` into `templates/`, and open a PR. That repo is already
-   indexed by CA, so once merged Gamarr appears in the app store.
-
-2. **Register our own template repository** — post in the unraid forums thread
-   for new template repositories (Community Applications → "Template
-   repositories") pointing at this repo. CA's moderators add the repo to the
-   appfeed and it gets scraped from `distribution/unraid/`.
+The scan needs `ca_profile.xml` and `LICENSE` in the repository root, and only
+accepts the categories and image hosts listed in the
+[format guide](https://ca.unraid.net/submit/help/repository-xml).
 
 ## Testing locally
 

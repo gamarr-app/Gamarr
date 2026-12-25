@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<CommunityApplications>
+  <Profile>We are the Gamarr project. We build Gamarr, an open source game library manager in the style of Radarr, and we maintain this template ourselves so the listing always matches the current release. Questions and bug reports are welcome on GitHub.</Profile>
+  <Icon>https://raw.githubusercontent.com/gamarr-app/Gamarr/main/Logo/256.png</Icon>
+  <WebPage>https://gamarr-app.github.io/Gamarr/</WebPage>
+</CommunityApplications>
