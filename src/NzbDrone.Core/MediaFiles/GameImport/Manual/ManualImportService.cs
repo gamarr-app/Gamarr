@@ -42,6 +42,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
         private readonly IDownloadedGameImportService _downloadedGameImportService;
         private readonly IMediaFileService _mediaFileService;
         private readonly ICustomFormatCalculationService _formatCalculator;
+        private readonly IIgnoredExtensionService _ignoredExtensionService;
         private readonly IEventAggregator _eventAggregator;
         private readonly Logger _logger;
 
@@ -56,6 +57,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                                    IDownloadedGameImportService downloadedGameImportService,
                                    IMediaFileService mediaFileService,
                                    ICustomFormatCalculationService formatCalculator,
+                                   IIgnoredExtensionService ignoredExtensionService,
                                    IEventAggregator eventAggregator,
                                    Logger logger)
         {
@@ -70,6 +72,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
             _downloadedGameImportService = downloadedGameImportService;
             _mediaFileService = mediaFileService;
             _formatCalculator = formatCalculator;
+            _ignoredExtensionService = ignoredExtensionService;
             _eventAggregator = eventAggregator;
             _logger = logger;
         }
@@ -410,7 +413,8 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
             var guards = new IImportDecisionEngineSpecification[]
             {
                 new PlatformMismatchSpecification(_logger),
-                new NotArchiveSpecification(_logger)
+                new NotArchiveSpecification(_logger),
+                new NotUnfinishedDownloadSpecification(_diskProvider, _ignoredExtensionService, _logger)
             };
 
             foreach (var guard in guards)

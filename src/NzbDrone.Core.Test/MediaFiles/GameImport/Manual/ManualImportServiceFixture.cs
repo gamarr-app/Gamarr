@@ -124,6 +124,36 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Manual
         }
 
         [Test]
+        public void should_refuse_a_folder_that_is_still_downloading()
+        {
+            var path = @"C:\DropFolder\Game".AsOsAgnostic();
+            var game = new Game { Id = 1, Path = @"C:\Games\Game".AsOsAgnostic() };
+
+            GivenImportResult(path, game);
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.FileExists(path))
+                  .Returns(false);
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.FolderExists(path))
+                  .Returns(true);
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.GetFiles(path, true))
+                  .Returns(new[] { Path.Combine(path, "setup.exe"), Path.Combine(path, "fg-01.bin.download") });
+
+            FluentActions.Invoking(() => Subject.Execute(CommandFor(path)))
+                         .Should().Throw<ManualImportRefusedException>()
+                         .WithMessage("*fg-01.bin.download*");
+
+            Mocker.GetMock<IImportApprovedGame>()
+                  .Verify(s => s.Import(It.IsAny<List<ImportDecision>>(), It.IsAny<bool>(), It.IsAny<DownloadClientItem>(), It.IsAny<ImportMode>()), Times.Never());
+
+            ExceptionVerification.ExpectedWarns(1);
+        }
+
+        [Test]
         public void should_not_report_a_read_only_file_system_failure()
         {
             var path = @"C:\DropFolder\Game.nup".AsOsAgnostic();
