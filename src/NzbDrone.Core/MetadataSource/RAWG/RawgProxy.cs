@@ -183,22 +183,11 @@ namespace NzbDrone.Core.MetadataSource.RAWG
 
         public GameMetadata MapGameToIgdbGame(GameMetadata game)
         {
+            // RAWG cannot be asked about an IGDB id: its own ids are a different
+            // set, so only a game already in the library answers to one
             if (game.IgdbId > 0)
             {
-                var existingGame = _gameMetadataService.FindByIgdbId(game.IgdbId);
-                if (existingGame != null)
-                {
-                    return existingGame;
-                }
-
-                try
-                {
-                    return GetGameInfo(game.IgdbId);
-                }
-                catch
-                {
-                    return game;
-                }
+                return _gameMetadataService.FindByIgdbId(game.IgdbId) ?? game;
             }
 
             return game;
