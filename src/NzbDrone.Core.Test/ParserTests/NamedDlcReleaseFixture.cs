@@ -49,7 +49,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Pikmin.4.Night.Deluxe.DLC.EUR.NSW-VENOM")]
         public void should_let_an_explicit_dlc_marker_win_over_a_content_word_in_the_name(string postTitle)
         {
-            QualityParser.ParseContentType(postTitle).Should().Be(ReleaseContentType.DlcOnly);
+            ContentTypeParser.ParseContentType(postTitle).Should().Be(ReleaseContentType.DlcOnly);
         }
 
         // The markers that are statements about the release rather than words in
@@ -67,7 +67,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Pikmin 4 Night Expansion Pack EUR NSW-VENOM", ReleaseContentType.Expansion)]
         public void should_keep_the_precedence_of_the_tiers_above_dlc(string postTitle, ReleaseContentType expected)
         {
-            QualityParser.ParseContentType(postTitle).Should().Be(expected);
+            ContentTypeParser.ParseContentType(postTitle).Should().Be(expected);
         }
 
         // Found by the #212 audit, same defect as above read the other way: an
@@ -90,7 +90,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Pikmin 4 Incl All DLC EUR NSW-VENOM", ReleaseContentType.BaseGameWithAllDlc)]
         public void should_classify_the_shapes_found_by_the_audit(string postTitle, ReleaseContentType expected)
         {
-            QualityParser.ParseContentType(postTitle).Should().Be(expected);
+            ContentTypeParser.ParseContentType(postTitle).Should().Be(expected);
         }
 
         // --- Defect 3: mixed-case scene tags in the metadata tail.
@@ -238,7 +238,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Pikmin 4 EUR DEMO NSW-VENOM", ReleaseContentType.Demo)]
         public void should_keep_the_already_fixed_content_types_green(string postTitle, ReleaseContentType expected)
         {
-            QualityParser.ParseContentType(postTitle).Should().Be(expected);
+            ContentTypeParser.ParseContentType(postTitle).Should().Be(expected);
         }
 
         // #209 titles must still reduce to the bare game name, and #208's

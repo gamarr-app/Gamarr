@@ -135,7 +135,7 @@ namespace NzbDrone.Core.Parser.Model
             if (title != _grabbedTitle)
             {
                 _grabbedTitle = title;
-                _grabbedType = QualityParser.ParseContentType(title);
+                _grabbedType = ContentTypeParser.ParseContentType(title);
             }
 
             return _grabbedType;

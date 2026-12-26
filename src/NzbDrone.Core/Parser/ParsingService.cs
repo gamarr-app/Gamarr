@@ -211,14 +211,14 @@ namespace NzbDrone.Core.Parser
                     return false;
                 }
 
-                if (remainder.IsNullOrWhiteSpace() || QualityParser.StartsWithAddonMarker(remainder))
+                if (remainder.IsNullOrWhiteSpace() || ContentTypeParser.StartsWithAddonMarker(remainder))
                 {
                     return true;
                 }
 
                 return parsedGameInfo.ContentType.IncludesDlc() &&
                        !parsedGameInfo.ContentType.IncludesBaseGame() &&
-                       QualityParser.ParseContentType(remainder).IncludesDlc();
+                       ContentTypeParser.ParseContentType(remainder).IncludesDlc();
             });
         }
 

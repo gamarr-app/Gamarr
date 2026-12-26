@@ -328,6 +328,15 @@ namespace NzbDrone.Core.Parser
             return RemoveRegionTail(title, true);
         }
 
+        // A name cut short of its tags, with the "-GROUP" that went with them put
+        // back, for the title regexes that need one.
+        internal static string AppendGroup(string cleaned, string name, int searchFrom)
+        {
+            var groupMatch = TrailingGroupNameRegex.Match(name, searchFrom);
+
+            return groupMatch.Success ? cleaned + "-" + groupMatch.Groups["group"].Value : cleaned;
+        }
+
         // The strip itself. A dot-separated name loses its "-GROUP" with the tag,
         // which the dotted title regexes need back when the cleaned name goes to
         // them directly (restoreGroup); Normalize turns such a name into words and
@@ -401,9 +410,7 @@ namespace NzbDrone.Core.Parser
                 return cleaned + decoration;
             }
 
-            var groupMatch = TrailingGroupNameRegex.Match(tail, anchorIndex);
-
-            return (groupMatch.Success ? cleaned + "-" + groupMatch.Groups["group"].Value : cleaned) + decoration;
+            return AppendGroup(cleaned, tail, anchorIndex) + decoration;
         }
 
         /// <summary>

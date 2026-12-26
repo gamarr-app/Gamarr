@@ -18,7 +18,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Monster Hunter Rise.nsp", ReleaseContentType.Unknown)]
         public void should_classify_by_switch_title_id(string title, ReleaseContentType expected)
         {
-            QualityParser.ParseContentType(title).Should().Be(expected);
+            ContentTypeParser.ParseContentType(title).Should().Be(expected);
         }
 
         // The id's kind (base, update, add-on) is derived from the base id, which only
@@ -31,7 +31,7 @@ namespace NzbDrone.Core.Test.ParserTests
         public void should_not_read_a_kind_off_a_switch_2_title_id(string title)
         {
             QualityParser.ParseSwitchTitleIdKind(title).Should().Be(ReleaseContentType.Unknown);
-            QualityParser.ParseContentType(title).Should().Be(ReleaseContentType.Unknown);
+            ContentTypeParser.ParseContentType(title).Should().Be(ReleaseContentType.Unknown);
         }
 
         // "Game [NSP + Update 1.0.1]" is a full game with its update in the box, and
@@ -48,7 +48,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Dead Space [build 10602756 + DLC] (2023) PC | RePack от Decepticon | Digital Deluxe Edition")]
         public void should_read_a_bundle_of_game_and_add_ons_as_the_game(string title)
         {
-            QualityParser.ParseContentType(title).Should().Be(ReleaseContentType.Unknown);
+            ContentTypeParser.ParseContentType(title).Should().Be(ReleaseContentType.Unknown);
             QualityParser.ParseQuality(title).Quality.Should().NotBe(Quality.UpdateOnly);
         }
 
@@ -59,7 +59,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Fate/Samurai Remnant - DLC [NSZ]", ReleaseContentType.DlcOnly)]
         public void should_still_read_an_add_on_that_is_not_a_bundled_list_as_one(string title, ReleaseContentType expected)
         {
-            QualityParser.ParseContentType(title).Should().Be(expected);
+            ContentTypeParser.ParseContentType(title).Should().Be(expected);
         }
 
         // A port note says where the game came from, so the DLC or update it lists is
@@ -69,14 +69,14 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Fear and Hunger (homebrew port + Update 1.2) for Nintendo Switch [NSP]")]
         public void should_not_read_the_content_type_off_a_port_note(string title)
         {
-            QualityParser.ParseContentType(title).Should().Be(ReleaseContentType.Unknown);
+            ContentTypeParser.ParseContentType(title).Should().Be(ReleaseContentType.Unknown);
             QualityParser.ParseQuality(title).Quality.Should().NotBe(Quality.UpdateOnly);
         }
 
         [Test]
         public void should_still_read_a_dlc_marker_outside_a_port_note()
         {
-            QualityParser.ParseContentType("Dishonored DLC (homebrew port) for Nintendo Switch [NSP]").Should().Be(ReleaseContentType.DlcOnly);
+            ContentTypeParser.ParseContentType("Dishonored DLC (homebrew port) for Nintendo Switch [NSP]").Should().Be(ReleaseContentType.DlcOnly);
         }
 
         [Test]
@@ -92,7 +92,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Game.Name.Addon.Only-SKIDROW", ReleaseContentType.DlcOnly)]
         public void should_detect_dlc_only_releases(string title, ReleaseContentType expected)
         {
-            QualityParser.ParseContentType(title).Should().Be(expected);
+            ContentTypeParser.ParseContentType(title).Should().Be(expected);
         }
 
         [TestCase("Game.Name.Update.Only-CODEX", ReleaseContentType.UpdateOnly)]
@@ -101,7 +101,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Game.Name.Hotfix.Only-RELOADED", ReleaseContentType.UpdateOnly)]
         public void should_detect_update_only_releases(string title, ReleaseContentType expected)
         {
-            QualityParser.ParseContentType(title).Should().Be(expected);
+            ContentTypeParser.ParseContentType(title).Should().Be(expected);
         }
 
         // Real scene update names (srrdb corpus) carry a version, not "only"
@@ -113,7 +113,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Game.Name.Update.Build.14332-TENOKE", ReleaseContentType.UpdateOnly)]
         public void should_detect_versioned_update_releases(string title, ReleaseContentType expected)
         {
-            QualityParser.ParseContentType(title).Should().Be(expected);
+            ContentTypeParser.ParseContentType(title).Should().Be(expected);
         }
 
         // Games whose titles contain update-ish words must not classify as updates
@@ -121,7 +121,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Update.Eight.Deluxe.Edition-RUNE")]
         public void should_not_classify_titles_containing_update_words_without_version(string title)
         {
-            QualityParser.ParseContentType(title).Should().Be(ReleaseContentType.Unknown);
+            ContentTypeParser.ParseContentType(title).Should().Be(ReleaseContentType.Unknown);
         }
 
         // Repacker bundles are full games even when the name carries an
@@ -131,14 +131,14 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Final Fantasy XIII Update 3 2014 PC Steam-Rip от Let'sРlay")]
         public void should_not_classify_repacker_bundles_as_update_only(string title)
         {
-            QualityParser.ParseContentType(title).Should().NotBe(ReleaseContentType.UpdateOnly);
+            ContentTypeParser.ParseContentType(title).Should().NotBe(ReleaseContentType.UpdateOnly);
         }
 
         // But a scene REPACK tag on an update release is still an update
         [TestCase("Game.Name.Update.v1.7.REPACK-RUNE", ReleaseContentType.UpdateOnly)]
         public void should_keep_scene_repack_updates_as_update_only(string title, ReleaseContentType expected)
         {
-            QualityParser.ParseContentType(title).Should().Be(expected);
+            ContentTypeParser.ParseContentType(title).Should().Be(expected);
         }
 
         [TestCase("Game.Name.Season.Pass-CODEX", ReleaseContentType.SeasonPass)]
@@ -147,7 +147,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Game.Name.Content.Pack-RELOADED", ReleaseContentType.SeasonPass)]
         public void should_detect_season_pass_releases(string title, ReleaseContentType expected)
         {
-            QualityParser.ParseContentType(title).Should().Be(expected);
+            ContentTypeParser.ParseContentType(title).Should().Be(expected);
         }
 
         [TestCase("Game.Name.Expansion-CODEX", ReleaseContentType.Expansion)]
@@ -155,7 +155,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Game.Name.Standalone.Expansion-SKIDROW", ReleaseContentType.Expansion)]
         public void should_detect_expansion_releases(string title, ReleaseContentType expected)
         {
-            QualityParser.ParseContentType(title).Should().Be(expected);
+            ContentTypeParser.ParseContentType(title).Should().Be(expected);
         }
 
         // Kiosk/store demo builds (#207) - the reported shape is the first case
@@ -173,7 +173,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Game.Name.Shareware-CODEX", ReleaseContentType.Demo)]
         public void should_detect_demo_and_kiosk_builds(string title, ReleaseContentType expected)
         {
-            QualityParser.ParseContentType(title).Should().Be(expected);
+            ContentTypeParser.ParseContentType(title).Should().Be(expected);
         }
 
         // A demo marker outranks the edition markers: a demo of a complete
@@ -181,7 +181,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [Test]
         public void demo_should_outrank_complete_edition()
         {
-            QualityParser.ParseContentType("Game.Name.Complete.Edition.KIOSK.NSW-VENOM").Should().Be(ReleaseContentType.Demo);
+            ContentTypeParser.ParseContentType("Game.Name.Complete.Edition.KIOSK.NSW-VENOM").Should().Be(ReleaseContentType.Demo);
         }
 
         // Games whose titles contain a demo-ish word are not demos. The bare
@@ -195,7 +195,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Preview.Island.Adventure.v1.2-FLT")]
         public void should_not_classify_titles_containing_demo_words_as_demos(string title)
         {
-            QualityParser.ParseContentType(title).Should().NotBe(ReleaseContentType.Demo);
+            ContentTypeParser.ParseContentType(title).Should().NotBe(ReleaseContentType.Demo);
         }
 
         [TestCase("Game.Name.Complete.Edition-CODEX", ReleaseContentType.BaseGameWithAllDlc)]
@@ -213,13 +213,13 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Game.Name.v2.1.All.DLC-EMPRESS", ReleaseContentType.BaseGameWithAllDlc)]
         public void should_detect_complete_edition_releases(string title, ReleaseContentType expected)
         {
-            QualityParser.ParseContentType(title).Should().Be(expected);
+            ContentTypeParser.ParseContentType(title).Should().Be(expected);
         }
 
         [Test]
         public void all_dlc_bundle_should_remain_season_pass()
         {
-            QualityParser.ParseContentType("Game.Name.All.DLC.Bundle-CODEX").Should().Be(ReleaseContentType.SeasonPass);
+            ContentTypeParser.ParseContentType("Game.Name.All.DLC.Bundle-CODEX").Should().Be(ReleaseContentType.SeasonPass);
         }
 
         [TestCase("Game.Name-CODEX")]
@@ -228,14 +228,14 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Game.Name-GOG")]
         public void should_return_unknown_for_base_game_releases(string title)
         {
-            QualityParser.ParseContentType(title).Should().Be(ReleaseContentType.Unknown);
+            ContentTypeParser.ParseContentType(title).Should().Be(ReleaseContentType.Unknown);
         }
 
         [TestCase("")]
         [TestCase(null)]
         public void should_handle_null_and_empty_input(string title)
         {
-            QualityParser.ParseContentType(title).Should().Be(ReleaseContentType.Unknown);
+            ContentTypeParser.ParseContentType(title).Should().Be(ReleaseContentType.Unknown);
         }
 
         [Test]

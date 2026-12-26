@@ -892,7 +892,7 @@ namespace NzbDrone.Core.Parser
                 // with "KIOSK eShop INTERNAL NSW" still inside the game title.
                 // The content type is read off the untouched name below, which
                 // is what then rejects the release.
-                simpleTitle = QualityParser.RemoveDemoBuildMetadata(simpleTitle);
+                simpleTitle = ContentTypeParser.RemoveDemoBuildMetadata(simpleTitle);
 
                 var allRegexes = ReportGameTitleRegex.ToList();
 
@@ -986,7 +986,7 @@ namespace NzbDrone.Core.Parser
                                     Logger.Debug("Game version parsed: {0}", result.GameVersion);
                                 }
 
-                                result.ContentType = QualityParser.ParseContentType(title);
+                                result.ContentType = ContentTypeParser.ParseContentType(title);
                                 if (result.ContentType != Model.ReleaseContentType.Unknown)
                                 {
                                     Logger.Debug("Content type parsed: {0}", result.ContentType);
@@ -1162,7 +1162,7 @@ namespace NzbDrone.Core.Parser
         {
             result.Quality = QualityParser.ParseQuality(originalTitle);
             result.GameVersion = QualityParser.ParseGameVersion(originalTitle);
-            result.ContentType = QualityParser.ParseContentType(originalTitle);
+            result.ContentType = ContentTypeParser.ParseContentType(originalTitle);
             result.Platform = PlatformParser.ParsePlatform(originalTitle);
             result.PlatformString = PlatformParser.ParsePlatformString(originalTitle);
             result.OriginalTitle = originalTitle;
