@@ -24,7 +24,7 @@ namespace NzbDrone.Core.MetadataSource.Steam
     /// NO API KEY REQUIRED - works out of the box.
     /// Uses the unofficial but stable Steam Store API endpoints.
     /// </summary>
-    public class SteamStoreProxy : ISearchForNewGame
+    public class SteamStoreProxy
     {
         // Shared by everything that asks the Steam store
         internal const string RateLimitKey = "steam_store";
@@ -194,12 +194,6 @@ namespace NzbDrone.Core.MetadataSource.Steam
         public GameMetadata GetGameBySteamAppId(int steamAppId)
         {
             return GetGameInfo(steamAppId);
-        }
-
-        public GameMetadata MapGameToIgdbGame(GameMetadata game)
-        {
-            // Steam doesn't have IGDB IDs, just return the game as-is
-            return game;
         }
 
         // dlcforapp returns every visible DLC's id + name in a single call,

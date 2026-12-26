@@ -27,7 +27,7 @@ namespace NzbDrone.Core.MetadataSource.IGDB
     /// IGDB API Proxy - Handles all communication with the IGDB API.
     /// See https://api-docs.igdb.com/ for API documentation.
     /// </summary>
-    public class IgdbProxy : IProvideGameInfo, ISearchForNewGame, IProvideExternalGameIdMapping
+    public class IgdbProxy : IProvideExternalGameIdMapping
     {
         private const string IgdbApiBaseUrl = "https://api.igdb.com/v4/";
         private const int MaxRetries = 3;
@@ -108,18 +108,6 @@ namespace NzbDrone.Core.MetadataSource.IGDB
             {
                 _logger.Info("IgdbProxy: Mock mode enabled. Data path: {0}", _mockDataPath ?? "NOT FOUND");
             }
-        }
-
-        public GameMetadata GetGameInfoBySteamAppId(int steamAppId)
-        {
-            // IGDB doesn't support direct Steam lookup; use AggregateGameInfoProxy for Steam games
-            return null;
-        }
-
-        public GameMetadata GetGameInfoByRawgId(int rawgId)
-        {
-            // IGDB doesn't know RAWG IDs
-            return null;
         }
 
         public GameMetadata GetGameInfoByIgdbId(int igdbId)
@@ -225,17 +213,6 @@ namespace NzbDrone.Core.MetadataSource.IGDB
             var games = ExecuteQuery<IgdbGameResource>("games", query);
 
             return games?.Select(MapGame).ToList() ?? new List<GameMetadata>();
-        }
-
-        public List<GameMetadata> GetBulkGameInfoByIgdbIds(List<int> igdbIds)
-        {
-            return GetBulkGameInfo(igdbIds);
-        }
-
-        public List<GameMetadata> GetBulkGameInfoByRawgIds(List<int> rawgIds)
-        {
-            // IGDB doesn't know RAWG IDs
-            return new List<GameMetadata>();
         }
 
         public HashSet<int> GetChangedGames(DateTime startTime)

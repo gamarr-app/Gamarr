@@ -8,14 +8,13 @@ using NzbDrone.Common.TPL;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.Games;
-using NzbDrone.Core.Games.Collections;
 using NzbDrone.Core.MediaCover;
 using NzbDrone.Core.MetadataSource.RAWG.Resource;
 using NzbDrone.Core.Parser;
 
 namespace NzbDrone.Core.MetadataSource.RAWG
 {
-    public class RawgProxy : IProvideGameInfo, ISearchForNewGame
+    public class RawgProxy
     {
         private const string RawgApiBaseUrl = "https://api.rawg.io/api/";
 
@@ -43,23 +42,6 @@ namespace NzbDrone.Core.MetadataSource.RAWG
             _gameMetadataService = gameMetadataService;
             _rateLimitService = rateLimitService;
             _logger = logger;
-        }
-
-        public GameMetadata GetGameInfoBySteamAppId(int steamAppId)
-        {
-            // RAWG doesn't support direct Steam lookup; use AggregateGameInfoProxy for Steam games
-            return null;
-        }
-
-        public GameMetadata GetGameInfoByIgdbId(int igdbId)
-        {
-            // RAWG doesn't know IGDB IDs
-            return null;
-        }
-
-        public GameMetadata GetGameInfoByRawgId(int rawgId)
-        {
-            return GetGameInfo(rawgId);
         }
 
         public GameMetadata GetGameInfo(int rawgId)
@@ -144,16 +126,6 @@ namespace NzbDrone.Core.MetadataSource.RAWG
             }
         }
 
-        public GameCollection GetCollectionInfo(int collectionId)
-        {
-            // RAWG has no collection entity. Its /games/{id}/game-series endpoint only lists
-            // sibling games and offers no stable series id to key a GameCollection on, so
-            // there is nothing to look up by id. Null is the IProvideGameInfo "not found"
-            // answer, which both callers (AddGameCollectionService, RefreshCollectionService)
-            // already handle.
-            return null;
-        }
-
         public List<GameMetadata> GetBulkGameInfo(List<int> rawgIds)
         {
             if (rawgIds == null || !rawgIds.Any())
@@ -196,17 +168,6 @@ namespace NzbDrone.Core.MetadataSource.RAWG
             return games;
         }
 
-        public List<GameMetadata> GetBulkGameInfoByRawgIds(List<int> rawgIds)
-        {
-            return GetBulkGameInfo(rawgIds);
-        }
-
-        public List<GameMetadata> GetBulkGameInfoByIgdbIds(List<int> igdbIds)
-        {
-            // RAWG doesn't know IGDB IDs
-            return new List<GameMetadata>();
-        }
-
         public List<GameMetadata> GetTrendingGames()
         {
             // Get recently released games sorted by popularity/additions
@@ -224,13 +185,6 @@ namespace NzbDrone.Core.MetadataSource.RAWG
             var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
 
             return SearchGamesWithDates($"{twoYearsAgo},{today}", ordering: "-rating", pageSize: 20);
-        }
-
-        public HashSet<int> GetChangedGames(DateTime startTime)
-        {
-            // RAWG doesn't have a changes endpoint
-            // Return empty set - games will be refreshed through normal means
-            return new HashSet<int>();
         }
 
         public List<Game> SearchForNewGame(string title)

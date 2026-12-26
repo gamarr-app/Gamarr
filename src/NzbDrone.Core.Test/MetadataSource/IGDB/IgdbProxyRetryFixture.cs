@@ -599,16 +599,5 @@ namespace NzbDrone.Core.Test.MetadataSource.IGDB
 
             Assert.Throws<GameNotFoundException>(() => Subject.GetGameInfoByIgdbId(100));
         }
-
-        [Test]
-        public void should_return_null_for_steam_app_id_lookup()
-        {
-            var result = Subject.GetGameInfoBySteamAppId(12345);
-
-            result.Should().BeNull();
-
-            Mocker.GetMock<IHttpClient>()
-                  .Verify(v => v.Post<List<IgdbGameResource>>(It.IsAny<HttpRequest>()), Times.Never());
-        }
     }
 }
