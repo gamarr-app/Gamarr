@@ -108,147 +108,109 @@ namespace NzbDrone.Core.Parser
             var normalizedName = name.Replace('_', ' ').Replace('.', ' ').Trim();
             var result = ParseQualityModifiers(name, normalizedName);
 
-            // Check for preload (incomplete/pre-release)
+            var quality = MatchQuality(normalizedName);
+
+            if (quality != Quality.Unknown)
+            {
+                result.SourceDetectionSource = QualityDetectionSource.Name;
+                result.Quality = quality;
+            }
+
+            return result;
+        }
+
+        // The first kind of release the name says it is, in order of precedence.
+        private static Quality MatchQuality(string normalizedName)
+        {
+            // Preload (incomplete/pre-release)
             if (PreloadRegex.IsMatch(normalizedName))
             {
-                result.SourceDetectionSource = QualityDetectionSource.Name;
-                result.Quality = Quality.Preload;
-                return result;
+                return Quality.Preload;
             }
 
-            // Check for GOG releases (DRM-free) - high priority
+            // GOG releases (DRM-free) - high priority
             if (GOGRegex.IsMatch(normalizedName))
             {
-                result.SourceDetectionSource = QualityDetectionSource.Name;
-                result.Quality = Quality.GOG;
-                return result;
+                return Quality.GOG;
             }
 
-            // Check for update/patch only releases BEFORE scene groups.
+            // Update/patch only releases BEFORE scene groups
             if (ContentTypeParser.NamesUpdateOnly(normalizedName))
             {
-                result.SourceDetectionSource = QualityDetectionSource.Name;
-                result.Quality = Quality.UpdateOnly;
-                return result;
+                return Quality.UpdateOnly;
             }
 
-            // Check for repack releases BEFORE scene groups
-            // (releases can have both scene group and repack, e.g., "EMPRESS DODI-Repack")
+            // Repacks BEFORE scene groups (releases can have both a scene group and
+            // a repack, e.g. "EMPRESS DODI-Repack"), with or without all DLC
             if (RepackRegex.IsMatch(normalizedName))
             {
-                result.SourceDetectionSource = QualityDetectionSource.Name;
-
-                // Check if it includes all DLC
-                if (DLCRegex.IsMatch(normalizedName))
-                {
-                    result.Quality = Quality.RepackAllDLC;
-                }
-                else
-                {
-                    result.Quality = Quality.Repack;
-                }
-
-                return result;
+                return DLCRegex.IsMatch(normalizedName) ? Quality.RepackAllDLC : Quality.Repack;
             }
 
-            // Check for portable releases BEFORE scene groups
+            // Portable releases BEFORE scene groups
             if (PortableRegex.IsMatch(normalizedName))
             {
-                result.SourceDetectionSource = QualityDetectionSource.Name;
-                result.Quality = Quality.Portable;
-                return result;
+                return Quality.Portable;
             }
 
-            // Check for scene releases (with or without crack)
+            // Scene releases (with or without crack)
             if (SceneGroupRegex.IsMatch(normalizedName))
             {
-                result.SourceDetectionSource = QualityDetectionSource.Name;
-
-                if (CrackedRegex.IsMatch(normalizedName))
-                {
-                    result.Quality = Quality.SceneCracked;
-                }
-                else
-                {
-                    result.Quality = Quality.Scene;
-                }
-
-                return result;
+                return CrackedRegex.IsMatch(normalizedName) ? Quality.SceneCracked : Quality.Scene;
             }
 
-            // Check for Steam rips
+            // Store rips
             if (SteamRegex.IsMatch(normalizedName))
             {
-                result.SourceDetectionSource = QualityDetectionSource.Name;
-                result.Quality = Quality.Steam;
-                return result;
+                return Quality.Steam;
             }
 
-            // Check for Epic rips
             if (EpicRegex.IsMatch(normalizedName))
             {
-                result.SourceDetectionSource = QualityDetectionSource.Name;
-                result.Quality = Quality.Epic;
-                return result;
+                return Quality.Epic;
             }
 
-            // Check for Origin rips
             if (OriginRegex.IsMatch(normalizedName))
             {
-                result.SourceDetectionSource = QualityDetectionSource.Name;
-                result.Quality = Quality.Origin;
-                return result;
+                return Quality.Origin;
             }
 
-            // Check for Uplay rips
             if (UplayRegex.IsMatch(normalizedName))
             {
-                result.SourceDetectionSource = QualityDetectionSource.Name;
-                result.Quality = Quality.Uplay;
-                return result;
+                return Quality.Uplay;
             }
 
-            // Check for ISO/disc image releases
+            // ISO/disc image releases
             if (ISORegex.IsMatch(normalizedName))
             {
-                result.SourceDetectionSource = QualityDetectionSource.Name;
-                result.Quality = Quality.ISO;
-                return result;
+                return Quality.ISO;
             }
 
-            // Check for retail releases
+            // Retail releases
             if (RetailRegex.IsMatch(normalizedName))
             {
-                result.SourceDetectionSource = QualityDetectionSource.Name;
-                result.Quality = Quality.Retail;
-                return result;
+                return Quality.Retail;
             }
 
-            // Check for cracked releases without scene group
+            // Cracked releases without scene group
             if (CrackedRegex.IsMatch(normalizedName))
             {
-                result.SourceDetectionSource = QualityDetectionSource.Name;
-                result.Quality = Quality.SceneCracked;
-                return result;
+                return Quality.SceneCracked;
             }
 
-            // Check for multi-language indicator
+            // Multi-language indicator
             if (MultiLangRegex.IsMatch(normalizedName))
             {
-                result.SourceDetectionSource = QualityDetectionSource.Name;
-                result.Quality = Quality.MultiLang;
-                return result;
+                return Quality.MultiLang;
             }
 
             // Default to scene if nothing else matches but has common game release patterns
             if (Regex.IsMatch(normalizedName, @"[-_.](?:x86|x64|win(?:32|64)?|pc)[-_.]", RegexOptions.IgnoreCase))
             {
-                result.SourceDetectionSource = QualityDetectionSource.Name;
-                result.Quality = Quality.Scene;
-                return result;
+                return Quality.Scene;
             }
 
-            return result;
+            return Quality.Unknown;
         }
 
         private static QualityModel ParseQualityModifiers(string name, string normalizedName)
