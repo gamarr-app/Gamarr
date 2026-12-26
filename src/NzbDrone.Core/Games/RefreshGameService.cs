@@ -25,6 +25,7 @@ namespace NzbDrone.Core.Games
     public class RefreshGameService : IExecute<RefreshGameCommand>
     {
         private readonly IProvideGameInfo _gameInfo;
+        private readonly IGameSourceLookup _sourceLookup;
         private readonly IGameService _gameService;
         private readonly IAddGameCollectionService _gameCollectionService;
         private readonly IGameMetadataService _gameMetadataService;
@@ -39,6 +40,7 @@ namespace NzbDrone.Core.Games
         private readonly Logger _logger;
 
         public RefreshGameService(IProvideGameInfo gameInfo,
+                                    IGameSourceLookup sourceLookup,
                                     IGameService gameService,
                                     IAddGameCollectionService gameCollectionService,
                                     IGameMetadataService gameMetadataService,
@@ -53,6 +55,7 @@ namespace NzbDrone.Core.Games
                                     Logger logger)
         {
             _gameInfo = gameInfo;
+            _sourceLookup = sourceLookup;
             _gameService = gameService;
             _gameCollectionService = gameCollectionService;
             _gameMetadataService = gameMetadataService;
@@ -80,45 +83,11 @@ namespace NzbDrone.Core.Games
 
             try
             {
-                if (GameIdentity.IsRawgOnly(gameMetadata))
-                {
-                    // A game found only on RAWG (no Steam or IGDB id)
-                    // refreshes through RAWG; asking IGDB for id 0 can only
-                    // come back empty. The aggregate proxy answers null,
-                    // never "not found", when the key was removed or RAWG is
-                    // down, so the game is left alone (not marked deleted)
-                    // until RAWG answers again.
-                    gameInfo = _gameInfo.GetGameInfoByRawgId(gameMetadata.RawgId);
+                gameInfo = _sourceLookup.FindForRefresh(game, gameMetadata);
 
-                    if (gameInfo == null)
-                    {
-                        _logger.Warn("Could not refresh RAWG game {0} (RawgId: {1}); RAWG returned nothing", game.Title, gameMetadata.RawgId);
-                        return game;
-                    }
-                }
-                else if (game.IgdbId <= 0 && gameMetadata.SteamAppId > 0)
+                if (gameInfo == null)
                 {
-                    // Use SteamAppId if IgdbId is not available (Steam-only games)
-                    gameInfo = _gameInfo.GetGameInfoBySteamAppId(gameMetadata.SteamAppId);
-
-                    if (gameInfo == null)
-                    {
-                        _logger.Warn("Could not refresh Steam game {0} (SteamAppId: {1})", game.Title, gameMetadata.SteamAppId);
-                        return game;
-                    }
-                }
-                else
-                {
-                    gameInfo = _gameInfo.GetGameInfoByIgdbId(game.IgdbId);
-
-                    // The aggregate proxy returns null (rather than throwing)
-                    // when every source failed or IGDB credentials are unset;
-                    // dereferencing it crashed the whole refresh command.
-                    if (gameInfo == null)
-                    {
-                        _logger.Warn("Could not refresh game info for {0} (IGDB: {1}); metadata sources returned nothing", game.Title, game.IgdbId);
-                        return game;
-                    }
+                    return game;
                 }
             }
             catch (GameNotFoundException)

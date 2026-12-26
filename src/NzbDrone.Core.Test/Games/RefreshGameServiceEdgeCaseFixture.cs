@@ -28,6 +28,8 @@ namespace NzbDrone.Core.Test.Games
         [SetUp]
         public void Setup()
         {
+            Mocker.SetConstant<IGameSourceLookup>(Mocker.Resolve<GameSourceLookup>());
+
             _gameMetadata = Builder<GameMetadata>.CreateNew()
                 .With(m => m.Id = 1)
                 .With(m => m.IgdbId = 100)

@@ -54,6 +54,10 @@ namespace NzbDrone.Core.Test.Games
         [SetUp]
         public void Setup()
         {
+            Mocker.SetConstant<IGameSourceLookup>(Mocker.Resolve<GameSourceLookup>());
+            Mocker.SetConstant<IAddGamePlatformService>(Mocker.Resolve<AddGamePlatformService>());
+            Mocker.SetConstant<IGameMetadataRowAssigner>(Mocker.Resolve<GameMetadataRowAssigner>());
+
             Mocker.GetMock<IAddGameValidator>()
                   .Setup(s => s.Validate(It.IsAny<Game>()))
                   .Returns(new ValidationResult());

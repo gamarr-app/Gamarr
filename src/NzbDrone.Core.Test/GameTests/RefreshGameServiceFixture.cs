@@ -26,6 +26,8 @@ namespace NzbDrone.Core.Test.GameTests
         [SetUp]
         public void Setup()
         {
+            Mocker.SetConstant<IGameSourceLookup>(Mocker.Resolve<GameSourceLookup>());
+
             _game = Builder<GameMetadata>.CreateNew()
                 .With(s => s.Status = GameStatusType.Released)
                 .Build();

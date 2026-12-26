@@ -28,6 +28,10 @@ namespace NzbDrone.Core.Test.GameTests
         [SetUp]
         public void Setup()
         {
+            Mocker.SetConstant<IGameSourceLookup>(Mocker.Resolve<GameSourceLookup>());
+            Mocker.SetConstant<IAddGamePlatformService>(Mocker.Resolve<AddGamePlatformService>());
+            Mocker.SetConstant<IGameMetadataRowAssigner>(Mocker.Resolve<GameMetadataRowAssigner>());
+
             _fakeGame = Builder<GameMetadata>
                 .CreateNew()
                 .With(x => x.CollectionTitle = null)
@@ -286,7 +290,8 @@ namespace NzbDrone.Core.Test.GameTests
 
             var factory = new LogFactory { Configuration = config };
 
-            Mocker.SetConstant(factory.GetLogger("AddGameService"));
+            // The platform service is already built, so give it this logger.
+            Mocker.SetConstant<IAddGamePlatformService>(new AddGamePlatformService(Mocker.GetMock<IPlatformRootFolderService>().Object, factory.GetLogger("AddGameService")));
 
             return target;
         }

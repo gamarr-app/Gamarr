@@ -21,6 +21,10 @@ namespace NzbDrone.Core.Test.Games
         [SetUp]
         public void Setup()
         {
+            Mocker.SetConstant<IGameSourceLookup>(Mocker.Resolve<GameSourceLookup>());
+            Mocker.SetConstant<IAddGamePlatformService>(Mocker.Resolve<AddGamePlatformService>());
+            Mocker.SetConstant<IGameMetadataRowAssigner>(Mocker.Resolve<GameMetadataRowAssigner>());
+
             _newGame = new Game
             {
                 GameMetadata = new GameMetadata
