@@ -42,6 +42,10 @@ namespace NzbDrone.Core.Test.MediaFiles.DiskScanServiceTests
                 .With(s => s.Path = gameFolder)
                                      .Build();
 
+            // The scan is tested with the real reconciliation behind it.
+            Mocker.SetConstant<IComponentFolderService>(Mocker.Resolve<ComponentFolderService>());
+            Mocker.SetConstant<IGameFolderReconciler>(Mocker.Resolve<GameFolderReconciler>());
+
             Mocker.GetMock<IDiskProvider>()
                   .Setup(s => s.FolderExists(It.IsAny<string>()))
                   .Returns(false);
