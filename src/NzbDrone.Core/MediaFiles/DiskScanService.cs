@@ -370,11 +370,8 @@ namespace NzbDrone.Core.MediaFiles
             // The caller's copy can predate a scan this one waited for.
             game.GameFileId = _gameService.FindGame(game.Id)?.GameFileId ?? game.GameFileId;
 
-            // A base file is linked to a slot too: the base one, or the No-Intro
-            // retail release it was matched to.
             var addOnSlots = _componentRepository.GetByGame(game.Id)
-                .Where(c => c.ComponentType != Games.Components.GameComponentType.Base &&
-                            c.ComponentType != Games.Components.GameComponentType.NoIntroRetailRom)
+                .Where(c => !GameFileUnit.IsBaseSlot(c.ComponentType))
                 .Select(c => c.Id)
                 .ToHashSet();
 

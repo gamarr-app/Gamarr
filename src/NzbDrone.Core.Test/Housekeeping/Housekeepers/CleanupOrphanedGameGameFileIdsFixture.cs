@@ -4,6 +4,7 @@ using FizzWare.NBuilder;
 using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Core.Games;
+using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Housekeeping.Housekeepers;
 using NzbDrone.Core.Languages;
 using NzbDrone.Core.MediaFiles;
@@ -112,6 +113,45 @@ namespace NzbDrone.Core.Test.Housekeeping.Housekeepers
 
             GivenFile(game.Id, "Updates/1.2.1/update.iso", 1);
             GivenFile(game.Id, "DLC/Season Pass/dlc.iso", 2);
+
+            Subject.Clean();
+
+            Db.All<Game>().Single().GameFileId.Should().Be(0);
+        }
+
+        private int GivenSlot(int gameId, GameComponentType type)
+        {
+            var slot = Builder<GameComponent>.CreateNew()
+                                             .With(c => c.GameId = gameId)
+                                             .With(c => c.ComponentType = type)
+                                             .BuildNew();
+
+            Db.Insert(slot);
+
+            return slot.Id;
+        }
+
+        [TestCase(GameComponentType.Base)]
+        [TestCase(GameComponentType.NoIntroRetailRom)]
+        public void should_reanchor_at_a_base_file_linked_to_its_slot(GameComponentType type)
+        {
+            var game = GivenGame(9999);
+
+            var baseFile = GivenFile(game.Id, "game.iso", GivenSlot(game.Id, type));
+
+            Subject.Clean();
+
+            Db.All<Game>().Single().GameFileId.Should().Be(baseFile.Id);
+        }
+
+        [TestCase(GameComponentType.Update)]
+        [TestCase(GameComponentType.Dlc)]
+        [TestCase(GameComponentType.NoIntroBios)]
+        public void should_not_reanchor_at_a_file_in_an_add_on_slot(GameComponentType type)
+        {
+            var game = GivenGame(9999);
+
+            GivenFile(game.Id, "addon.pkg", GivenSlot(game.Id, type));
 
             Subject.Clean();
 

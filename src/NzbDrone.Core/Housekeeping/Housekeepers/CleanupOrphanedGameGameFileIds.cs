@@ -1,5 +1,6 @@
 using Dapper;
 using NzbDrone.Core.Datastore;
+using NzbDrone.Core.MediaFiles;
 
 namespace NzbDrone.Core.Housekeeping.Housekeepers
 {
@@ -23,20 +24,19 @@ namespace NzbDrone.Core.Housekeeping.Housekeepers
         // next disk scan. So re-anchor at a surviving BASE row when there is one
         // and only fall back to 0 when there isn't.
         //
-        // "Base" here matches GameFileUnit.IsBase: not under "Updates/" or "DLC/"
-        // and not linked to a component slot. An empty/NULL RelativePath is a
-        // folder-granularity base release and must still qualify. Never anchor at
+        // "Base" here is GameFileUnit's: not under "Updates/" or "DLC/" and not
+        // linked to an add-on slot. A base file is linked to a slot too, so a
+        // ComponentId alone does not rule a row out. Never anchor at
         // an update or DLC row — that would claim a base game that is not on disk.
         public void Clean()
         {
             using var mapper = _database.OpenConnection();
-            mapper.Execute(@"UPDATE ""Games""
+            mapper.Execute($@"UPDATE ""Games""
                              SET ""GameFileId"" = COALESCE((
                                  SELECT MIN(""GameFiles"".""Id"") FROM ""GameFiles""
                                  WHERE ""GameFiles"".""GameId"" = ""Games"".""Id""
-                                 AND ""GameFiles"".""ComponentId"" = 0
-                                 AND COALESCE(REPLACE(""GameFiles"".""RelativePath"", '\', '/'), '') NOT LIKE 'Updates/%'
-                                 AND COALESCE(REPLACE(""GameFiles"".""RelativePath"", '\', '/'), '') NOT LIKE 'DLC/%'), 0)
+                                 AND {GameFileUnit.BaseFileSqlPredicate("GameFiles")}
+                                 AND {GameFileUnit.NotInAddOnSlotSqlPredicate("GameFiles")}), 0)
                              WHERE ""Id"" IN (
                              SELECT ""Games"".""Id"" FROM ""Games""
                              LEFT OUTER JOIN ""GameFiles""

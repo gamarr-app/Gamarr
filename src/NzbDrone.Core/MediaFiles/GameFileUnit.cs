@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NzbDrone.Common.Extensions;
+using NzbDrone.Core.Games.Components;
 
 namespace NzbDrone.Core.MediaFiles
 {
@@ -79,6 +80,26 @@ namespace NzbDrone.Core.MediaFiles
             var path = $"COALESCE(REPLACE(\"{alias}\".\"RelativePath\", '\\', '/'), '')";
 
             return $"({path} NOT LIKE 'Updates/%' AND {path} NOT LIKE 'DLC/%')";
+        }
+
+        /// <summary>
+        /// True for the slots a base game file is linked to: the base one, or the
+        /// No-Intro retail release it was matched to. Every other slot is an
+        /// update, a DLC or another add-on.
+        /// </summary>
+        public static bool IsBaseSlot(GameComponentType type)
+        {
+            return type is GameComponentType.Base or GameComponentType.NoIntroRetailRom;
+        }
+
+        /// <summary>
+        /// SQL condition for a GameFiles row aliased <paramref name="alias"/> that
+        /// is not linked to an add-on slot. Keep in step with <see cref="IsBaseSlot"/>.
+        /// </summary>
+        public static string NotInAddOnSlotSqlPredicate(string alias)
+        {
+            return $"NOT EXISTS (SELECT 1 FROM \"GameComponents\" WHERE \"GameComponents\".\"Id\" = \"{alias}\".\"ComponentId\" " +
+                   $"AND \"GameComponents\".\"ComponentType\" NOT IN ({(int)GameComponentType.Base}, {(int)GameComponentType.NoIntroRetailRom}))";
         }
 
         private static bool HasPrefix(GameFile file, string prefix)
