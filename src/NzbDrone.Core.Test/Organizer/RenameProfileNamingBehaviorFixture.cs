@@ -22,6 +22,9 @@ namespace NzbDrone.Core.Test.Organizer
         [SetUp]
         public void Setup()
         {
+            Mocker.SetConstant<IComponentNameResolver>(Mocker.Resolve<ComponentNameResolver>());
+            Mocker.SetConstant<IRomFileNameBuilder>(Mocker.Resolve<RomFileNameBuilder>());
+
             _namingConfig = NamingConfig.Default;
             _namingConfig.RenameGames = true;
             _namingConfig.RenameProfile = RenameProfile.Gamarr;

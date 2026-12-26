@@ -17,7 +17,6 @@ using NzbDrone.Core.Games.Translations;
 using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Qualities;
-using NzbDrone.Core.RomCatalog;
 
 namespace NzbDrone.Core.Organizer
 {
@@ -42,8 +41,8 @@ namespace NzbDrone.Core.Organizer
         private readonly IQualityDefinitionService _qualityDefinitionService;
         private readonly IGameTranslationService _gameTranslationService;
         private readonly ICustomFormatCalculationService _formatCalculator;
-        private readonly IGameComponentRepository _componentRepository;
-        private readonly INoIntroCatalogEntryRepository _noIntroEntryRepository;
+        private readonly IComponentNameResolver _componentNames;
+        private readonly IRomFileNameBuilder _romFileNames;
         private readonly Logger _logger;
 
         private static readonly Regex TitleRegex = new Regex(@"(?<tag>\{(?<prefix>[-{ ._\[(]*)(?:edition-))?\{(?<prefix>[-{ ._\[(]*)(?<token>(?:[a-z0-9]+)(?:(?<separator>[- ._]+)(?:[a-z0-9]+))?)(?::(?<customFormat>[ ,a-z0-9|+-]+(?<![- ])))?(?<suffix>[-} ._)\]]*)\}",
@@ -101,16 +100,16 @@ namespace NzbDrone.Core.Organizer
                                IQualityDefinitionService qualityDefinitionService,
                                IGameTranslationService gameTranslationService,
                                ICustomFormatCalculationService formatCalculator,
-                               IGameComponentRepository componentRepository,
-                               INoIntroCatalogEntryRepository noIntroEntryRepository,
+                               IComponentNameResolver componentNames,
+                               IRomFileNameBuilder romFileNames,
                                Logger logger)
         {
             _namingConfigService = namingConfigService;
             _qualityDefinitionService = qualityDefinitionService;
             _gameTranslationService = gameTranslationService;
             _formatCalculator = formatCalculator;
-            _componentRepository = componentRepository;
-            _noIntroEntryRepository = noIntroEntryRepository;
+            _componentNames = componentNames;
+            _romFileNames = romFileNames;
             _logger = logger;
         }
 
@@ -122,7 +121,7 @@ namespace NzbDrone.Core.Organizer
             }
 
             // Only look the component up when a format could use it.
-            var component = namingConfig.RenameGames ? ResolveComponentContext(gameFile) : null;
+            var component = namingConfig.RenameGames ? _componentNames.Resolve(gameFile) : null;
 
             return BuildFileName(game, gameFile, namingConfig, customFormats, component);
         }
@@ -130,7 +129,7 @@ namespace NzbDrone.Core.Organizer
         public string BuildImportFileName(Game game, GameFile gameFile, LocalGame localGame, List<CustomFormat> customFormats)
         {
             var namingConfig = _namingConfigService.GetConfig();
-            var component = namingConfig.RenameGames ? ResolveComponentContext(game, localGame) : null;
+            var component = namingConfig.RenameGames ? _componentNames.Resolve(game, localGame) : null;
 
             return BuildFileName(game, gameFile, namingConfig, customFormats, component);
         }
@@ -147,21 +146,11 @@ namespace NzbDrone.Core.Organizer
                 return GetOriginalTitle(gameFile, false);
             }
 
-            if (namingConfig.RenameProfile == RenameProfile.SwitchOwnfoil)
+            var romFileName = _romFileNames.BuildFileName(game, gameFile, namingConfig.RenameProfile);
+
+            if (romFileName.IsNotNullOrWhiteSpace())
             {
-                var switchFileName = GetSwitchOwnfoilFileName(game, gameFile);
-
-                if (switchFileName.IsNotNullOrWhiteSpace())
-                {
-                    return switchFileName;
-                }
-            }
-
-            var noIntroFileName = GetNoIntroFileName(gameFile, namingConfig.RenameProfile);
-
-            if (noIntroFileName.IsNotNullOrWhiteSpace())
-            {
-                return noIntroFileName;
+                return romFileName;
             }
 
             if (namingConfig.StandardGameFormat.IsNullOrWhiteSpace())
@@ -291,212 +280,6 @@ namespace NzbDrone.Core.Organizer
             tokenHandlers["{DLC Title}"] = m => Truncate(dlcTitle, m.CustomFormat);
             tokenHandlers["{DLC CleanTitle}"] = m => Truncate(CleanTitle(dlcTitle ?? string.Empty), m.CustomFormat);
             tokenHandlers["{Update Version}"] = m => updateVersion ?? string.Empty;
-        }
-
-        // What a stored file is: its component link when it has one, else the
-        // unit folder it sits in (the same rule the component service uses to
-        // link it in the first place).
-        private ComponentNameContext ResolveComponentContext(GameFile gameFile)
-        {
-            if (gameFile == null)
-            {
-                return null;
-            }
-
-            GameComponent component = null;
-
-            if (gameFile.ComponentId > 0)
-            {
-                component = _componentRepository.Find(gameFile.ComponentId);
-            }
-
-            var relativePath = gameFile.RelativePath?.Replace('\\', '/');
-
-            if (component?.ComponentType == GameComponentType.Update ||
-                (component == null && GameFileUnit.IsUpdate(gameFile)))
-            {
-                var version = gameFile.GameVersion?.HasValue == true
-                    ? gameFile.GameVersion
-                    : GameVersion.Parse(component?.Key ?? GameFileUnit.GetUnitName(relativePath, GameFileUnit.UpdatesFolder));
-
-                return ComponentNameContext.ForUpdate(version);
-            }
-
-            if (component?.ComponentType == GameComponentType.Dlc)
-            {
-                // A DLC the library only knows from the file (no metadata slot) is
-                // titled by its name on disk, extension and all.
-                var title = component.Key?.StartsWith("import:") == true && component.Title == Path.GetFileName(relativePath ?? string.Empty)
-                    ? Path.GetFileNameWithoutExtension(component.Title)
-                    : component.Title;
-
-                return ComponentNameContext.ForDlc(title);
-            }
-
-            if (component == null && GameFileUnit.IsDlc(gameFile))
-            {
-                return ComponentNameContext.ForDlc(Path.GetFileNameWithoutExtension(GameFileUnit.GetUnitName(relativePath, GameFileUnit.DlcFolder)));
-            }
-
-            return null;
-        }
-
-        // A release being imported has no component yet. Its content type says
-        // what it will be, and a DLC takes the title of the metadata slot the
-        // component service will link it to, so the name chosen now is the one
-        // a later rename keeps.
-        private ComponentNameContext ResolveComponentContext(Game game, LocalGame localGame)
-        {
-            if (localGame == null || !localGame.IsComponentRelease)
-            {
-                return null;
-            }
-
-            if (!localGame.ContentType.OccupiesDlcSlot())
-            {
-                return ComponentNameContext.ForUpdate(localGame.GameVersion);
-            }
-
-            var releaseName = Path.GetFileNameWithoutExtension(localGame.Path?.TrimEnd('/', '\\') ?? string.Empty);
-            var slot = game?.Id > 0
-                ? _componentRepository.GetByGame(game.Id)?
-                    .Where(c => c.ComponentType == GameComponentType.Dlc)
-                    .FirstOrDefault(c => GameComponentMatcher.ReleaseMatchesDlcTitle(releaseName, c.Title, game.Title))
-                : null;
-
-            return ComponentNameContext.ForDlc(slot?.Title ?? releaseName);
-        }
-
-        // The Switch layout is built from the name the dumper wrote, since the title
-        // id, the nsp version and the region only ever exist there - nothing in the
-        // metadata carries them. Names are tried in order of how close they are to
-        // the dump itself, and the first one carrying a title id wins.
-        private string GetSwitchOwnfoilFileName(Game game, GameFile gameFile)
-        {
-            if (gameFile == null)
-            {
-                return null;
-            }
-
-            var candidates = new[]
-            {
-                gameFile.OriginalFilePath,
-                gameFile.SceneName,
-                gameFile.RelativePath,
-                gameFile.Path
-            };
-
-            foreach (var candidate in candidates)
-            {
-                if (candidate.IsNullOrWhiteSpace())
-                {
-                    continue;
-                }
-
-                var sourceName = Path.GetFileName(candidate.Replace('\\', '/'));
-                var fileName = SwitchOwnfoilNameBuilder.BuildFileName(sourceName, game?.Title, gameFile.GameVersion);
-
-                if (fileName.IsNotNullOrWhiteSpace())
-                {
-                    return fileName;
-                }
-            }
-
-            return null;
-        }
-
-        private string GetNoIntroFileName(GameFile gameFile, RenameProfile renameProfile)
-        {
-            if (gameFile == null)
-            {
-                return null;
-            }
-
-            var actualFileName = GetActualFileName(gameFile);
-            var catalogEntry = ResolveNoIntroCatalogEntry(gameFile, actualFileName);
-
-            if (catalogEntry == null)
-            {
-                return null;
-            }
-
-            // Only the No-Intro profiles rename to a No-Intro catalog name. Under any
-            // other profile a catalogued file keeps the name it already has.
-            if (renameProfile is RenameProfile.Gamarr or RenameProfile.SwitchOwnfoil)
-            {
-                return Path.GetFileNameWithoutExtension(actualFileName);
-            }
-
-            var expectedFileName = NoIntroRenameProfileEvaluator.GetExpectedFileName(catalogEntry, actualFileName, renameProfile);
-            return Path.GetFileNameWithoutExtension(expectedFileName);
-        }
-
-        private NoIntroCatalogEntry ResolveNoIntroCatalogEntry(GameFile gameFile, string actualFileName)
-        {
-            if (actualFileName.IsNullOrWhiteSpace())
-            {
-                return null;
-            }
-
-            if (gameFile.ComponentId > 0)
-            {
-                var component = _componentRepository.Get(gameFile.ComponentId);
-
-                if (component != null)
-                {
-                    return FindMatchingCatalogEntry(component, actualFileName);
-                }
-            }
-
-            if (gameFile.GameId <= 0)
-            {
-                return null;
-            }
-
-            return _componentRepository.GetByGame(gameFile.GameId)
-                .Where(NoIntroComponentMatcher.IsNoIntroComponent)
-                .Select(component => FindMatchingCatalogEntry(component, actualFileName))
-                .FirstOrDefault(entry => entry != null);
-        }
-
-        private NoIntroCatalogEntry FindMatchingCatalogEntry(GameComponent component, string actualFileName)
-        {
-            if (component == null)
-            {
-                return null;
-            }
-
-            return _noIntroEntryRepository.All()
-                .Where(entry => NoIntroComponentMatcher.IsComponentMatch(component, entry) && EntryMatchesActualFileName(entry, actualFileName))
-                .OrderBy(entry => entry.SystemKey)
-                .ThenBy(entry => entry.CanonicalName)
-                .FirstOrDefault();
-        }
-
-        private static bool EntryMatchesActualFileName(NoIntroCatalogEntry entry, string actualFileName)
-        {
-            if (entry == null || actualFileName.IsNullOrWhiteSpace())
-            {
-                return false;
-            }
-
-            return string.Equals(entry.CanonicalFileName, actualFileName, StringComparison.Ordinal) ||
-                string.Equals(entry.NumberedCanonicalFileName, actualFileName, StringComparison.Ordinal);
-        }
-
-        private static string GetActualFileName(GameFile gameFile)
-        {
-            if (gameFile.OriginalFilePath.IsNotNullOrWhiteSpace())
-            {
-                return Path.GetFileName(gameFile.OriginalFilePath);
-            }
-
-            if (gameFile.RelativePath.IsNotNullOrWhiteSpace())
-            {
-                return Path.GetFileName(gameFile.RelativePath);
-            }
-
-            return Path.GetFileName(gameFile.Path);
         }
 
         public string BuildFilePath(Game game, string fileName, string extension)

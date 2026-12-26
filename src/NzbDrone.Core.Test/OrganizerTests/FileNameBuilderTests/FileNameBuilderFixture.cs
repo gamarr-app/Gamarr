@@ -33,6 +33,9 @@ namespace NzbDrone.Core.Test.OrganizerTests.FileNameBuilderTests
         [SetUp]
         public void Setup()
         {
+            Mocker.SetConstant<IComponentNameResolver>(Mocker.Resolve<ComponentNameResolver>());
+            Mocker.SetConstant<IRomFileNameBuilder>(Mocker.Resolve<RomFileNameBuilder>());
+
             _gameTranslations = new List<GameTranslation>
             {
                 new GameTranslation
