@@ -1,5 +1,5 @@
-import { ReactElement, useCallback, useEffect, useState } from 'react';
-import { useBeforeUnload, useNavigate } from 'react-router';
+import { ReactElement, useCallback, useEffect } from 'react';
+import { BlockerFunction, useBeforeUnload, useBlocker } from 'react-router';
 import PageToolbar from 'Components/Page/Toolbar/PageToolbar';
 import PageToolbarButton, {
   PageToolbarButtonProps,
@@ -27,9 +27,17 @@ function SettingsToolbar({
   onSavePress,
 }: SettingsToolbarProps) {
   const { bindShortcut, unbindShortcut } = useKeyboardShortcuts();
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [pendingPath, setPendingPath] = useState<string | null>(null);
-  const navigate = useNavigate();
+
+  // Holds back navigation away from the page until the user decides what to do
+  // with unsaved changes
+  const blocker = useBlocker(
+    useCallback<BlockerFunction>(
+      ({ currentLocation, nextLocation }) =>
+        Boolean(hasPendingChanges) &&
+        currentLocation.pathname !== nextLocation.pathname,
+      [hasPendingChanges]
+    )
+  );
 
   // Warn on browser/tab close when there are pending changes
   useBeforeUnload(
@@ -44,17 +52,12 @@ function SettingsToolbar({
   );
 
   const handleConfirmNavigation = useCallback(() => {
-    setIsModalOpen(false);
-    if (pendingPath) {
-      navigate(pendingPath);
-      setPendingPath(null);
-    }
-  }, [navigate, pendingPath]);
+    blocker.proceed?.();
+  }, [blocker]);
 
   const handleCancelNavigation = useCallback(() => {
-    setIsModalOpen(false);
-    setPendingPath(null);
-  }, []);
+    blocker.reset?.();
+  }, [blocker]);
 
   useEffect(() => {
     bindShortcut(
@@ -96,7 +99,7 @@ function SettingsToolbar({
       </PageToolbarSection>
 
       <PendingChangesModal
-        isOpen={isModalOpen}
+        isOpen={blocker.state === 'blocked'}
         onConfirm={handleConfirmNavigation}
         onCancel={handleCancelNavigation}
       />
