@@ -45,7 +45,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("setup_cyberpunk_2077_2.31a_(64bit)_(85116).exe", 2, 31, 0, 0)]
         public void should_parse_version_from_release_title(string title, int major, int minor, int patch, int build)
         {
-            var version = QualityParser.ParseGameVersion(title);
+            var version = GameVersionParser.Parse(title);
 
             version.HasValue.Should().BeTrue();
             version.Major.Should().Be(major);
@@ -61,7 +61,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("High On Life DLC Bundle (Build 12321732 High On Knife DLC Windows 7 Fix MULTi5) [FitGirl Repack Selective Download from 35 2 GB]", 0, 0, 0, 12321732)]
         public void should_parse_build_number_from_release_title(string title, int major, int minor, int patch, int build)
         {
-            var version = QualityParser.ParseGameVersion(title);
+            var version = GameVersionParser.Parse(title);
 
             version.HasValue.Should().BeTrue();
             version.Major.Should().Be(major);
@@ -76,7 +76,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("The Witness [Update 18] (2016) PC | RePack", 18, 0, 0, 0)]
         public void should_parse_update_patch_version(string title, int major, int minor, int patch, int build)
         {
-            var version = QualityParser.ParseGameVersion(title);
+            var version = GameVersionParser.Parse(title);
 
             version.HasValue.Should().BeTrue();
             version.Major.Should().Be(major);
@@ -100,7 +100,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("FIFA 25 Repack")] // "25" is part of title
         public void should_return_empty_version_when_no_version_found(string title)
         {
-            var version = QualityParser.ParseGameVersion(title);
+            var version = GameVersionParser.Parse(title);
 
             version.HasValue.Should().BeFalse();
         }
@@ -109,7 +109,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase(null)]
         public void should_handle_null_and_empty_input(string title)
         {
-            var version = QualityParser.ParseGameVersion(title);
+            var version = GameVersionParser.Parse(title);
 
             version.HasValue.Should().BeFalse();
         }
@@ -136,7 +136,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Horizon Zero Dawn v 1.0.11.14 DLCs 2020 PC RePack-Wanterlude", 1, 0, 11, 14)]
         public void should_parse_real_world_dotted_versions(string title, int major, int minor, int patch, int build)
         {
-            var version = QualityParser.ParseGameVersion(title);
+            var version = GameVersionParser.Parse(title);
 
             version.HasValue.Should().BeTrue();
             version.Major.Should().Be(major);
@@ -158,7 +158,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Assassins Creed Valhalla-EMPRESS")]
         public void should_return_empty_for_releases_without_version(string title)
         {
-            var version = QualityParser.ParseGameVersion(title);
+            var version = GameVersionParser.Parse(title);
 
             version.HasValue.Should().BeFalse();
         }
@@ -173,7 +173,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Manifold Garden Update v1 1 0 15463-CODEX", 1, 1, 0, 15463)]
         public void should_parse_space_separated_versions(string title, int major, int minor, int patch, int build)
         {
-            var version = QualityParser.ParseGameVersion(title);
+            var version = GameVersionParser.Parse(title);
 
             version.HasValue.Should().BeTrue();
             version.Major.Should().Be(major);
@@ -186,7 +186,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("ELDEN RING Shadow of the Erdtree v1 12 v1 12 1 9 DLCs FitGirl Repack", 1, 12, 0, 0)]
         public void should_parse_first_version_in_complex_titles(string title, int major, int minor, int patch, int build)
         {
-            var version = QualityParser.ParseGameVersion(title);
+            var version = GameVersionParser.Parse(title);
 
             version.HasValue.Should().BeTrue();
             version.Major.Should().Be(major);
@@ -201,7 +201,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Lies of P Overture Update v1 12 0 0-RUNE", 1, 12, 0, 0)]
         public void should_parse_lies_of_p_versions(string title, int major, int minor, int patch, int build)
         {
-            var version = QualityParser.ParseGameVersion(title);
+            var version = GameVersionParser.Parse(title);
 
             version.HasValue.Should().BeTrue();
             version.Major.Should().Be(major);
@@ -215,7 +215,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Yakuza Kiwami 2 [v.2.11 build 20733812] (2025) PC", 2, 11, 0, 0)]
         public void should_parse_yakuza_versions(string title, int major, int minor, int patch, int build)
         {
-            var version = QualityParser.ParseGameVersion(title);
+            var version = GameVersionParser.Parse(title);
 
             version.HasValue.Should().BeTrue();
             version.Major.Should().Be(major);
@@ -228,7 +228,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Celeste v1.4.0.0 [Build 6458966] Repack Team-LiL", 1, 4, 0, 0)]
         public void should_parse_celeste_versions(string title, int major, int minor, int patch, int build)
         {
-            var version = QualityParser.ParseGameVersion(title);
+            var version = GameVersionParser.Parse(title);
 
             version.HasValue.Should().BeTrue();
             version.Major.Should().Be(major);
@@ -246,7 +246,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Is this Game Trying to Kill Me 1 0 11 MULTi7 GNU Linux Wine", 1, 0, 11, 0)]
         public void should_parse_space_delimited_versions_without_v_prefix(string title, int major, int minor, int patch, int build)
         {
-            var version = QualityParser.ParseGameVersion(title);
+            var version = GameVersionParser.Parse(title);
 
             version.HasValue.Should().BeTrue();
             version.Major.Should().Be(major);
@@ -259,7 +259,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Control [v.0.0.518.2177 Build 17833993] (2020) PC", 0, 0, 518, 2177)]
         public void should_parse_control_versions(string title, int major, int minor, int patch, int build)
         {
-            var version = QualityParser.ParseGameVersion(title);
+            var version = GameVersionParser.Parse(title);
 
             version.HasValue.Should().BeTrue();
             version.Major.Should().Be(major);
@@ -276,7 +276,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Wreckreation (v1.2.0.147169, MULTi12) [FitGirl Repack]", 1, 2, 0, 147169)]
         public void should_parse_fitgirl_comma_versions(string title, int major, int minor, int patch, int build)
         {
-            var version = QualityParser.ParseGameVersion(title);
+            var version = GameVersionParser.Parse(title);
 
             version.HasValue.Should().BeTrue();
             version.Major.Should().Be(major);
@@ -290,7 +290,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Game Name 1.2.3.4567 MULTi10", 1, 2, 3, 4567)]
         public void should_parse_space_delimited_four_part_versions(string title, int major, int minor, int patch, int build)
         {
-            var version = QualityParser.ParseGameVersion(title);
+            var version = GameVersionParser.Parse(title);
 
             version.HasValue.Should().BeTrue();
             version.Major.Should().Be(major);
@@ -304,7 +304,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Game Name 9876543 MULTi10", 0, 0, 0, 9876543)]
         public void should_parse_standalone_build_before_multi(string title, int major, int minor, int patch, int build)
         {
-            var version = QualityParser.ParseGameVersion(title);
+            var version = GameVersionParser.Parse(title);
 
             version.HasValue.Should().BeTrue();
             version.Major.Should().Be(major);
@@ -319,7 +319,7 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("Hades II Update v1 131641-RUNE", 1, 131641, 0, 0)]
         public void should_parse_space_separated_versions_in_parens(string title, int major, int minor, int patch, int build)
         {
-            var version = QualityParser.ParseGameVersion(title);
+            var version = GameVersionParser.Parse(title);
 
             version.HasValue.Should().BeTrue();
             version.Major.Should().Be(major);

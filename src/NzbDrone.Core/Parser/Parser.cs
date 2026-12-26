@@ -980,7 +980,7 @@ namespace NzbDrone.Core.Parser
                                 result.Quality = QualityParser.ParseQuality(title);
                                 Logger.Debug("Quality parsed: {0}", result.Quality);
 
-                                result.GameVersion = QualityParser.ParseGameVersion(title);
+                                result.GameVersion = GameVersionParser.Parse(title);
                                 if (result.GameVersion.HasValue)
                                 {
                                     Logger.Debug("Game version parsed: {0}", result.GameVersion);
@@ -1161,7 +1161,7 @@ namespace NzbDrone.Core.Parser
         private static void RestoreFullReleaseName(ParsedGameInfo result, string originalTitle)
         {
             result.Quality = QualityParser.ParseQuality(originalTitle);
-            result.GameVersion = QualityParser.ParseGameVersion(originalTitle);
+            result.GameVersion = GameVersionParser.Parse(originalTitle);
             result.ContentType = ContentTypeParser.ParseContentType(originalTitle);
             result.Platform = PlatformParser.ParsePlatform(originalTitle);
             result.PlatformString = PlatformParser.ParsePlatformString(originalTitle);
