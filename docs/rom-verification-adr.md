@@ -66,7 +66,7 @@ migration path, not hidden semantic reuse.
 
 | Status | Meaning | Notes |
 | --- | --- | --- |
-| Verified | The ROM hash matches a loaded catalog entry, and the filename matches the selected rename profile | Name checks are profile-relative. A zip goes by the ROM's name with `.zip` |
+| Verified | The ROM hash matches a loaded catalog entry, and the filename matches the selected rename profile | Names are only checked under the two No-Intro profiles; under any other, Gamarr's own naming applies and no name is wrong. A zip goes by the ROM's name with `.zip` |
 | Name mismatch ("Wrongly named") | The ROM hash matches a loaded catalog entry, but the filename differs | Relative to the selected rename profile |
 | Unknown | The ROM hash matches no loaded catalog entry | When the filename is that of an entry, the reason says the contents differ |
 | Bad dump | The ROM hash matches a catalog entry flagged as a bad dump | Takes precedence over Verified. The libretro DATs carry no such flags, so with the default sources this does not occur |

@@ -98,7 +98,7 @@ namespace NzbDrone.Core.Organizer
 
             // Only the No-Intro profiles rename to a No-Intro catalog name. Under any
             // other profile a catalogued file keeps the name it already has.
-            if (renameProfile is RenameProfile.Gamarr or RenameProfile.SwitchOwnfoil)
+            if (!NoIntroRenameProfileEvaluator.UsesCatalogNames(renameProfile))
             {
                 return Path.GetFileNameWithoutExtension(actualFileName);
             }

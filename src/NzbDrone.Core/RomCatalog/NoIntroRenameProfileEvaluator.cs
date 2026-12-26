@@ -6,6 +6,15 @@ namespace NzbDrone.Core.RomCatalog
 {
     public static class NoIntroRenameProfileEvaluator
     {
+        /// <summary>
+        /// Whether files are meant to go by their catalog name. Under the other
+        /// profiles Gamarr's own naming applies, so no name is wrong.
+        /// </summary>
+        public static bool UsesCatalogNames(RenameProfile renameProfile)
+        {
+            return renameProfile is RenameProfile.NoIntroCanonical or RenameProfile.NoIntroPreserveById;
+        }
+
         public static string GetExpectedFileName(NoIntroCatalogEntry catalogEntry, string actualFileName, RenameProfile renameProfile)
         {
             var canonical = AsNameOf(catalogEntry.CanonicalFileName, actualFileName);
@@ -26,6 +35,11 @@ namespace NzbDrone.Core.RomCatalog
 
         public static bool MatchesProfile(NoIntroCatalogEntry catalogEntry, string actualFileName, RenameProfile renameProfile)
         {
+            if (!UsesCatalogNames(renameProfile))
+            {
+                return true;
+            }
+
             var canonical = AsNameOf(catalogEntry.CanonicalFileName, actualFileName);
 
             if (actualFileName.Equals(canonical, StringComparison.Ordinal))

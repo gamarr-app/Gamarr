@@ -11,10 +11,11 @@ namespace NzbDrone.Core.Test.RomCatalog
     {
         private readonly NoIntroCatalogEntry _entry = new () { CanonicalFileName = "F-Zero (Japan).gba" };
 
-        [TestCase(RenameProfile.Gamarr, "F-Zero (Japan).gba", true)]
-        [TestCase(RenameProfile.Gamarr, "F-Zero (Japan).zip", true)]
-        [TestCase(RenameProfile.Gamarr, "F-Zero.gba", false)]
-        [TestCase(RenameProfile.Gamarr, "0001 - F-Zero (Japan).zip", false)]
+        [TestCase(RenameProfile.NoIntroCanonical, "F-Zero (Japan).gba", true)]
+        [TestCase(RenameProfile.NoIntroCanonical, "F-Zero (Japan).zip", true)]
+        [TestCase(RenameProfile.NoIntroCanonical, "F-Zero.gba", false)]
+        [TestCase(RenameProfile.Gamarr, "F-Zero.gba", true)]
+        [TestCase(RenameProfile.SwitchOwnfoil, "F-Zero.gba", true)]
         [TestCase(RenameProfile.NoIntroCanonical, "0001 - F-Zero (Japan).zip", false)]
         [TestCase(RenameProfile.NoIntroPreserveById, "0001 - F-Zero (Japan).zip", true)]
         [TestCase(RenameProfile.NoIntroPreserveById, "0001 - F-Zero (Japan).gba", true)]

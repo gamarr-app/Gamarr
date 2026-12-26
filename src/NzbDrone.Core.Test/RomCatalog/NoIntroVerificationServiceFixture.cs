@@ -27,6 +27,7 @@ namespace NzbDrone.Core.Test.RomCatalog
         private Game _game;
         private List<Game> _games;
         private List<GameFile> _files;
+        private RenameProfile _renameProfile;
 
         [SetUp]
         public void Setup()
@@ -50,8 +51,9 @@ namespace NzbDrone.Core.Test.RomCatalog
 
             Mocker.GetMock<INamingConfigService>()
                   .Setup(x => x.GetConfig())
-                  .Returns(NamingConfig.Default);
+                  .Returns(() => new NamingConfig { RenameProfile = _renameProfile });
 
+            _renameProfile = RenameProfile.NoIntroCanonical;
             _games = new List<Game>();
             _files = new List<GameFile>();
             _game = GivenGame(PlatformFamily.NintendoGBA);
@@ -89,6 +91,19 @@ namespace NzbDrone.Core.Test.RomCatalog
             ResultFor(unknown).Reason.Should().Be(NoIntroVerificationReason.None);
             ResultFor(trimmed).Status.Should().Be(NoIntroVerificationStatus.Unknown);
             ResultFor(trimmed).Reason.Should().Be(NoIntroVerificationReason.ContentsDiffer);
+        }
+
+        [Test]
+        public void should_not_call_a_name_wrong_when_gamarr_names_the_files()
+        {
+            _renameProfile = RenameProfile.Gamarr;
+            GivenEntry("Good (USA).gba", Bytes(1));
+
+            var renamed = GivenFile("Good (2004).gba", Bytes(1));
+
+            Check();
+
+            ResultFor(renamed).Status.Should().Be(NoIntroVerificationStatus.Verified);
         }
 
         [Test]
