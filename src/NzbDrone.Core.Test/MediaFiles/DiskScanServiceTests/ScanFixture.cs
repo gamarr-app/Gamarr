@@ -564,6 +564,37 @@ namespace NzbDrone.Core.Test.MediaFiles.DiskScanServiceTests
         }
 
         [Test]
+        public void should_finish_the_scan_when_a_nested_update_folder_cannot_be_moved()
+        {
+            GivenGameFolder();
+            GivenPlatform(PlatformFamily.PC);
+
+            GivenFiles(new List<string>
+                       {
+                           Path.Combine(_game.Path, "game.iso").AsOsAgnostic(),
+                           Path.Combine(_game.Path, "update_1.7.1", "update.iso").AsOsAgnostic(),
+                       });
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.GetDirectories(_game.Path))
+                  .Returns(new[] { Path.Combine(_game.Path, "update_1.7.1").AsOsAgnostic() });
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.MoveFolder(It.IsAny<string>(), It.IsAny<string>(), false))
+                  .Throws(new IOException("The folder is in use"));
+
+            Subject.Scan(_game);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.Is<GameFile>(f => f.RelativePath == "Game")), Times.Once());
+
+            Mocker.GetMock<IEventAggregator>()
+                  .Verify(v => v.PublishEvent(It.IsAny<GameScannedEvent>()), Times.Once());
+
+            ExceptionVerification.ExpectedWarns(1);
+        }
+
+        [Test]
         public void should_not_move_unversioned_folders_or_game_content()
         {
             GivenGameFolder();

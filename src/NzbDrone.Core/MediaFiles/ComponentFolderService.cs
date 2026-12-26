@@ -88,9 +88,10 @@ namespace NzbDrone.Core.MediaFiles
                     continue;
                 }
 
-                _diskProvider.CreateFolder(Path.Combine(game.Path, GameFileUnit.UpdatesFolder));
-                _diskProvider.MoveFolder(dir, destination);
-                _logger.Info("Moved nested update package '{0}' to '{1}'", name, destination);
+                if (TryMoveIntoUnitFolder(dir, destination))
+                {
+                    _logger.Info("Moved nested update package '{0}' to '{1}'", name, destination);
+                }
             }
         }
 
@@ -148,17 +149,9 @@ namespace NzbDrone.Core.MediaFiles
                     continue;
                 }
 
-                try
+                if (TryMoveIntoUnitFolder(dir, destination))
                 {
-                    _diskProvider.CreateFolder(Path.Combine(game.Path, GameFileUnit.DlcFolder));
-                    _diskProvider.MoveFolder(dir, destination);
                     _logger.Info("Split bundled DLC '{0}' (matches '{1}') into '{2}'", name, slot.Title, destination);
-                }
-                catch (Exception ex)
-                {
-                    // A locked or partially-written folder must not abort the whole scan;
-                    // leave it in place and carry on with the remaining folders.
-                    _logger.Warn(ex, "Failed to split bundled DLC '{0}' into '{1}' — leaving in place", name, destination);
                 }
             }
         }
@@ -208,6 +201,23 @@ namespace NzbDrone.Core.MediaFiles
                     _mediaFileService.Add(adopted);
                     existingGameFiles.Add(adopted);
                 }
+            }
+        }
+
+        // A locked or partially-written folder must not abort the whole scan. It
+        // stays where it is, and the next scan tries again.
+        private bool TryMoveIntoUnitFolder(string source, string destination)
+        {
+            try
+            {
+                _diskProvider.CreateFolder(Path.GetDirectoryName(destination));
+                _diskProvider.MoveFolder(source, destination);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn(ex, "Failed to move '{0}' to '{1}', leaving it in place", source, destination);
+                return false;
             }
         }
     }
