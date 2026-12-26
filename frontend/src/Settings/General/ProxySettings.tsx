@@ -2,6 +2,7 @@ import FieldSet from 'Components/FieldSet';
 import FormGroup from 'Components/Form/FormGroup';
 import FormInputGroup from 'Components/Form/FormInputGroup';
 import FormLabel from 'Components/Form/FormLabel';
+import { EnhancedSelectInputValue } from 'Components/Form/Select/EnhancedSelectInput';
 import { inputTypes, sizes } from 'Helpers/Props';
 import { InputChanged } from 'typings/inputs';
 import { PendingSection } from 'typings/pending';
@@ -9,25 +10,29 @@ import General from 'typings/Settings/General';
 import translate from 'Utilities/String/translate';
 
 interface ProxySettingsProps {
-  settings: PendingSection<General>;
+  proxyEnabled: PendingSection<General>['proxyEnabled'];
+  proxyType: PendingSection<General>['proxyType'];
+  proxyHostname: PendingSection<General>['proxyHostname'];
+  proxyPort: PendingSection<General>['proxyPort'];
+  proxyUsername: PendingSection<General>['proxyUsername'];
+  proxyPassword: PendingSection<General>['proxyPassword'];
+  proxyBypassFilter: PendingSection<General>['proxyBypassFilter'];
+  proxyBypassLocalAddresses: PendingSection<General>['proxyBypassLocalAddresses'];
   onInputChange: (change: InputChanged) => void;
 }
 
-function ProxySettings(props: ProxySettingsProps) {
-  const { settings, onInputChange } = props;
-
-  const {
-    proxyEnabled,
-    proxyType,
-    proxyHostname,
-    proxyPort,
-    proxyUsername,
-    proxyPassword,
-    proxyBypassFilter,
-    proxyBypassLocalAddresses,
-  } = settings;
-
-  const proxyTypeOptions = [
+function ProxySettings({
+  proxyEnabled,
+  proxyType,
+  proxyHostname,
+  proxyPort,
+  proxyUsername,
+  proxyPassword,
+  proxyBypassFilter,
+  proxyBypassLocalAddresses,
+  onInputChange,
+}: ProxySettingsProps) {
+  const proxyTypeOptions: EnhancedSelectInputValue<string>[] = [
     {
       key: 'http',
       value: translate('HttpHttps'),

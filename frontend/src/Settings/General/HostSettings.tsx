@@ -2,40 +2,49 @@ import FieldSet from 'Components/FieldSet';
 import FormGroup from 'Components/Form/FormGroup';
 import FormInputGroup from 'Components/Form/FormInputGroup';
 import FormLabel from 'Components/Form/FormLabel';
+import useShowAdvancedSettings from 'Helpers/Hooks/useShowAdvancedSettings';
 import { inputTypes, sizes } from 'Helpers/Props';
+import useSystemStatus from 'System/useSystemStatus';
 import { InputChanged } from 'typings/inputs';
 import { PendingSection } from 'typings/pending';
 import General from 'typings/Settings/General';
 import translate from 'Utilities/String/translate';
 
 interface HostSettingsProps {
-  advancedSettings: boolean;
-  settings: PendingSection<General>;
-  isWindows: boolean;
-  mode: string;
+  bindAddress: PendingSection<General>['bindAddress'];
+  port: PendingSection<General>['port'];
+  urlBase: PendingSection<General>['urlBase'];
+  instanceName: PendingSection<General>['instanceName'];
+  applicationUrl: PendingSection<General>['applicationUrl'];
+  allowedHosts: PendingSection<General>['allowedHosts'];
+  enableSsl: PendingSection<General>['enableSsl'];
+  sslPort: PendingSection<General>['sslPort'];
+  sslCertPath: PendingSection<General>['sslCertPath'];
+  sslCertPassword: PendingSection<General>['sslCertPassword'];
+  launchBrowser: PendingSection<General>['launchBrowser'];
   onInputChange: (change: InputChanged) => void;
 }
 
-function HostSettings(props: HostSettingsProps) {
-  const { advancedSettings, settings, isWindows, mode, onInputChange } = props;
-
-  const {
-    bindAddress,
-    port,
-    urlBase,
-    instanceName,
-    applicationUrl,
-    allowedHosts,
-    enableSsl,
-    sslPort,
-    sslCertPath,
-    sslCertPassword,
-    launchBrowser,
-  } = settings;
+function HostSettings({
+  bindAddress,
+  port,
+  urlBase,
+  instanceName,
+  applicationUrl,
+  allowedHosts,
+  enableSsl,
+  sslPort,
+  sslCertPath,
+  sslCertPassword,
+  launchBrowser,
+  onInputChange,
+}: HostSettingsProps) {
+  const showAdvancedSettings = useShowAdvancedSettings();
+  const { isWindows, mode } = useSystemStatus();
 
   return (
     <FieldSet legend={translate('Host')}>
-      <FormGroup advancedSettings={advancedSettings} isAdvanced={true}>
+      <FormGroup advancedSettings={showAdvancedSettings} isAdvanced={true}>
         <FormLabel>{translate('BindAddress')}</FormLabel>
 
         <FormInputGroup
@@ -78,7 +87,6 @@ function HostSettings(props: HostSettingsProps) {
 
       <FormGroup>
         <FormLabel>{translate('AllowedHosts')}</FormLabel>
-
         <FormInputGroup
           type={inputTypes.TEXT}
           name="allowedHosts"
@@ -103,7 +111,7 @@ function HostSettings(props: HostSettingsProps) {
         />
       </FormGroup>
 
-      <FormGroup advancedSettings={advancedSettings} isAdvanced={true}>
+      <FormGroup advancedSettings={showAdvancedSettings} isAdvanced={true}>
         <FormLabel>{translate('ApplicationURL')}</FormLabel>
 
         <FormInputGroup
@@ -116,7 +124,7 @@ function HostSettings(props: HostSettingsProps) {
       </FormGroup>
 
       <FormGroup
-        advancedSettings={advancedSettings}
+        advancedSettings={showAdvancedSettings}
         isAdvanced={true}
         size={sizes.MEDIUM}
       >
@@ -132,7 +140,7 @@ function HostSettings(props: HostSettingsProps) {
       </FormGroup>
 
       {enableSsl.value ? (
-        <FormGroup advancedSettings={advancedSettings} isAdvanced={true}>
+        <FormGroup advancedSettings={showAdvancedSettings} isAdvanced={true}>
           <FormLabel>{translate('SslPort')}</FormLabel>
 
           <FormInputGroup
@@ -148,33 +156,33 @@ function HostSettings(props: HostSettingsProps) {
       ) : null}
 
       {enableSsl.value ? (
-        <FormGroup advancedSettings={advancedSettings} isAdvanced={true}>
-          <FormLabel>{translate('SslCertPath')}</FormLabel>
+        <>
+          <FormGroup advancedSettings={showAdvancedSettings} isAdvanced={true}>
+            <FormLabel>{translate('SslCertPath')}</FormLabel>
 
-          <FormInputGroup
-            type={inputTypes.TEXT}
-            name="sslCertPath"
-            helpText={translate('SslCertPathHelpText')}
-            helpTextWarning={translate('RestartRequiredHelpTextWarning')}
-            onChange={onInputChange}
-            {...sslCertPath}
-          />
-        </FormGroup>
-      ) : null}
+            <FormInputGroup
+              type={inputTypes.TEXT}
+              name="sslCertPath"
+              helpText={translate('SslCertPathHelpText')}
+              helpTextWarning={translate('RestartRequiredHelpTextWarning')}
+              onChange={onInputChange}
+              {...sslCertPath}
+            />
+          </FormGroup>
 
-      {enableSsl.value ? (
-        <FormGroup advancedSettings={advancedSettings} isAdvanced={true}>
-          <FormLabel>{translate('SslCertPassword')}</FormLabel>
+          <FormGroup advancedSettings={showAdvancedSettings} isAdvanced={true}>
+            <FormLabel>{translate('SslCertPassword')}</FormLabel>
 
-          <FormInputGroup
-            type={inputTypes.PASSWORD}
-            name="sslCertPassword"
-            helpText={translate('SslCertPasswordHelpText')}
-            helpTextWarning={translate('RestartRequiredHelpTextWarning')}
-            onChange={onInputChange}
-            {...sslCertPassword}
-          />
-        </FormGroup>
+            <FormInputGroup
+              type={inputTypes.PASSWORD}
+              name="sslCertPassword"
+              helpText={translate('SslCertPasswordHelpText')}
+              helpTextWarning={translate('RestartRequiredHelpTextWarning')}
+              onChange={onInputChange}
+              {...sslCertPassword}
+            />
+          </FormGroup>
+        </>
       ) : null}
 
       {isWindows && mode !== 'service' ? (

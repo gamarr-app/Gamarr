@@ -2,13 +2,14 @@ import FieldSet from 'Components/FieldSet';
 import FormGroup from 'Components/Form/FormGroup';
 import FormInputGroup from 'Components/Form/FormInputGroup';
 import FormLabel from 'Components/Form/FormLabel';
+import { EnhancedSelectInputValue } from 'Components/Form/Select/EnhancedSelectInput';
 import { inputTypes } from 'Helpers/Props';
 import { InputChanged } from 'typings/inputs';
 import { PendingSection } from 'typings/pending';
 import General from 'typings/Settings/General';
 import translate from 'Utilities/String/translate';
 
-const logLevelOptions = [
+const logLevelOptions: EnhancedSelectInputValue<string>[] = [
   {
     key: 'info',
     get value() {
@@ -30,15 +31,16 @@ const logLevelOptions = [
 ];
 
 interface LoggingSettingsProps {
-  settings: PendingSection<General>;
+  logLevel: PendingSection<General>['logLevel'];
+  logSizeLimit: PendingSection<General>['logSizeLimit'];
   onInputChange: (change: InputChanged) => void;
 }
 
-function LoggingSettings(props: LoggingSettingsProps) {
-  const { settings, onInputChange } = props;
-
-  const { logLevel, logSizeLimit } = settings;
-
+function LoggingSettings({
+  logLevel,
+  logSizeLimit,
+  onInputChange,
+}: LoggingSettingsProps) {
   return (
     <FieldSet legend={translate('Logging')}>
       <FormGroup>

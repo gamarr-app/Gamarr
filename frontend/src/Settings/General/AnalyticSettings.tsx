@@ -9,15 +9,14 @@ import General from 'typings/Settings/General';
 import translate from 'Utilities/String/translate';
 
 interface AnalyticSettingsProps {
-  settings: PendingSection<General>;
+  analyticsEnabled: PendingSection<General>['analyticsEnabled'];
   onInputChange: (change: InputChanged) => void;
 }
 
-function AnalyticSettings(props: AnalyticSettingsProps) {
-  const { settings, onInputChange } = props;
-
-  const { analyticsEnabled } = settings;
-
+function AnalyticSettings({
+  analyticsEnabled,
+  onInputChange,
+}: AnalyticSettingsProps) {
   return (
     <FieldSet legend={translate('Analytics')}>
       <FormGroup size={sizes.MEDIUM}>

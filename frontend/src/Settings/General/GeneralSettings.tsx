@@ -1,7 +1,6 @@
 import _ from 'lodash';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { createSelector } from 'reselect';
 import * as commandNames from 'Commands/commandNames';
 import Alert from 'Components/Alert';
 import Form from 'Components/Form/Form';
@@ -12,7 +11,6 @@ import PageContentBody from 'Components/Page/PageContentBody';
 import { kinds } from 'Helpers/Props';
 import SettingsToolbar from 'Settings/SettingsToolbar';
 import { clearPendingChanges } from 'Store/Actions/baseActions';
-import { executeCommand } from 'Store/Actions/commandActions';
 import {
   fetchGeneralSettings,
   saveGeneralSettings,
@@ -21,22 +19,10 @@ import {
 import { restart } from 'Store/Actions/systemActions';
 import createCommandExecutingSelector from 'Store/Selectors/createCommandExecutingSelector';
 import createSettingsSectionSelector from 'Store/Selectors/createSettingsSectionSelector';
-import createSystemStatusSelector from 'Store/Selectors/createSystemStatusSelector';
+import useIsWindowsService from 'System/useIsWindowsService';
 import { InputChanged } from 'typings/inputs';
-import { Failure } from 'typings/pending';
 import General from 'typings/Settings/General';
 import translate from 'Utilities/String/translate';
-
-interface SettingValue<T = unknown> {
-  value: T;
-  errors?: Failure[];
-  warnings?: Failure[];
-  previousValue?: T;
-}
-
-type GeneralSettingsValues = {
-  [K in keyof General]: SettingValue<General[K]>;
-};
 import AnalyticSettings from './AnalyticSettings';
 import BackupSettings from './BackupSettings';
 import HostSettings from './HostSettings';
@@ -61,47 +47,23 @@ const requiresRestartKeys = [
   'sslCertPassword',
 ];
 
-function createGeneralSettingsSelector() {
-  return createSelector(
-    createSettingsSectionSelector(SECTION),
-    createCommandExecutingSelector(commandNames.RESET_API_KEY),
-    createSystemStatusSelector(),
-    (sectionSettings, isResettingApiKey, systemStatus) => {
-      return {
-        isResettingApiKey,
-        isWindows: systemStatus.isWindows,
-        isWindowsService:
-          systemStatus.isWindows && systemStatus.mode === 'service',
-        mode: systemStatus.mode,
-        packageUpdateMechanism: systemStatus.packageUpdateMechanism,
-        ...sectionSettings,
-      };
-    }
-  );
-}
-
 function GeneralSettings() {
   const dispatch = useDispatch();
-  const showAdvancedSettings = useSelector(
-    (state: { settings: { advancedSettings: boolean } }) =>
-      state.settings.advancedSettings
+  const isWindowsService = useIsWindowsService();
+  const isResettingApiKey = useSelector(
+    createCommandExecutingSelector(commandNames.RESET_API_KEY)
   );
 
   const {
     isFetching,
     isPopulated,
     isSaving,
-    saveError,
     error,
+    saveError,
     settings,
     hasSettings,
     hasPendingChanges,
-    isResettingApiKey,
-    isWindows,
-    isWindowsService,
-    mode,
-    packageUpdateMechanism,
-  } = useSelector(useMemo(() => createGeneralSettingsSelector(), []));
+  } = useSelector(useMemo(() => createSettingsSectionSelector(SECTION), []));
 
   const [isRestartRequiredModalOpen, setIsRestartRequiredModalOpen] =
     useState(false);
@@ -120,14 +82,10 @@ function GeneralSettings() {
 
   useEffect(() => {
     if (!isSaving && !saveError && prevIsSaving.current) {
-      const typedSettings = settings as GeneralSettingsValues;
-      const typedPrevSettings = prevSettings.current as
-        GeneralSettingsValues | undefined;
-
       const pendingRestart = _.some(requiresRestartKeys, (key) => {
-        const settingKey = key as keyof GeneralSettingsValues;
-        const setting = typedSettings[settingKey];
-        const prevSetting = typedPrevSettings?.[settingKey];
+        const settingKey = key as keyof General;
+        const setting = settings[settingKey];
+        const prevSetting = prevSettings.current[settingKey];
 
         if (!setting || !prevSetting) {
           return false;
@@ -166,10 +124,6 @@ function GeneralSettings() {
     dispatch(saveGeneralSettings());
   }, [dispatch]);
 
-  const handleConfirmResetApiKey = useCallback(() => {
-    dispatch(executeCommand({ name: commandNames.RESET_API_KEY }));
-  }, [dispatch]);
-
   const handleConfirmRestart = useCallback(() => {
     setIsRestartRequiredModalOpen(false);
     dispatch(restart());
@@ -202,45 +156,68 @@ function GeneralSettings() {
         {hasSettings && isPopulated && !error ? (
           <Form id="generalSettings">
             <HostSettings
-              advancedSettings={showAdvancedSettings}
-              settings={settings}
-              isWindows={isWindows}
-              mode={mode}
+              bindAddress={settings.bindAddress}
+              port={settings.port}
+              urlBase={settings.urlBase}
+              instanceName={settings.instanceName}
+              applicationUrl={settings.applicationUrl}
+              allowedHosts={settings.allowedHosts}
+              enableSsl={settings.enableSsl}
+              sslPort={settings.sslPort}
+              sslCertPath={settings.sslCertPath}
+              sslCertPassword={settings.sslCertPassword}
+              launchBrowser={settings.launchBrowser}
               onInputChange={handleInputChange}
             />
 
             <SecuritySettings
-              settings={settings as GeneralSettingsValues}
+              authenticationMethod={settings.authenticationMethod}
+              authenticationRequired={settings.authenticationRequired}
+              username={settings.username}
+              password={settings.password}
+              passwordConfirmation={settings.passwordConfirmation}
+              apiKey={settings.apiKey}
+              certificateValidation={settings.certificateValidation}
+              trustedNetworks={settings.trustedNetworks}
               isResettingApiKey={isResettingApiKey}
               onInputChange={handleInputChange}
-              onConfirmResetApiKey={handleConfirmResetApiKey}
             />
 
             <ProxySettings
-              settings={settings}
+              proxyEnabled={settings.proxyEnabled}
+              proxyType={settings.proxyType}
+              proxyHostname={settings.proxyHostname}
+              proxyPort={settings.proxyPort}
+              proxyUsername={settings.proxyUsername}
+              proxyPassword={settings.proxyPassword}
+              proxyBypassFilter={settings.proxyBypassFilter}
+              proxyBypassLocalAddresses={settings.proxyBypassLocalAddresses}
               onInputChange={handleInputChange}
             />
 
             <LoggingSettings
-              settings={settings}
+              logLevel={settings.logLevel}
+              logSizeLimit={settings.logSizeLimit}
               onInputChange={handleInputChange}
             />
 
             <AnalyticSettings
-              settings={settings}
+              analyticsEnabled={settings.analyticsEnabled}
               onInputChange={handleInputChange}
             />
 
             <UpdateSettings
-              advancedSettings={showAdvancedSettings}
-              settings={settings}
-              isWindows={isWindows}
-              packageUpdateMechanism={packageUpdateMechanism}
+              branch={settings.branch}
+              updateAutomatically={settings.updateAutomatically}
+              updateMechanism={settings.updateMechanism}
+              updateScriptPath={settings.updateScriptPath}
               onInputChange={handleInputChange}
             />
 
             <BackupSettings
-              settings={settings}
+              backupFolder={settings.backupFolder}
+              backupInterval={settings.backupInterval}
+              backupRetention={settings.backupRetention}
               onInputChange={handleInputChange}
             />
           </Form>

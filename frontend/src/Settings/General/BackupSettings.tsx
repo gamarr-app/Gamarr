@@ -9,15 +9,18 @@ import General from 'typings/Settings/General';
 import translate from 'Utilities/String/translate';
 
 interface BackupSettingsProps {
-  settings: PendingSection<General>;
+  backupFolder: PendingSection<General>['backupFolder'];
+  backupInterval: PendingSection<General>['backupInterval'];
+  backupRetention: PendingSection<General>['backupRetention'];
   onInputChange: (change: InputChanged) => void;
 }
 
-function BackupSettings(props: BackupSettingsProps) {
-  const { settings, onInputChange } = props;
-
-  const { backupFolder, backupInterval, backupRetention } = settings;
-
+function BackupSettings({
+  backupFolder,
+  backupInterval,
+  backupRetention,
+  onInputChange,
+}: BackupSettingsProps) {
   return (
     <FieldSet legend={translate('Backups')}>
       <FormGroup>
