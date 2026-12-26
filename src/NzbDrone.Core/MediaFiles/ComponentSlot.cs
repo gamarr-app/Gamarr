@@ -127,7 +127,12 @@ namespace NzbDrone.Core.MediaFiles
         // for a DLC until metadata-driven DLC components exist (#149).
         private static string GetPathName(LocalGame localGame)
         {
-            return Path.GetFileName(localGame.Path?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) ?? string.Empty);
+            // A package out of an archive is named by its entry, not by the
+            // archive all its siblings share.
+            var entry = localGame.ArchiveInspection?.EntryName;
+            var path = ConsolePackages.IsPackage(entry) ? entry.Replace('\\', '/') : localGame.Path;
+
+            return Path.GetFileName(path?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) ?? string.Empty);
         }
 
         private static string GetDlcFolderName(LocalGame localGame)

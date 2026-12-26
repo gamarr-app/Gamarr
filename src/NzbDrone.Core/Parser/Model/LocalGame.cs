@@ -73,12 +73,23 @@ namespace NzbDrone.Core.Parser.Model
         // protected or damaged. NotArchiveSpecification rejects with it.
         public string ArchiveProblem { get; set; }
 
+        // Transient: what the folders of a PlayStation package release say this
+        // file is (ConsolePackages). It outranks every reading of a release
+        // name: a package under DLC/ is never the base game, and the one beside
+        // that folder is.
+        public ReleaseContentType? PackageContentType { get; set; }
+
         // Best parsed release content type across the available sources
         // (same precedence as GameVersion above).
         public ReleaseContentType ContentType
         {
             get
             {
+                if (PackageContentType.HasValue)
+                {
+                    return PackageContentType.Value;
+                }
+
                 // The slot the grab was made for outranks every reading of a
                 // name: the user asked for that component.
                 switch (Release?.ComponentType)
@@ -150,7 +161,7 @@ namespace NzbDrone.Core.Parser.Model
         // (UpgradeMediaFileService) MUST agree on this: the mover imported the
         // release next to the base while the decision compared it against the
         // base file, so a DLC download was rejected forever (#204).
-        public bool IsComponentRelease => ContentType.IsAddOn(Quality);
+        public bool IsComponentRelease => PackageContentType != ReleaseContentType.BaseGame && ContentType.IsAddOn(Quality);
 
         // Best parsed game version across the available sources. A parsed info
         // always carries a GameVersion object (never null), so pick the first

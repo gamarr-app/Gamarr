@@ -76,6 +76,18 @@ namespace NzbDrone.Core.MediaFiles.Archives
         public List<string> EntryNames { get; set; } = new List<string>();
 
         /// <summary>
+        /// Whole-archive mode: the uncompressed size of each entry that is not
+        /// an ignored file, by entry key.
+        /// </summary>
+        public Dictionary<string, long> EntrySizes { get; set; } = new Dictionary<string, long>();
+
+        /// <summary>
+        /// The packages of a package release, each extracted on its own
+        /// (<see cref="PackageArchiveSplit"/>). Null for any other archive.
+        /// </summary>
+        public List<GameArchiveInspection> Packages { get; set; }
+
+        /// <summary>
         /// The files to open: <see cref="Volumes"/>, or the archive alone.
         /// </summary>
         public List<string> GetVolumes()

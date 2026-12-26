@@ -103,7 +103,7 @@ namespace NzbDrone.Core.MediaFiles
         //  - the folder contains a packaged payload (disc image / archive)
         //    rather than loose files — GOG-style installers lay integral DLC
         //    data into the game tree, and those folders must stay put.
-        private static readonly string[] DlcPayloadExtensions = { ".iso", ".rar", ".zip", ".7z", ".bin", ".nrg", ".mds" };
+        private static readonly string[] DlcPayloadExtensions = { ".iso", ".rar", ".zip", ".7z", ".bin", ".nrg", ".mds", ".pkg" };
 
         private void SplitBundledDlcFolders(Game game)
         {
@@ -180,8 +180,12 @@ namespace NzbDrone.Core.MediaFiles
                     // DLC/ files).
                     var normalized = relativePath.Replace('\\', '/');
 
+                    // A folder whose files already have records of their own
+                    // (packages, files named by the DLC format) is tracked: a
+                    // folder record on top would list them twice.
                     if (existingGameFiles.Any(f => f.RelativePath.IsNotNullOrWhiteSpace() &&
-                                                   f.RelativePath.Replace('\\', '/').Equals(normalized, StringComparison.OrdinalIgnoreCase)))
+                                                   (f.RelativePath.Replace('\\', '/').Equals(normalized, StringComparison.OrdinalIgnoreCase) ||
+                                                    f.RelativePath.Replace('\\', '/').StartsWith(normalized + "/", StringComparison.OrdinalIgnoreCase))))
                     {
                         continue;
                     }

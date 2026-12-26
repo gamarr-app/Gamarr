@@ -23,6 +23,11 @@ namespace NzbDrone.Core.MediaFiles
                     : localGame.Game.Path;
             }
 
+            if (ConsolePackages.GetUnitDestination(localGame) is { } unitDestination)
+            {
+                return unitDestination;
+            }
+
             if (localGame.SetRole != ImportSetRole.None)
             {
                 // A part of a multi-file release keeps its own name: the naming

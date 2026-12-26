@@ -66,6 +66,11 @@ namespace NzbDrone.Core.MediaFiles.Archives
             localGame.ArchiveInspection = inspection;
             localGame.Path = inspection.ArchivePath;
             localGame.Size = inspection.EntrySize;
+
+            if (inspection.ExtractWholeArchive && ConsolePackages.AppliesTo(localGame.Game))
+            {
+                inspection.Packages = PackageArchiveSplit.FindPackages(inspection);
+            }
         }
 
         /// <summary>

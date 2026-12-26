@@ -1,6 +1,8 @@
+using System.Linq;
 using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Download;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
@@ -17,6 +19,18 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
         public ImportSpecDecision IsSatisfiedBy(LocalGame localGame, DownloadClientItem downloadClientItem)
         {
             var path = localGame?.Path;
+
+            // A .pkg is a PlayStation package, and otherwise a macOS installer:
+            // alone, it gets no more benefit of the doubt than a lone setup.exe.
+            if (ConsolePackages.IsPackage(path) && !localGame.OtherVideoFiles && localGame.Game != null && !IsForPlayStation(localGame))
+            {
+                _logger.Debug("[{0}] is the only file in this release and is an installer package", path);
+
+                return ImportSpecDecision.Reject(
+                    ImportRejectionReason.InstallerOnlyPayload,
+                    "Caution: Payload contains only an installer package ('{0}') and the game is not a PlayStation game",
+                    ConsolePackages.Extension);
+            }
 
             if (path.IsNullOrWhiteSpace() || !ExecutablePayloads.IsUnsafeExecutable(path))
             {
@@ -74,6 +88,18 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
             }
 
             return ImportSpecDecision.Accept();
+        }
+
+        // An entry with no platform goes by what the release names say.
+        private static bool IsForPlayStation(LocalGame localGame)
+        {
+            if (localGame.Game.Platform != PlatformFamily.Unknown)
+            {
+                return ConsolePackages.AppliesTo(localGame.Game);
+            }
+
+            return new[] { localGame.FileGameInfo, localGame.DownloadClientGameInfo, localGame.FolderGameInfo }
+                .Any(info => info != null && GamePlatform.IsPlayStationFamily(info.Platform));
         }
     }
 }

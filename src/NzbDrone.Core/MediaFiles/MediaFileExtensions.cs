@@ -57,6 +57,13 @@ namespace NzbDrone.Core.MediaFiles
                 { ".nsp", Quality.Unknown },
                 { ".nsz", Quality.Unknown },
                 { ".nup", Quality.Unknown },
+                { ".xcz", Quality.Unknown },
+
+                // PlayStation packages (a macOS installer on a Mac)
+                { ".pkg", Quality.Unknown },
+                { ".cso", Quality.ISO },
+                { ".wud", Quality.ISO },
+                { ".wux", Quality.ISO },
                 { ".rvz", Quality.ISO },
                 { ".wbfs", Quality.ISO },
                 { ".gcz", Quality.ISO },

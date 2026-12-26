@@ -114,8 +114,16 @@ namespace NzbDrone.Core.MediaFiles
         {
             try
             {
+                var files = _diskProvider.GetFiles(directoryInfo.FullName, true).ToList();
+
+                if (ConsolePackages.HasFilesToKeep(game, directoryInfo.FullName, files))
+                {
+                    _logger.Info("Keeping {0}: it holds backports or licence files that were not imported", directoryInfo.FullName);
+                    return false;
+                }
+
                 var videoFiles = _diskScanService.GetVideoFiles(directoryInfo.FullName);
-                var rarFiles = _diskProvider.GetFiles(directoryInfo.FullName, true).Where(f =>
+                var rarFiles = files.Where(f =>
                     Path.GetExtension(f).Equals(".rar",
                         StringComparison.OrdinalIgnoreCase));
 
@@ -220,7 +228,7 @@ namespace NzbDrone.Core.MediaFiles
 
             var importUnits = GetImportUnits(directoryInfo.FullName, game);
 
-            var decisions = _importDecisionMaker.GetImportDecisions(importUnits, game, downloadClientItem, folderInfo, true, false);
+            var decisions = SplitPackageArchives(_importDecisionMaker.GetImportDecisions(importUnits, game, downloadClientItem, folderInfo, true, false), downloadClientItem);
 
             // Only run virus scan if there are approved imports (avoid scanning on every check for rejected items)
             if (decisions.Any(d => d.Approved))
@@ -280,8 +288,12 @@ namespace NzbDrone.Core.MediaFiles
         /// archives are extracted by the decision peek and the mover, and
         /// everything else stays in the download folder.
         ///
-        /// A console folder with no archive keeps being one unit: folder-shaped
-        /// console releases (a disc dump with its sidecars) are not touched.
+        /// A PlayStation package release holding DLC, updates or backports is
+        /// split the same way, one unit per package (<see cref="ConsolePackages"/>).
+        ///
+        /// Any other console folder with no archive keeps being one unit:
+        /// folder-shaped console releases (a disc dump with its sidecars) are not
+        /// touched.
         /// </summary>
         private List<string> GetImportUnits(string folderPath, Game game)
         {
@@ -291,7 +303,17 @@ namespace NzbDrone.Core.MediaFiles
                 // other volumes are not units. Hidden folders and extras are the
                 // scan's own litter filter, and a proof or sample archive is never
                 // the game.
-                var units = _diskScanService.FilterPaths(folderPath, _diskScanService.GetVideoFiles(folderPath))
+                var files = _diskScanService.FilterPaths(folderPath, _diskScanService.GetVideoFiles(folderPath));
+                var packageUnits = ConsolePackages.GetUnits(game, folderPath, files);
+
+                if (packageUnits != null)
+                {
+                    _logger.Debug("Importing the packages of release folder {0} one by one: {1}", folderPath, string.Join(", ", packageUnits.Select(Path.GetFileName)));
+
+                    return packageUnits;
+                }
+
+                var units = files
                     .Where(f => !GameArchiveFiles.IsInReleaseExtraFolder(folderPath, f))
                     .ToList();
 
@@ -396,9 +418,19 @@ namespace NzbDrone.Core.MediaFiles
                 }
             }
 
-            var decisions = _importDecisionMaker.GetImportDecisions(new List<string>() { fileInfo.FullName }, game, downloadClientItem, null, true, false);
+            var decisions = SplitPackageArchives(_importDecisionMaker.GetImportDecisions(new List<string>() { fileInfo.FullName }, game, downloadClientItem, null, true, false), downloadClientItem);
 
             return _importApprovedGame.Import(decisions, true, downloadClientItem, importMode);
+        }
+
+        // An archive of packages was judged as one unit; each package is judged
+        // again on its own before it is imported.
+        private List<ImportDecision> SplitPackageArchives(List<ImportDecision> decisions, DownloadClientItem downloadClientItem)
+        {
+            return decisions.SelectMany(decision => PackageArchiveSplit.Split(decision.LocalGame) is { } units
+                                ? units.Select(unit => _importDecisionMaker.GetDecision(unit, downloadClientItem))
+                                : new[] { decision })
+                            .ToList();
         }
 
         private string GetCleanedUpFolderName(string folder)

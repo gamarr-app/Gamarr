@@ -95,7 +95,9 @@ namespace NzbDrone.Core.MediaFiles
         /// </summary>
         public static bool HasRenameableExtension(this GameFile gameFile)
         {
-            return Path.GetExtension(gameFile.RelativePath).IsNotNullOrWhiteSpace();
+            // A DLC or update package keeps the name it came with.
+            return Path.GetExtension(gameFile.RelativePath).IsNotNullOrWhiteSpace() &&
+                   !(ConsolePackages.IsPackage(gameFile.RelativePath) && !GameFileUnit.IsBase(gameFile));
         }
 
         /// <summary>

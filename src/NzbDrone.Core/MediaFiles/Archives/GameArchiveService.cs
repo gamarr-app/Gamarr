@@ -172,6 +172,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
             var archive = _diskProvider.GetFiles(path, true)
                 .FirstOrDefault(f => GameArchiveFiles.IsArchiveFile(f) &&
                                      !DiskScanService.IsExcludedPath(path, f) &&
+                                     !GameArchiveFiles.IsInReleaseExtraFolder(path, f) &&
                                      !_ignoredExtensionService.IsIgnored(f));
 
             return archive == null
@@ -328,9 +329,11 @@ namespace NzbDrone.Core.MediaFiles.Archives
                         .Where(e => GameArchiveFiles.ExtractableEntryExtensions.Contains(Path.GetExtension(e.Key)))
                         .ToList();
 
-                    // A dumped game or a disc set is one game whatever its files are
-                    // called: a readme.md in it is not a Mega Drive ROM.
-                    var isFileSet = allowWholeArchive && GameFileSet.IsOneGame(files.Select(e => e.Key));
+                    // A dumped game, a disc set or a package release is read whole
+                    // whatever its files are called: a readme.md in it is not a
+                    // Mega Drive ROM.
+                    var isFileSet = allowWholeArchive &&
+                                    (GameFileSet.IsOneGame(files.Select(e => e.Key)) || files.Any(e => ConsolePackages.IsPackage(e.Key)));
 
                     if (isFileSet || candidates.Count != 1)
                     {
@@ -367,10 +370,18 @@ namespace NzbDrone.Core.MediaFiles.Archives
                                 files.Count,
                                 totalSize);
 
+                            var entrySizes = new Dictionary<string, long>();
+
+                            foreach (var file in assessed.Where(a => !_ignoredExtensionService.IsIgnored(a.Entry.Key)))
+                            {
+                                entrySizes[file.Entry.Key] = file.Size.Size;
+                            }
+
                             return new GameArchiveInspection
                             {
                                 ArchivePath = unit.FirstVolume,
                                 Volumes = unit.Volumes,
+                                EntrySizes = entrySizes,
                                 EntryName = null,
                                 EntrySize = totalSize,
                                 IsSizeEstimate = sizeIsEstimate,

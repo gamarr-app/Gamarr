@@ -25,7 +25,9 @@ namespace NzbDrone.Core.MediaFiles.Archives
         /// Entry formats worth extracting: console ROM/disc images that are a
         /// single self-contained file. PC payloads (.iso, .exe, .msi, .bin/.cue,
         /// repack .dat) are excluded on purpose — those archives hold a whole
-        /// installer tree that must not be collapsed into one file.
+        /// installer tree that must not be collapsed into one file. PlayStation
+        /// .pkg is left out too: its archives are read whole and split per
+        /// package (<see cref="PackageArchiveSplit"/>).
         /// </summary>
         public static readonly HashSet<string> ExtractableEntryExtensions = new (StringComparer.OrdinalIgnoreCase)
         {
@@ -33,6 +35,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
             ".nsp",
             ".nsz",
             ".xci",
+            ".xcz",
 
             // Nintendo Switch 2 package container (base + updates in one file)
             ".nup",
@@ -49,6 +52,11 @@ namespace NzbDrone.Core.MediaFiles.Archives
             ".nes",
             ".sfc",
             ".smc",
+
+            // PSP and Wii U disc images
+            ".cso",
+            ".wud",
+            ".wux",
 
             // Nintendo 64 / GameCube / Wii
             ".ciso",
@@ -80,7 +88,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
 
         // Scene releases ship proof photos and sample clips in folders of these
         // names. They are not part of the game, so an archive inside one is not
-        // a second archive.
+        // a second archive. Neither are a console release's backports.
         private static readonly Regex ReleaseExtraFolderRegex = new (@"(^|[\\/])(samples?|proofs?)([\\/]|$)",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
@@ -108,7 +116,17 @@ namespace NzbDrone.Core.MediaFiles.Archives
                 return false;
             }
 
-            return ReleaseExtraFolderRegex.IsMatch(directory.AsSpan(root.Length));
+            return IsReleaseExtra(file.Substring(root.Length).TrimStart('/', '\\'));
+        }
+
+        /// <param name="relativePath">A file, relative to its release folder or archive.</param>
+        public static bool IsReleaseExtra(string relativePath)
+        {
+            // An archive entry may be keyed with either separator.
+            var directory = Path.GetDirectoryName(relativePath.Replace('\\', '/'));
+
+            return ConsolePackages.IsInBackportFolder(relativePath) ||
+                   (directory.IsNotNullOrWhiteSpace() && ReleaseExtraFolderRegex.IsMatch(directory));
         }
     }
 }

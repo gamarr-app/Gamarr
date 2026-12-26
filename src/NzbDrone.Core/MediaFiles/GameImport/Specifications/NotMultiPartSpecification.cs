@@ -35,6 +35,13 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
                 return ImportSpecDecision.Accept();
             }
 
+            // A PlayStation package is whole in itself: "Map.1.pkg" beside
+            // "Map.2.pkg" is two add-ons.
+            if (ConsolePackages.AppliesTo(localGame.Game) && ConsolePackages.IsPackage(localGame.Path))
+            {
+                return ImportSpecDecision.Accept();
+            }
+
             if (GameMultiPartRegex.Any(v => v.IsMatch(localGame.Path)))
             {
                 var filesInDirectory = _diskProvider.GetFiles(localGame.Path.GetParentPath(), false).ToList();

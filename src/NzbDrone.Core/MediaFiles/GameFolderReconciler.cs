@@ -110,7 +110,8 @@ namespace NzbDrone.Core.MediaFiles
                 // for a dumped game or disc set, which is one game in many files.
                 var perFileCandidates = ShouldTrackPerFile(game) && !holdsFileSet
                     ? findGameFiles()
-                        .Where(file => !IsUnderSubfolderUnit(subfolderUnits, game.Path.GetRelativePath(file)))
+                        .Where(file => !IsUnderSubfolderUnit(subfolderUnits, game.Path.GetRelativePath(file)) &&
+                                       !ConsolePackages.IsBackport(game, game.Path.GetRelativePath(file)))
                         .ToList()
                     : new List<string>();
 
@@ -251,7 +252,7 @@ namespace NzbDrone.Core.MediaFiles
                    GameFileSet.IsOneGame(files
                        .Where(f => !DiskScanService.IsExcludedPath(game.Path, f))
                        .Select(f => game.Path.GetRelativePath(f))
-                       .Where(f => GameFileUnit.IsBase(new GameFile { RelativePath = f })));
+                       .Where(f => GameFileUnit.IsBase(new GameFile { RelativePath = f }) && !ConsolePackages.IsBackport(game, f)));
         }
 
         // Records naming single files of a dumped game (an earlier per-file scan)
@@ -362,9 +363,10 @@ namespace NzbDrone.Core.MediaFiles
             var folderRecords = records.Where(f => f.IsFolder(game)).ToList();
             var metadataSource = folderRecords.FirstOrDefault() ?? records.FirstOrDefault();
 
-            // Largest first: a console update/DLC package is always a fraction
-            // of the base's size, so this puts the base package first. That
-            // ordering is load-bearing — the folder record is recycled into the
+            // Base files before what is under Updates/ and DLC/, then largest
+            // first: a console update or DLC beside the base is a fraction of its
+            // size. This puts the base package first, and that ordering is
+            // load-bearing — the folder record is recycled into the
             // first file and GameService assigns Game.GameFileId to the first
             // record added, so the game's primary file ends up being the base.
             var onDisk = filesOnDisk
@@ -374,7 +376,8 @@ namespace NzbDrone.Core.MediaFiles
                     Size = _diskProvider.GetFileSize(path),
                     Extension = Path.GetExtension(path)
                 })
-                .OrderByDescending(f => f.Size)
+                .OrderByDescending(f => GameFileUnit.IsBase(new GameFile { RelativePath = f.RelativePath }))
+                .ThenByDescending(f => f.Size)
                 .ThenBy(f => f.RelativePath, StringComparer.Ordinal)
                 .ToList();
 
@@ -446,6 +449,14 @@ namespace NzbDrone.Core.MediaFiles
             }
 
             EnsurePrimaryFile(game, reconciled, subfolderUnits);
+
+            // Backports an earlier scan recorded as game files. Removed once the
+            // game points at a real one, and from the database only.
+            foreach (var backport in records.Where(f => !f.IsFolder(game) && ConsolePackages.IsBackport(game, f.RelativePath)))
+            {
+                _logger.Debug("Removing record of a backport of {0}: {1}", game.Title, backport.RelativePath);
+                _mediaFileService.Delete(backport, DeleteMediaFileReason.NoLinkedEpisodes);
+            }
         }
 
         // With N records per game, Game.GameFileId can be left dangling when

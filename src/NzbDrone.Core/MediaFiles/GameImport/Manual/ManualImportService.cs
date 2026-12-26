@@ -10,6 +10,7 @@ using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.TrackedDownloads;
 using NzbDrone.Core.Languages;
+using NzbDrone.Core.MediaFiles.Archives;
 using NzbDrone.Core.MediaFiles.GameImport.Aggregation;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Messaging.Events;
@@ -266,10 +267,14 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
             // import as one folder unit. Download-client folders keep per-file
             // candidates: a completed download can contain several releases,
             // and FilterExistingFiles operates on file paths.
-            var treatAsSingleItem = sceneSource && downloadId.IsNullOrWhiteSpace();
-            var importPaths = treatAsSingleItem
+            // A package release with add-ons is listed package by package.
+            var packageUnits = ConsolePackages.AppliesTo(game)
+                ? ConsolePackages.GetUnits(game, baseFolder, _diskScanService.FilterPaths(baseFolder, _diskScanService.GetVideoFiles(baseFolder)))
+                : null;
+            var treatAsSingleItem = packageUnits == null && sceneSource && downloadId.IsNullOrWhiteSpace();
+            var importPaths = packageUnits ?? (treatAsSingleItem
                 ? new List<string> { baseFolder }
-                : _diskScanService.FilterPaths(rootFolder, _diskScanService.GetVideoFiles(baseFolder).ToList());
+                : _diskScanService.FilterPaths(rootFolder, _diskScanService.GetVideoFiles(baseFolder).ToList()));
             var decisions = _importDecisionMaker.GetImportDecisions(importPaths, game, downloadClientItem, folderInfo, sceneSource, filterExistingFiles);
 
             if (treatAsSingleItem)
@@ -488,7 +493,8 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
             var imported = new List<ImportResult>();
             var importedTrackedDownload = new List<ManuallyImportedFile>();
 
-            var sets = new ManualImportSets(message.Files, _diskProvider.FileExists);
+            // DLC and update packages land beside the base, they are no part of it.
+            var sets = new ManualImportSets(message.Files.Where(f => !ConsolePackages.IsAddOnPackage(f.Path)), _diskProvider.FileExists);
 
             for (var i = 0; i < message.Files.Count; i++)
             {
@@ -595,26 +601,27 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                 localGame.SetRole = sets.GetSetRole(localGame, file, existingFile);
 
                 // TODO: Cleanup non-tracked downloads
-                var importDecision = new ImportDecision(localGame);
+                // An archive of packages is imported package by package.
+                var importDecisions = (PackageArchiveSplit.Split(localGame) ?? new List<LocalGame> { localGame })
+                    .Select(unit => new ImportDecision(unit))
+                    .ToList();
                 var importedNow = new List<ImportResult>();
 
                 if (trackedDownload == null)
                 {
-                    importedNow.AddRange(_importApprovedGame.Import(new List<ImportDecision> { importDecision }, !existingFile, null, message.ImportMode));
+                    importedNow.AddRange(_importApprovedGame.Import(importDecisions, !existingFile, null, message.ImportMode));
                     imported.AddRange(importedNow);
                 }
                 else
                 {
-                    var importResult = _importApprovedGame.Import(new List<ImportDecision> { importDecision }, true, trackedDownload.DownloadItem, message.ImportMode).First();
+                    importedNow.AddRange(_importApprovedGame.Import(importDecisions, true, trackedDownload.DownloadItem, message.ImportMode));
+                    imported.AddRange(importedNow);
 
-                    importedNow.Add(importResult);
-                    imported.Add(importResult);
-
-                    importedTrackedDownload.Add(new ManuallyImportedFile
+                    importedTrackedDownload.AddRange(importedNow.Select(result => new ManuallyImportedFile
                     {
                         TrackedDownload = trackedDownload,
-                        ImportResult = importResult
-                    });
+                        ImportResult = result
+                    }));
                 }
 
                 sets.Record(localGame, game.Id, importedNow);
