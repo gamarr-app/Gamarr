@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Games.Components;
+using NzbDrone.Core.Qualities;
 
 namespace NzbDrone.Core.MediaFiles
 {
@@ -67,6 +68,30 @@ namespace NzbDrone.Core.MediaFiles
         public static bool HasBaseOnDisk(IEnumerable<GameFile> files)
         {
             return files?.Any(IsBase) == true;
+        }
+
+        /// <summary>
+        /// The version a game has on disk: the highest across ALL of its files,
+        /// not the primary's. Update releases import alongside the base (#149
+        /// phase 0), so the base's version alone would grab and accept an update
+        /// that is already imported.
+        /// </summary>
+        public static GameVersion HighestVersion(IEnumerable<GameFile> files, GameVersion primaryVersion)
+        {
+            return files.Select(f => f.GameVersion)
+                        .Append(primaryVersion)
+                        .Where(v => v?.HasValue == true)
+                        .OrderByDescending(v => v)
+                        .FirstOrDefault();
+        }
+
+        /// <summary>
+        /// The folder an update is stored in under <see cref="UpdatesFolder"/>:
+        /// "v1.5" or "Build 12345" made filesystem safe.
+        /// </summary>
+        public static string VersionFolderName(GameVersion version)
+        {
+            return version.ToString().Replace(' ', '-');
         }
 
         /// <summary>

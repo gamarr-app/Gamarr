@@ -244,8 +244,7 @@ namespace NzbDrone.Core.MediaFiles
 
             if (version?.HasValue == true)
             {
-                // "v1.5" / "Build 12345" -> filesystem-safe folder name
-                return version.ToString().Replace(' ', '-');
+                return GameFileUnit.VersionFolderName(version);
             }
 
             return "v-unknown-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");

@@ -612,7 +612,7 @@ namespace NzbDrone.Core.MediaFiles
                     continue;
                 }
 
-                var destination = Path.Combine(game.Path, "Updates", version.ToString().Replace(' ', '-'));
+                var destination = Path.Combine(game.Path, GameFileUnit.UpdatesFolder, GameFileUnit.VersionFolderName(version));
 
                 if (_diskProvider.FolderExists(destination))
                 {

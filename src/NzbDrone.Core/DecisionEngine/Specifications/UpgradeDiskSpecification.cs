@@ -31,25 +31,6 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
             _logger = logger;
         }
 
-        // With update releases importing alongside the base (#149 phase 0), the
-        // version on disk is the highest across ALL of the game's files, not
-        // the primary's — comparing against the base alone would re-grab an
-        // update that's already imported.
-        private GameVersion GetHighestVersionOnDisk(RemoteGame subject, GameVersion primaryVersion)
-        {
-            var versions = (_mediaFileService.GetFilesByGame(subject.Game.Id) ?? new List<GameFile>())
-                .Select(f => f.GameVersion)
-                .Where(v => v?.HasValue == true)
-                .ToList();
-
-            if (primaryVersion?.HasValue == true)
-            {
-                versions.Add(primaryVersion);
-            }
-
-            return versions.OrderByDescending(v => v).FirstOrDefault();
-        }
-
         public SpecificationPriority Priority => SpecificationPriority.Default;
         public RejectionType Type => RejectionType.Permanent;
 
@@ -179,7 +160,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
                     _formatService.ParseCustomFormat(file),
                     subject.ParsedGameInfo.Quality))
             {
-                var highestVersionOnDisk = GetHighestVersionOnDisk(subject, file.GameVersion);
+                var highestVersionOnDisk = GameFileUnit.HighestVersion(_mediaFileService.GetFilesByGame(subject.Game.Id) ?? new List<GameFile>(), file.GameVersion);
 
                 // Cutoff is met, but still check if it's a version upgrade
                 if (_upgradableSpecification.IsVersionUpgrade(subject.Game, highestVersionOnDisk, subject.ParsedGameInfo.GameVersion))
