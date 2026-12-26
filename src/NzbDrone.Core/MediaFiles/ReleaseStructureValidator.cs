@@ -277,7 +277,7 @@ namespace NzbDrone.Core.MediaFiles
             // Curse", no release group anywhere in the title). This check
             // does not key off the group name at all, so it still catches
             // that shape.
-            if (FileExtensions.IsInstallerOnlyPayload(relativeFiles))
+            if (ExecutablePayloads.IsInstallerOnlyPayload(relativeFiles))
             {
                 result.IsInstallerOnlyPayload = true;
                 result.IsValid = false;

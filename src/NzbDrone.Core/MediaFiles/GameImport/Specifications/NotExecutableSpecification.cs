@@ -18,17 +18,17 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
         {
             var path = localGame?.Path;
 
-            if (path.IsNullOrWhiteSpace() || !FileExtensions.IsUnsafeExecutable(path))
+            if (path.IsNullOrWhiteSpace() || !ExecutablePayloads.IsUnsafeExecutable(path))
             {
                 return ImportSpecDecision.Accept();
             }
 
-            var extension = FileExtensions.GetEffectiveExtension(path);
+            var extension = ExecutablePayloads.GetEffectiveExtension(path);
 
             // A content extension in front of an executable one is never
             // innocent — "Show.S01E01.mkv.exe" is a Windows binary. This is
             // checked first because .exe/.msi are otherwise allowed below.
-            if (FileExtensions.IsMasqueradedExecutable(path))
+            if (ExecutablePayloads.IsMasqueradedExecutable(path))
             {
                 _logger.Debug("[{0}] hides an executable behind a content extension", path);
 
@@ -49,7 +49,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
             // 2026-10-26 incident shipped a trojan .msi exactly this way,
             // under a bare game title with no release-group token to catch it
             // on.
-            if (!localGame.OtherVideoFiles && FileExtensions.WindowsInstallerExtensions.Contains(extension))
+            if (!localGame.OtherVideoFiles && ExecutablePayloads.WindowsInstallerExtensions.Contains(extension))
             {
                 _logger.Debug("[{0}] is the only file in this release and is a Windows installer", path);
 

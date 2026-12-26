@@ -1199,7 +1199,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
                             // extractable game files, expected exactly 1" refusal
                             // below — NotArchiveSpecification then rejects the
                             // uninspected archive outright.
-                            if (FileExtensions.IsInstallerOnlyPayload(files.Select(e => e.Key)))
+                            if (ExecutablePayloads.IsInstallerOnlyPayload(files.Select(e => e.Key)))
                             {
                                 _logger.Debug("{0} holds no single extractable game file and its entries are nothing but Windows installers; refusing whole-archive extraction", unit.FirstVolume);
 

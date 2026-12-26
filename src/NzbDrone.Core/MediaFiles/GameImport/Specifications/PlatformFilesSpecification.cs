@@ -67,7 +67,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
                 return ImportSpecDecision.Accept();
             }
 
-            var pcExtensions = FileExtensions.PcPayloadExtensions;
+            var pcExtensions = ExecutablePayloads.PcPayloadExtensions;
             var pcFile = files.FirstOrDefault(f => pcExtensions.Contains(Path.GetExtension(f)));
 
             if (pcFile == null)

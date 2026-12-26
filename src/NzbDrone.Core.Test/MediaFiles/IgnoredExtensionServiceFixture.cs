@@ -23,7 +23,7 @@ namespace NzbDrone.Core.Test.MediaFiles
         [TestCase(".")]
         public void should_parse_blank_setting_to_nothing(string setting)
         {
-            FileExtensions.ParseIgnoredExtensions(setting).Should().BeEmpty();
+            IgnoredExtensionMatcher.Parse(setting).Literals.Should().BeEmpty();
         }
 
         [TestCase(".zip,.rar", ".zip", ".rar")]
@@ -33,7 +33,7 @@ namespace NzbDrone.Core.Test.MediaFiles
         [TestCase("nfo, r??, [0-9][0-9][0-9]", ".nfo")]
         public void should_normalise_the_setting(string setting, params string[] expected)
         {
-            FileExtensions.ParseIgnoredExtensions(setting).Should().BeEquivalentTo(expected);
+            IgnoredExtensionMatcher.Parse(setting).Literals.Should().BeEquivalentTo(expected);
         }
 
         [TestCase("Game/readme.nfo")]

@@ -45,12 +45,12 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
             // Only the LAST extension matters: "Show.S01E01.1080p.mkv.exe" is a
             // Windows binary, not a video, and the same trick works on any
             // content extension a games indexer might carry.
-            if (!FileExtensions.IsUnsafeExecutable(title))
+            if (!ExecutablePayloads.IsUnsafeExecutable(title))
             {
                 return DownloadSpecDecision.Accept();
             }
 
-            var extension = FileExtensions.GetEffectiveExtension(title);
+            var extension = ExecutablePayloads.GetEffectiveExtension(title);
 
             _logger.Debug("Release ends in executable extension {0}, rejecting: {1}",
                 extension,
