@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Games;
+using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.Parser
 {
@@ -57,6 +58,28 @@ namespace NzbDrone.Core.Parser
 
         /// <summary>The platform as the tracker wrote it ("Windows", "Switch 2").</summary>
         public string PlatformName { get; private set; }
+
+        // A tracker states the platform of its release in the decoration
+        // ("[Windows / ...]"), and PlatformParser never reads one out of a
+        // release name that carries no tag of its own. It is a statement and
+        // not a guess, so it is used whichever shape read the name: the
+        // release name's own tag ("NSW", "Linux") wins, the tracker's field
+        // fills in when the name had none. A PC read off the release group is
+        // not a tag of the name's own (no tag ever reads as PC), so the
+        // tracker's field outranks it.
+        internal static void FillPlatform(ParsedGameInfo result, string title)
+        {
+            if (result != null && result.Platform is PlatformFamily.Unknown or PlatformFamily.PC)
+            {
+                var decoration = Parse(title);
+
+                if (decoration != null)
+                {
+                    result.Platform = decoration.Platform;
+                    result.PlatformString = decoration.PlatformName;
+                }
+            }
+        }
 
         /// <summary>
         /// Split a decorated release name, or null when the name carries no

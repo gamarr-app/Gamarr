@@ -143,19 +143,7 @@ namespace NzbDrone.Core.Parser
 
         private static readonly Regex MultiRegex = new (@"[_. ](?<multi>multi)[_. ]", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-        // A doubled dot between two words: an abbreviation's own dot plus the
-        // separator of a dot-separated name ("Arena.Capt..E.Shadow").
-        private static readonly Regex DoubledSeparatorDotRegex = new Regex(@"(?<=[A-Za-z0-9])\.{2,}(?=[A-Za-z0-9])", RegexOptions.Compiled);
-
-        private static readonly Regex TitleWordRegex = new Regex(@"[\p{L}\p{N}]+", RegexOptions.Compiled);
-
         private static readonly Regex WhitespaceRegex = new Regex(@"\s", RegexOptions.Compiled);
-
-        // The dot separators of such a name, so the whole name can be respaced:
-        // a run of two or more dots keeps one (it is the abbreviation's), a single
-        // dot is only a separator and becomes a space. Restricted to dots between
-        // LETTERS so a version or build number ("v1.0.2") is left alone.
-        private static readonly Regex LetterSeparatorDotRegex = new Regex(@"(?<=[A-Za-z])\.+(?=[A-Za-z])", RegexOptions.Compiled);
 
         private static Dictionary<string, string> _umlautMappings = new Dictionary<string, string>
         {
@@ -189,24 +177,7 @@ namespace NzbDrone.Core.Parser
         {
             var result = ParseGameTitle(title, isDir, true, true, false, true);
 
-            // A tracker states the platform of its release in the decoration
-            // ("[Windows / ...]"), and PlatformParser never reads one out of a
-            // release name that carries no tag of its own. It is a statement and
-            // not a guess, so it is used whichever shape read the name: the
-            // release name's own tag ("NSW", "Linux") wins, the tracker's field
-            // fills in when the name had none. A PC read off the release group is
-            // not a tag of the name's own (no tag ever reads as PC), so the
-            // tracker's field outranks it.
-            if (result != null && result.Platform is Games.PlatformFamily.Unknown or Games.PlatformFamily.PC)
-            {
-                var decoration = TrackerDecoration.Parse(title);
-
-                if (decoration != null)
-                {
-                    result.Platform = decoration.Platform;
-                    result.PlatformString = decoration.PlatformName;
-                }
-            }
+            TrackerDecoration.FillPlatform(result, title);
 
             return result;
         }
@@ -234,7 +205,7 @@ namespace NzbDrone.Core.Parser
             // the decoration themselves, exactly as before.
             if (allowDecorationRetry)
             {
-                var decoratedResult = ParseDecoratedReleaseName(title, isDir, allowConsoleRetry, allowRegionRetry);
+                var decoratedResult = ReleaseNameRetries.ParseWithoutDecoration(title, name => ParseGameTitle(name, isDir, allowConsoleRetry, allowRegionRetry));
 
                 if (decoratedResult != null)
                 {
@@ -242,46 +213,13 @@ namespace NzbDrone.Core.Parser
                 }
             }
 
-            // A console release carries its region/platform tags between the
-            // game name and the group ("Game.Name.EUR.NSW-GRP"). Those names
-            // parse, so no retry below ever fires for them - they just parse
-            // with "EUR NSW" inside the game title, and then match no game
-            // (#209). So this is attempted FIRST, and only for names that
-            // actually carry such a tag; everything else is untouched. If the
-            // stripped name parses to nothing the full name is parsed below
-            // exactly as before, which is what keeps this from regressing a
-            // name that already worked.
-            //
-            // The same goes for the platform a name says it is for, after the
-            // game ("Metroid Dread - Nintendo Switch"): it parses too, with the
-            // phrase left in the title.
             if (allowRegionRetry)
             {
-                var regionTitle = ConsoleTitleParser.RemoveRegionMetadata(title) ?? ConsoleTitleParser.RemoveTrailingTags(title);
+                var regionResult = ReleaseNameRetries.ParseWithoutTrailingMetadata(title, name => ParseGameTitle(name, isDir, true, false, true));
 
-                if (regionTitle != null)
+                if (regionResult != null)
                 {
-                    Logger.Debug("Retrying without the trailing release metadata: '{0}'", regionTitle);
-
-                    var regionResult = ParseGameTitle(regionTitle, isDir, true, false, true);
-
-                    if (regionResult != null)
-                    {
-                        // Only the title was rewritten; the tokens carrying the
-                        // quality, version, content type, platform and group all
-                        // live in the part that was removed, so they are read off
-                        // the full release name.
-                        RestoreFullReleaseName(regionResult, originalTitle);
-
-                        if (regionResult.ReleaseGroup.IsNullOrWhiteSpace())
-                        {
-                            regionResult.ReleaseGroup = ReleaseGroupParser.ParseReleaseGroup(originalTitle);
-                        }
-
-                        regionResult.Languages = ParseReleaseLanguages(regionResult.SimpleReleaseTitle, FileExtensions.RemoveFileExtension(originalTitle), regionResult.ReleaseGroup);
-
-                        return regionResult;
-                    }
+                    return regionResult;
                 }
             }
 
@@ -439,7 +377,7 @@ namespace NzbDrone.Core.Parser
 
                                 Logger.Debug("Release Group parsed: {0}", result.ReleaseGroup);
 
-                                result.Languages = ParseReleaseLanguages(simpleReleaseTitle, releaseTitle, result.ReleaseGroup);
+                                result.Languages = ReleaseNameRetries.ParseReleaseLanguages(simpleReleaseTitle, releaseTitle, result.ReleaseGroup);
 
                                 Logger.Debug("Languages parsed: {0}", string.Join(", ", result.Languages));
 
@@ -502,240 +440,18 @@ namespace NzbDrone.Core.Parser
                 }
             }
 
-            // Console dumps are made almost entirely of tokens the regex array
-            // above does not recognise, so they match nothing and fail here.
-            // Strip the decorations and try once more. This runs only after a
-            // failure, so it cannot change any name that already parses.
             if (allowConsoleRetry)
             {
-                var consoleTitle = ConsoleTitleParser.Normalize(originalTitle);
+                var retriedResult = ReleaseNameRetries.ParseAsConsoleRelease(originalTitle, (name, normalized) => ParseGameTitle(name, isDir, false, false, normalized));
 
-                if (consoleTitle != null)
+                if (retriedResult != null)
                 {
-                    Logger.Debug("Retrying as a console release: '{0}'", consoleTitle);
-
-                    var consoleResult = ParseGameTitle(consoleTitle, isDir, false, false, true);
-
-                    if (consoleResult != null)
-                    {
-                        // The name was cleaned only so the title regexes could
-                        // read it. Everything else still comes off the full
-                        // release name, which is where the tokens carrying the
-                        // quality, version, content type and platform live.
-                        RestoreFullReleaseName(consoleResult, originalTitle);
-
-                        return consoleResult;
-                    }
-                }
-
-                // A dot-separated name whose words include an abbreviation reads
-                // as "Arena.Capt..E.Shadow": the abbreviation's dot and the
-                // separator sit side by side. No release-shape regex recognises
-                // the name (its group is not one we know), and the bare fallback
-                // only reads spaced words, so the console retry hands back a name
-                // that is still fully dotted and fails again. Respace it and try
-                // once more, keeping the abbreviation's dot.
-                // Gated on the doubled dot: an ordinary dot-separated name says
-                // nothing about where its words end, and rewriting those has
-                // never been this parser's job. This runs only after both earlier
-                // attempts have failed, so it cannot change a name that parses.
-                var abbreviationTitle = NormalizeAbbreviationDots(consoleTitle ?? originalTitle);
-
-                if (abbreviationTitle != null)
-                {
-                    Logger.Debug("Retrying with the abbreviation dot separated: '{0}'", abbreviationTitle);
-
-                    // The permissive word class is offered here only when the
-                    // name went through ConsoleTitleParser first. With
-                    // consoleTitle null nothing was stripped, so an all-caps
-                    // scene tag the normaliser does not touch (".INTERNAL",
-                    // ".READNFO") would still be sitting in the name and could
-                    // land inside the parsed title.
-                    var abbreviationResult = ParseGameTitle(abbreviationTitle, isDir, false, false, consoleTitle != null);
-
-                    if (abbreviationResult != null)
-                    {
-                        // Same reasoning as the console retry above: only the
-                        // title was rewritten, everything else still comes off
-                        // the full release name.
-                        RestoreFullReleaseName(abbreviationResult, originalTitle);
-
-                        return abbreviationResult;
-                    }
+                    return retriedResult;
                 }
             }
 
             Logger.Debug("Unable to parse {0}", title);
             return null;
-        }
-
-        // A tracker decorates a release name: "<release name> (2014) [Windows /
-        // English / P2P]". Parse the release name on its own, then put back what
-        // the decoration said.
-        //
-        // The year is the decoration's. The one exception is a release name that
-        // read a year of its own and a different one: "Cyberpunk 2077 (2020)"
-        // reads 2077 as the year, and cutting the decoration off cannot say
-        // whether that number belongs to the title. Those are left to the shapes
-        // that see the whole name (null here), which know the difference.
-        private static ParsedGameInfo ParseDecoratedReleaseName(string originalTitle, bool isDir, bool allowConsoleRetry, bool allowRegionRetry)
-        {
-            var decoration = TrackerDecoration.Parse(originalTitle);
-
-            if (decoration == null)
-            {
-                return null;
-            }
-
-            Logger.Debug("Parsing the release name without its tracker decoration: '{0}'", decoration.ReleaseName);
-
-            var result = ParseGameTitle(decoration.ReleaseName, isDir, allowConsoleRetry, allowRegionRetry);
-
-            if (result == null)
-            {
-                return null;
-            }
-
-            if (decoration.Year > 0 && result.Year > 0 && result.Year != decoration.Year)
-            {
-                Logger.Debug("The release name '{0}' read {1} as its year, the decoration says {2}: leaving it to the shapes that see the whole name", decoration.ReleaseName, result.Year, decoration.Year);
-
-                return null;
-            }
-
-            RestoreFullReleaseName(result, originalTitle);
-
-            if (decoration.Year > 0)
-            {
-                result.Year = decoration.Year;
-            }
-
-            // The decoration carries the languages ("[Windows / English / P2P]").
-            // Read them the way the main pass does: off the release name with
-            // the game's own name and the group taken out, so a title word
-            // ("The Italian Job") is not taken for a language.
-            result.Languages = ParseReleaseLanguages(result.SimpleReleaseTitle, FileExtensions.RemoveFileExtension(originalTitle), result.ReleaseGroup);
-
-            return result;
-        }
-
-        // The retries parse a rewritten name, so everything that is read off the
-        // tokens they cut away has to come from the full release name instead -
-        // quality, version, content type, platform, and the text custom formats
-        // match. Every retry ends here, so a field added to ParsedGameInfo is
-        // restored once and not in four copies.
-        private static void RestoreFullReleaseName(ParsedGameInfo result, string originalTitle)
-        {
-            result.Quality = QualityParser.ParseQuality(originalTitle);
-            result.GameVersion = GameVersionParser.Parse(originalTitle);
-            result.ContentType = ContentTypeParser.ParseContentType(originalTitle);
-            result.Platform = PlatformParser.ParsePlatform(originalTitle);
-            result.PlatformString = PlatformParser.ParsePlatformString(originalTitle);
-            result.OriginalTitle = originalTitle;
-            result.ReleaseTitle = originalTitle;
-            result.SimpleReleaseTitle = ReplaceGameTitle(originalTitle, result.PrimaryGameTitle);
-            RestoreEditionAndIgdbId(result);
-        }
-
-        // The languages a release name states. Every way of reading a name ends here, so
-        // a release gets the same languages whichever shape parsed it.
-        //
-        // The title is read from simpleReleaseTitle (the game's own title replaced by "A
-        // Game") and the release group is masked, to avoid false positives from language
-        // words in titles and group names (e.g. "The Italian Job"). Hebrew (HebDubbed) and
-        // Ukrainian (UKR) use markers unlikely to be in game titles, and a shape that cut
-        // the name apart may have dropped them from simpleReleaseTitle, so those two are
-        // also read from the full release name.
-        private static List<Languages.Language> ParseReleaseLanguages(string simpleReleaseTitle, string releaseTitle, string releaseGroup)
-        {
-            var langTitle = releaseGroup.IsNotNullOrWhiteSpace() ? simpleReleaseTitle.Replace(releaseGroup, "RlsGrp") : simpleReleaseTitle;
-            var languages = LanguageParser.ParseLanguages(langTitle);
-
-            var fullTitle = releaseGroup.IsNotNullOrWhiteSpace() ? releaseTitle.Replace(releaseGroup, "RlsGrp") : releaseTitle;
-            var specificLanguages = LanguageParser.ParseLanguages(fullTitle)
-                .Where(l => l == Languages.Language.Hebrew || l == Languages.Language.Ukrainian)
-                .ToList();
-
-            if (!specificLanguages.Any())
-            {
-                return languages;
-            }
-
-            // If the result is just Unknown, replace it with the specific languages;
-            // otherwise add any that are missing.
-            if (languages.Count == 1 && languages[0] == Languages.Language.Unknown)
-            {
-                return specificLanguages;
-            }
-
-            foreach (var language in specificLanguages)
-            {
-                if (!languages.Contains(language))
-                {
-                    languages.Add(language);
-                }
-            }
-
-            return languages;
-        }
-
-        // The retries parse a rewritten name, so the edition and igdb id that
-        // sit in the part they cut away would otherwise be lost. An edition the
-        // title regex itself captured is kept.
-        private static void RestoreEditionAndIgdbId(ParsedGameInfo result)
-        {
-            if (result.Edition.IsNullOrWhiteSpace())
-            {
-                result.Edition = ParseEdition(result.SimpleReleaseTitle);
-            }
-
-            if (result.IgdbId == 0)
-            {
-                result.IgdbId = ParseIgdbId(result.SimpleReleaseTitle);
-            }
-        }
-
-        /// <summary>
-        /// The full release name with the game's own name replaced, which is what
-        /// custom formats and language detection read. Used after a retry, where
-        /// the title was parsed from a rewritten name and its offsets and
-        /// separators no longer line up with the original, so the title is found
-        /// by its words instead. If it isn't there, the name is kept whole: a
-        /// format can then still match every token the release carries.
-        /// </summary>
-        private static string ReplaceGameTitle(string releaseName, string gameTitle)
-        {
-            var simpleReleaseTitle = FileExtensions.RemoveFileExtension(releaseName).SimplifyReleaseTitle();
-            var words = TitleWordRegex.Matches(gameTitle ?? string.Empty).Select(m => m.Value).ToList();
-
-            if (words.Count == 0)
-            {
-                return simpleReleaseTitle;
-            }
-
-            // Words are letters and digits only, so none of them needs escaping.
-            var titlePattern = string.Join(@"[^\p{L}\p{N}]+", words);
-            var titleRegex = new Regex(@"(?<![\p{L}\p{N}])" + titlePattern + @"(?![\p{L}\p{N}])", RegexOptions.IgnoreCase);
-
-            return titleRegex.Replace(simpleReleaseTitle, m => m.Value.Contains('.') ? "A.Game" : "A Game", 1);
-        }
-
-        /// <summary>
-        /// Respace a dot-separated name that carries an abbreviation dot, or null
-        /// if it carries none.
-        /// </summary>
-        private static string NormalizeAbbreviationDots(string title)
-        {
-            if (title.IsNullOrWhiteSpace() || !DoubledSeparatorDotRegex.IsMatch(title))
-            {
-                return null;
-            }
-
-            var normalized = LetterSeparatorDotRegex.Replace(title, m => m.Length > 1 ? ". " : " ");
-
-            normalized = DuplicateSpacesRegex.Replace(normalized, " ").Trim();
-
-            return normalized == title ? null : normalized;
         }
 
         public static int ParseIgdbId(string title)
@@ -918,9 +634,9 @@ namespace NzbDrone.Core.Parser
             // that the dot belongs to the word before it, which is what the flag
             // carries: otherwise the single letter after it reads as the start of
             // an acronym and the dot lands on the wrong token ("Capt E. Shadow").
-            var hasAbbreviationDot = DoubledSeparatorDotRegex.IsMatch(gameName);
+            var hasAbbreviationDot = ReleaseNameRetries.DoubledSeparatorDotRegex.IsMatch(gameName);
 
-            gameName = DoubledSeparatorDotRegex.Replace(gameName, ". ");
+            gameName = ReleaseNameRetries.DoubledSeparatorDotRegex.Replace(gameName, ". ");
 
             var parts = gameName.Split('.');
             gameName = "";
