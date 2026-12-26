@@ -59,6 +59,23 @@ namespace NzbDrone.Core.Test.MediaFiles.MediaFileDeletionService
             Mocker.GetMock<IEventAggregator>().Verify(v => v.PublishEvent(It.IsAny<DeleteCompletedEvent>()), Times.Once());
         }
 
+        [TestCase(@"C:\Test\Games\First Game\Nested Game")]
+        [TestCase(@"C:\Test\Games\First Game")]
+        public void should_keep_a_folder_another_game_overlaps_and_delete_the_rest(string otherGamePath)
+        {
+            Mocker.GetMock<IGameService>()
+                  .Setup(s => s.AllGamePaths())
+                  .Returns(new Dictionary<int, string> { { 3, otherGamePath.AsOsAgnostic() } });
+
+            Subject.HandleAsync(GivenGamesDeleted(_firstGame, _secondGame));
+
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFolder(_firstGame.Path), Times.Never());
+            Mocker.GetMock<IRecycleBinProvider>().Verify(v => v.DeleteFolder(_secondGame.Path), Times.Once());
+            Mocker.GetMock<IEventAggregator>().Verify(v => v.PublishEvent(It.IsAny<DeleteCompletedEvent>()), Times.Once());
+
+            ExceptionVerification.ExpectedErrors(1);
+        }
+
         [Test]
         public void should_continue_and_publish_delete_completed_when_deleting_a_game_folder_fails()
         {

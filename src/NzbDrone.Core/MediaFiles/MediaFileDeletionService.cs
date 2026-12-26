@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using NLog;
@@ -142,24 +143,9 @@ namespace NzbDrone.Core.MediaFiles
 
                 foreach (var game in message.Games)
                 {
-                    foreach (var s in allGames)
+                    if (OverlapsAnotherGame(game, allGames))
                     {
-                        if (s.Key == game.Id)
-                        {
-                            continue;
-                        }
-
-                        if (game.Path.IsParentPath(s.Value))
-                        {
-                            _logger.Error("Game path: '{0}' is a parent of another game, not deleting files.", game.Path);
-                            return;
-                        }
-
-                        if (game.Path.PathEquals(s.Value))
-                        {
-                            _logger.Error("Game path: '{0}' is the same as another game, not deleting files.", game.Path);
-                            return;
-                        }
+                        continue;
                     }
 
                     if (_diskProvider.FolderExists(game.Path))
@@ -218,6 +204,32 @@ namespace NzbDrone.Core.MediaFiles
                 // only surface as a lost task.
                 _logger.Error(e, "Unable to remove empty folders for game path: '{0}'", gamePath);
             }
+        }
+
+        // Recycling such a folder would take the other game's files with it
+        private bool OverlapsAnotherGame(Game game, Dictionary<int, string> allGames)
+        {
+            foreach (var s in allGames)
+            {
+                if (s.Key == game.Id)
+                {
+                    continue;
+                }
+
+                if (game.Path.IsParentPath(s.Value))
+                {
+                    _logger.Error("Game path: '{0}' is a parent of another game, not deleting files.", game.Path);
+                    return true;
+                }
+
+                if (game.Path.PathEquals(s.Value))
+                {
+                    _logger.Error("Game path: '{0}' is the same as another game, not deleting files.", game.Path);
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }
