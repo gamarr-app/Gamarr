@@ -40,6 +40,8 @@ namespace NzbDrone.Core.Test.ParserTests.ParsingServiceTests
         [SetUp]
         public void Setup()
         {
+            Mocker.SetConstant<IReleaseTitleMatcher>(Mocker.Resolve<ReleaseTitleMatcher>());
+
             // Released in 2019, named 2020 - the whole point of the case.
             _yearGame = GivenGame(1, YearTitle, 2019);
             _baseGame = GivenGame(2, BaseTitle, 0);

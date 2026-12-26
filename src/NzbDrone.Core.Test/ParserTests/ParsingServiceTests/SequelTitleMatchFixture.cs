@@ -42,6 +42,8 @@ namespace NzbDrone.Core.Test.ParserTests.ParsingServiceTests
         [SetUp]
         public void Setup()
         {
+            Mocker.SetConstant<IReleaseTitleMatcher>(Mocker.Resolve<ReleaseTitleMatcher>());
+
             _game = GivenGame(1, SearchedTitle);
             _searchCriteria = new GameSearchCriteria { Game = _game };
 

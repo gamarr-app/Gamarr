@@ -38,6 +38,8 @@ namespace NzbDrone.Core.Test.ParserTests.ParsingServiceTests
         [SetUp]
         public void Setup()
         {
+            Mocker.SetConstant<IReleaseTitleMatcher>(Mocker.Resolve<ReleaseTitleMatcher>());
+
             _game = GivenGame(1, BaseTitle);
             _otherGame = GivenGame(2, OtherTitle);
 

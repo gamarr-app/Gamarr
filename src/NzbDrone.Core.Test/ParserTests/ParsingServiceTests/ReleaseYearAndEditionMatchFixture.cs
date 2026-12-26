@@ -32,6 +32,12 @@ namespace NzbDrone.Core.Test.ParserTests.ParsingServiceTests
         private const string SpiderMan = "Marvel's Spider-Man Remastered";
         private const string Oblivion = "The Elder Scrolls IV: Oblivion Remastered";
 
+        [SetUp]
+        public void Setup()
+        {
+            Mocker.SetConstant<IReleaseTitleMatcher>(Mocker.Resolve<ReleaseTitleMatcher>());
+        }
+
         private static Game GivenGame(int id, string title, int year, params GamePlatform[] platforms)
         {
             return Builder<Game>.CreateNew()

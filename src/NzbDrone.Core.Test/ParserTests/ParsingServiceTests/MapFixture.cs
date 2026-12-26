@@ -34,6 +34,8 @@ namespace NzbDrone.Core.Test.ParserTests.ParsingServiceTests
         [SetUp]
         public void Setup()
         {
+            Mocker.SetConstant<IReleaseTitleMatcher>(Mocker.Resolve<ReleaseTitleMatcher>());
+
             _game = Builder<Game>.CreateNew()
                                    .With(m => m.Title = "Fack Ju Göthe 2")
                                    .With(m => m.GameMetadata.Value.CleanTitle = "fackjugoethe2")

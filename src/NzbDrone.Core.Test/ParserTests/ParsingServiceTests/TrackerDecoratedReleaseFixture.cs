@@ -25,6 +25,12 @@ namespace NzbDrone.Core.Test.ParserTests.ParsingServiceTests
         private const string FinalCut = "Disco Elysium: The Final Cut";
         private const string Switch2Edition = "Xenoblade Chronicles 2: Nintendo Switch 2 Edition";
 
+        [SetUp]
+        public void Setup()
+        {
+            Mocker.SetConstant<IReleaseTitleMatcher>(Mocker.Resolve<ReleaseTitleMatcher>());
+        }
+
         private static Game GivenGame(int id, string title, int year, PlatformFamily platform)
         {
             return Builder<Game>.CreateNew()
