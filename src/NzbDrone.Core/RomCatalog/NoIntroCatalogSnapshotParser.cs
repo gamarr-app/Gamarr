@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -63,7 +64,7 @@ namespace NzbDrone.Core.RomCatalog
         private static NoIntroCatalogSnapshot ParseClrMamePro(string content)
         {
             var header = ClrMameHeaderRegex.Match(content);
-            var headerFields = header.Success ? ParseFields(header.Groups["body"].Value) : new System.Collections.Generic.Dictionary<string, string>();
+            var headerFields = header.Success ? ParseFields(header.Groups["body"].Value) : new Dictionary<string, string>();
             var systemName = headerFields.TryGetValue("name", out var name) ? name : "unknown";
             var version = headerFields.TryGetValue("version", out var headerVersion) ? headerVersion : null;
 
@@ -85,16 +86,18 @@ namespace NzbDrone.Core.RomCatalog
                     continue;
                 }
 
-                var romFields = romMatch.Success ? ParseFields(romMatch.Groups["body"].Value) : new System.Collections.Generic.Dictionary<string, string>();
+                var romFields = romMatch.Success ? ParseFields(romMatch.Groups["body"].Value) : new Dictionary<string, string>();
 
                 var entry = CreateEntry(canonicalName,
                                         fields.TryGetValue("cloneof", out var parent) ? parent : null,
                                         romFields.TryGetValue("name", out var fileName) ? fileName : canonicalName,
                                         fields.TryGetValue("id", out var id) ? id : null);
 
-                AddHash(entry, "crc32", romFields.TryGetValue("crc", out var crc) ? crc : null, true, false);
-                AddHash(entry, "md5", romFields.TryGetValue("md5", out var md5) ? md5 : null, false, false);
-                AddHash(entry, "sha1", romFields.TryGetValue("sha1", out var sha1) ? sha1 : null, false, false);
+                var isBadDump = IsBadStatus(romFields.GetValueOrDefault("flags") ?? romFields.GetValueOrDefault("status"));
+
+                AddHash(entry, "crc32", romFields.TryGetValue("crc", out var crc) ? crc : null, true, isBadDump);
+                AddHash(entry, "md5", romFields.TryGetValue("md5", out var md5) ? md5 : null, false, isBadDump);
+                AddHash(entry, "sha1", romFields.TryGetValue("sha1", out var sha1) ? sha1 : null, false, isBadDump);
 
                 snapshot.Entries.Add(entry);
             }
@@ -102,9 +105,9 @@ namespace NzbDrone.Core.RomCatalog
             return snapshot;
         }
 
-        private static System.Collections.Generic.Dictionary<string, string> ParseFields(string body)
+        private static Dictionary<string, string> ParseFields(string body)
         {
-            var fields = new System.Collections.Generic.Dictionary<string, string>();
+            var fields = new Dictionary<string, string>();
 
             foreach (Match match in ClrMameFieldRegex.Matches(body))
             {
@@ -173,7 +176,11 @@ namespace NzbDrone.Core.RomCatalog
 
         private static bool IsBadDump(XElement rom)
         {
-            var status = rom.Attribute("status")?.Value;
+            return IsBadStatus(rom.Attribute("status")?.Value);
+        }
+
+        private static bool IsBadStatus(string status)
+        {
             return status != null && !status.Equals("verified", StringComparison.OrdinalIgnoreCase) && !status.Equals("good", StringComparison.OrdinalIgnoreCase);
         }
 
