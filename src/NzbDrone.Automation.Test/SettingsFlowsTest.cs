@@ -125,5 +125,60 @@ namespace NzbDrone.Automation.Test
             await Expect(mapping).ToHaveCountAsync(0);
             Assert.That((await Api.GetAsync("remotepathmapping")).AsArray(), Is.Empty);
         }
+
+        [Test]
+        [Order(4)]
+        public async Task Dlc_File_Format_Is_Built_From_Tokens_And_Saved()
+        {
+            await NavigateToAsync("/settings/mediamanagement");
+
+            var renameGames = Page.Locator("div[class*='FormGroup-group']").Filter(new () { Has = Page.Locator("input[name='renameGames']") });
+            await renameGames.Locator("label[class*='CheckInput-label']").ClickAsync();
+
+            var format = Page.Locator("div[class*='FormGroup-group']").Filter(new () { Has = Page.Locator("input[name='dlcFileFormat']") });
+            await Expect(format).ToContainTextAsync("DLC File Format");
+            await Expect(Page.Locator("input[name='updateFileFormat']")).ToBeVisibleAsync();
+            await format.Locator("input").FillAsync("{Game Title} ");
+            await format.GetByRole(AriaRole.Button, new () { Name = "?", Exact = true }).ClickAsync();
+
+            var modal = Page.Locator("div[class*='modalContainer']");
+            await modal.GetByText("{DLC Title}", new () { Exact = true }).First.ClickAsync();
+            await Expect(modal.Locator("input[name='dlcFileFormat']")).ToHaveValueAsync("{Game Title} {DLC Title}");
+
+            await TakeScreenshotAsync("naming_dlc_tokens");
+
+            await modal.GetByRole(AriaRole.Button, new () { Name = "Close", Exact = true }).Last.ClickAsync();
+            await Expect(modal).ToHaveCountAsync(0);
+
+            await format.ScrollIntoViewIfNeededAsync();
+            await TakeScreenshotAsync("naming_formats");
+
+            await Page.RunAndWaitForResponseAsync(
+                () => Page.GetByText("Save Changes", new () { Exact = true }).ClickAsync(),
+                r => r.Request.Method == "PUT" && r.Url.Contains("/config/naming") && r.Ok);
+
+            var saved = await Api.GetAsync("config/naming");
+            Assert.That(saved["renameGames"].GetValue<bool>(), Is.True);
+            Assert.That(saved["dlcFileFormat"].GetValue<string>(), Is.EqualTo("{Game Title} {DLC Title}"));
+        }
+
+        [Test]
+        [Order(5)]
+        public async Task General_Settings_Show_Their_Advanced_Sections()
+        {
+            await NavigateToAsync("/settings/general");
+            await Page.GetByText("Show Advanced", new () { Exact = true }).ClickAsync();
+
+            foreach (var name in new[] { "bindAddress", "applicationUrl", "backupRetention", "branch" })
+            {
+                await Expect(Page.Locator($"input[name='{name}']")).ToBeVisibleAsync();
+            }
+
+            await Page.Locator("input[name='branch']").ScrollIntoViewIfNeededAsync();
+            await TakeScreenshotAsync("general_advanced");
+
+            await Page.Locator("input[name='backupRetention']").FillAsync("14");
+            await Expect(Page.GetByText("Save Changes", new () { Exact = true })).ToBeVisibleAsync();
+        }
     }
 }
