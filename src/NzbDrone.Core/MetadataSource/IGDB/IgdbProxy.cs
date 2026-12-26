@@ -1,11 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Net;
-using System.Text.RegularExpressions;
-using Newtonsoft.Json;
 using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Http;
@@ -13,13 +10,10 @@ using NzbDrone.Common.TPL;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.Games;
-using NzbDrone.Core.Games.AlternativeTitles;
 using NzbDrone.Core.Games.Collections;
 using NzbDrone.Core.Games.Translations;
 using NzbDrone.Core.Http;
-using NzbDrone.Core.MediaCover;
 using NzbDrone.Core.MetadataSource.IGDB.Resource;
-using NzbDrone.Core.Parser;
 
 namespace NzbDrone.Core.MetadataSource.IGDB
 {
@@ -80,8 +74,7 @@ namespace NzbDrone.Core.MetadataSource.IGDB
         private readonly IGameTranslationService _gameTranslationService;
         private readonly IRateLimitService _rateLimitService;
         private readonly Logger _logger;
-        private readonly bool _mockEnabled;
-        private readonly string _mockDataPath;
+        private readonly IgdbMockData _mockData;
 
         public IgdbProxy(
             IHttpClient httpClient,
@@ -101,12 +94,12 @@ namespace NzbDrone.Core.MetadataSource.IGDB
             _gameTranslationService = gameTranslationService;
             _rateLimitService = rateLimitService;
             _logger = logger;
-            _mockEnabled = MockMetadata.IsEnabled();
-            _mockDataPath = _mockEnabled ? MockMetadata.FindDataPath() : null;
 
-            if (_mockEnabled)
+            if (MockMetadata.IsEnabled())
             {
-                _logger.Info("IgdbProxy: Mock mode enabled. Data path: {0}", _mockDataPath ?? "NOT FOUND");
+                var mockDataPath = MockMetadata.FindDataPath();
+                _mockData = new IgdbMockData(mockDataPath, logger);
+                _logger.Info("IgdbProxy: Mock mode enabled. Data path: {0}", mockDataPath ?? "NOT FOUND");
             }
         }
 
@@ -120,7 +113,7 @@ namespace NzbDrone.Core.MetadataSource.IGDB
                 throw new GameNotFoundException(igdbId);
             }
 
-            return MapGame(games.First());
+            return IgdbGameMapper.MapGame(games.First());
         }
 
         public GameMetadata GetGameBySteamAppId(int steamAppId)
@@ -198,7 +191,7 @@ namespace NzbDrone.Core.MetadataSource.IGDB
                 throw new GameNotFoundException(igdbId);
             }
 
-            return MapCollection(collections.First());
+            return IgdbGameMapper.MapCollection(collections.First());
         }
 
         public List<GameMetadata> GetBulkGameInfo(List<int> igdbIds)
@@ -212,7 +205,7 @@ namespace NzbDrone.Core.MetadataSource.IGDB
             var query = $"{GameFields} where id = ({idList}); limit {igdbIds.Count};";
             var games = ExecuteQuery<IgdbGameResource>("games", query);
 
-            return games?.Select(MapGame).ToList() ?? new List<GameMetadata>();
+            return games?.Select(IgdbGameMapper.MapGame).ToList() ?? new List<GameMetadata>();
         }
 
         public HashSet<int> GetChangedGames(DateTime startTime)
@@ -257,7 +250,7 @@ namespace NzbDrone.Core.MetadataSource.IGDB
             ";
 
             var games = ExecuteQuery<IgdbGameResource>("games", query);
-            return games?.Select(MapGame).ToList() ?? new List<GameMetadata>();
+            return games?.Select(IgdbGameMapper.MapGame).ToList() ?? new List<GameMetadata>();
         }
 
         public List<GameMetadata> GetPopularGames()
@@ -273,7 +266,7 @@ namespace NzbDrone.Core.MetadataSource.IGDB
             ";
 
             var games = ExecuteQuery<IgdbGameResource>("games", query);
-            return games?.Select(MapGame).ToList() ?? new List<GameMetadata>();
+            return games?.Select(IgdbGameMapper.MapGame).ToList() ?? new List<GameMetadata>();
         }
 
         public List<Game> SearchForNewGame(string title)
@@ -362,7 +355,7 @@ namespace NzbDrone.Core.MetadataSource.IGDB
                     return existingGame;
                 }
 
-                return new Game { GameMetadata = MapGame(g) };
+                return new Game { GameMetadata = IgdbGameMapper.MapGame(g) };
             }).ToList();
         }
 
@@ -397,9 +390,9 @@ namespace NzbDrone.Core.MetadataSource.IGDB
         private List<T> ExecuteQuery<T>(string endpoint, string query)
             where T : class
         {
-            if (_mockEnabled)
+            if (_mockData != null)
             {
-                return LoadMockData<T>(query);
+                return _mockData.Load<T>(query);
             }
 
             var accessToken = _authService.GetAccessToken();
@@ -546,363 +539,6 @@ namespace NzbDrone.Core.MetadataSource.IGDB
         private void EnforceRateLimit()
         {
             _rateLimitService.WaitAndPulse("igdb_api", RateLimitInterval);
-        }
-
-        private List<T> LoadMockData<T>(string query)
-            where T : class
-        {
-            if (string.IsNullOrEmpty(_mockDataPath))
-            {
-                _logger.Warn("Mock mode enabled but no mock data path found");
-                return new List<T>();
-            }
-
-            // Parse query for ID lookup: "where id = X" or "where id = (X, Y, Z)"
-            var idMatch = Regex.Match(query, @"where\s+id\s*=\s*(\d+)", RegexOptions.IgnoreCase);
-            if (idMatch.Success)
-            {
-                var igdbId = idMatch.Groups[1].Value;
-                var content = LoadMockFile($"igdb_game_{igdbId}.json");
-                if (content != null)
-                {
-                    _logger.Debug("Mock: Loaded game data for IGDB ID {0}", igdbId);
-                    return JsonConvert.DeserializeObject<List<T>>(content) ?? new List<T>();
-                }
-
-                _logger.Debug("Mock: No data file for IGDB ID {0}", igdbId);
-                return new List<T>();
-            }
-
-            // Parse query for multi-ID lookup: "where id = (X, Y, Z)"
-            var multiIdMatch = Regex.Match(query, @"where\s+id\s*=\s*\(([^)]+)\)", RegexOptions.IgnoreCase);
-            if (multiIdMatch.Success)
-            {
-                var results = new List<T>();
-                var ids = multiIdMatch.Groups[1].Value.Split(',');
-                foreach (var id in ids)
-                {
-                    var trimmedId = id.Trim();
-                    var content = LoadMockFile($"igdb_game_{trimmedId}.json");
-                    if (content != null)
-                    {
-                        var items = JsonConvert.DeserializeObject<List<T>>(content);
-                        if (items != null)
-                        {
-                            results.AddRange(items);
-                        }
-                    }
-                }
-
-                return results;
-            }
-
-            // Parse query for search: search "term"
-            var searchMatch = Regex.Match(query, @"search\s+""([^""]+)""", RegexOptions.IgnoreCase);
-            if (searchMatch.Success)
-            {
-                var rawTerm = searchMatch.Groups[1].Value;
-                var searchTerm = rawTerm.ToLowerInvariant().Replace(" ", "").Replace("-", "");
-
-                _logger.Debug("Mock: Search for '{0}' (normalized: '{1}')", rawTerm, searchTerm);
-
-                // Try exact match first
-                var content = LoadMockFile($"igdb_search_{searchTerm}.json");
-                if (content != null)
-                {
-                    return JsonConvert.DeserializeObject<List<T>>(content) ?? new List<T>();
-                }
-
-                // Try partial matches
-                var files = Directory.GetFiles(_mockDataPath, "igdb_search_*.json");
-                foreach (var file in files)
-                {
-                    var fileName = Path.GetFileNameWithoutExtension(file);
-                    var fileTerm = fileName.Replace("igdb_search_", "").ToLowerInvariant();
-                    if (searchTerm.Contains(fileTerm) || fileTerm.Contains(searchTerm))
-                    {
-                        content = File.ReadAllText(file);
-                        return JsonConvert.DeserializeObject<List<T>>(content) ?? new List<T>();
-                    }
-                }
-
-                _logger.Debug("Mock: No search results for '{0}'", rawTerm);
-                return new List<T>();
-            }
-
-            // Parse query for external_games (Steam ID lookup)
-            var uidMatch = Regex.Match(query, @"uid\s*=\s*""(\d+)""", RegexOptions.IgnoreCase);
-            if (uidMatch.Success)
-            {
-                var steamId = uidMatch.Groups[1].Value;
-                var content = LoadMockFile($"igdb_external_{steamId}.json");
-                if (content != null)
-                {
-                    return JsonConvert.DeserializeObject<List<T>>(content) ?? new List<T>();
-                }
-
-                return new List<T>();
-            }
-
-            _logger.Debug("Mock: Could not parse query, returning empty: {0}",
-                query.Length > 100 ? query.Substring(0, 100) : query);
-            return new List<T>();
-        }
-
-        private string LoadMockFile(string fileName)
-        {
-            if (string.IsNullOrEmpty(_mockDataPath))
-            {
-                return null;
-            }
-
-            var filePath = Path.Combine(_mockDataPath, fileName);
-            if (File.Exists(filePath))
-            {
-                return File.ReadAllText(filePath);
-            }
-
-            return null;
-        }
-
-        private GameMetadata MapGame(IgdbGameResource resource)
-        {
-            var game = new GameMetadata
-            {
-                IgdbId = resource.Id,
-                IgdbSlug = resource.Slug,
-                Title = resource.Name,
-                OriginalTitle = resource.Name,
-                CleanTitle = resource.Name.CleanGameTitle(),
-                SortTitle = GameTitleNormalizer.Normalize(resource.Name, resource.Id),
-                CleanOriginalTitle = resource.Name.CleanGameTitle(),
-                Overview = resource.Summary ?? resource.Storyline,
-                GameType = (GameType)resource.Category,
-                Website = resource.Url,
-
-                // An entry can link demos and re-releases too; the original app has the lowest number
-                LinkedSteamAppId = resource.ExternalGames?.Select(e => e.GetSteamAppId()).Where(id => id > 0).Min() ?? 0
-            };
-
-            // Release date
-            if (resource.FirstReleaseDate.HasValue)
-            {
-                var releaseDate = DateTimeOffset.FromUnixTimeSeconds(resource.FirstReleaseDate.Value).DateTime;
-                game.DigitalRelease = releaseDate;
-                game.Year = releaseDate.Year;
-            }
-
-            // Ratings - IGDB returns 0-100 scale, keep it as-is for display
-            game.Ratings = new Ratings();
-            if (resource.TotalRating.HasValue)
-            {
-                game.Ratings.Igdb = new RatingChild
-                {
-                    Value = (decimal)resource.TotalRating.Value,
-                    Votes = resource.TotalRatingCount ?? 0
-                };
-            }
-
-            game.AggregatedRating = resource.AggregatedRating;
-            game.AggregatedRatingCount = resource.AggregatedRatingCount;
-            game.Popularity = resource.Follows ?? resource.Hypes ?? 0;
-
-            // Images
-            game.Images = new List<MediaCover.MediaCover>();
-            if (resource.Cover != null)
-            {
-                game.Images.Add(new MediaCover.MediaCover
-                {
-                    CoverType = MediaCoverTypes.Poster,
-                    RemoteUrl = resource.Cover.GetImageUrl("cover_big")
-                });
-            }
-
-            if (resource.Artworks != null)
-            {
-                foreach (var artwork in resource.Artworks.Take(3))
-                {
-                    game.Images.Add(new MediaCover.MediaCover
-                    {
-                        CoverType = MediaCoverTypes.Fanart,
-                        RemoteUrl = artwork.GetImageUrl("1080p")
-                    });
-                }
-            }
-
-            if (resource.Screenshots != null)
-            {
-                foreach (var screenshot in resource.Screenshots.Take(5))
-                {
-                    game.Images.Add(new MediaCover.MediaCover
-                    {
-                        CoverType = MediaCoverTypes.Screenshot,
-                        RemoteUrl = screenshot.GetImageUrl("screenshot_big")
-                    });
-                }
-            }
-
-            // Genres
-            game.Genres = resource.Genres?.Select(g => g.Name).ToList() ?? new List<string>();
-
-            // Themes
-            game.Themes = resource.Themes?.Select(t => t.Name).ToList() ?? new List<string>();
-
-            // Game modes
-            game.GameModes = resource.GameModes?.Select(m => m.Name).ToList() ?? new List<string>();
-
-            // Keywords
-            game.Keywords = resource.Keywords?.Select(k => k.Name).ToList() ?? new List<string>();
-
-            // Platforms
-            game.Platforms = resource.Platforms?.Select(p => new GamePlatform
-            {
-                IgdbId = p.Id,
-                Name = p.Name,
-                Abbreviation = p.Abbreviation,
-                Slug = p.Slug,
-                Category = p.Category.HasValue ? (GamePlatformCategory)p.Category.Value : GamePlatformCategory.Console,
-                Generation = p.Generation,
-                Family = GamePlatform.MapPlatformFamily(p.Id, p.PlatformFamily?.Id),
-                ReleaseYear = resource.GetReleaseYear(p.Id)
-            }).ToList() ?? new List<GamePlatform>();
-
-            // Companies (Developer/Publisher)
-            if (resource.InvolvedCompanies != null)
-            {
-                var developers = resource.InvolvedCompanies
-                    .Where(ic => ic.Developer && ic.Company != null)
-                    .Select(ic => ic.Company.Name)
-                    .ToList();
-
-                var publishers = resource.InvolvedCompanies
-                    .Where(ic => ic.Publisher && ic.Company != null)
-                    .Select(ic => ic.Company.Name)
-                    .ToList();
-
-                game.Developer = string.Join(", ", developers);
-                game.Publisher = string.Join(", ", publishers);
-                game.Studio = game.Developer;
-            }
-
-            // Game engine
-            if (resource.GameEngines != null && resource.GameEngines.Any())
-            {
-                game.GameEngine = resource.GameEngines.First().Name;
-            }
-
-            // Alternative titles
-            if (resource.AlternativeNames != null)
-            {
-                game.AlternativeTitles = resource.AlternativeNames.Select(an => new AlternativeTitle
-                {
-                    Title = an.Name,
-                    CleanTitle = an.Name.CleanGameTitle(),
-                    SourceType = SourceType.Igdb
-                }).ToList();
-            }
-
-            // Collection/Franchise
-            if (resource.Collection != null)
-            {
-                game.CollectionIgdbId = resource.Collection.Id;
-                game.CollectionTitle = resource.Collection.Name;
-            }
-            else if (resource.Franchise != null)
-            {
-                game.CollectionIgdbId = resource.Franchise.Id;
-                game.CollectionTitle = resource.Franchise.Name;
-            }
-
-            // Parent game (for DLCs)
-            if (resource.ParentGame != null)
-            {
-                game.ParentGameId = resource.ParentGame.Id;
-            }
-
-            // DLCs and expansions
-            var dlcIds = new List<int>();
-            var dlcReferences = new List<DlcReference>();
-            if (resource.Dlcs != null)
-            {
-                dlcIds.AddRange(resource.Dlcs.Select(d => d.Id));
-                dlcReferences.AddRange(resource.Dlcs.Select(d => new DlcReference(d.Id, d.Name)));
-            }
-
-            if (resource.Expansions != null)
-            {
-                dlcIds.AddRange(resource.Expansions.Select(e => e.Id));
-                dlcReferences.AddRange(resource.Expansions.Select(e => new DlcReference(e.Id, e.Name)));
-            }
-
-            if (resource.StandaloneExpansions != null)
-            {
-                dlcIds.AddRange(resource.StandaloneExpansions.Select(s => s.Id));
-                dlcReferences.AddRange(resource.StandaloneExpansions.Select(s => new DlcReference(s.Id, s.Name)));
-            }
-
-            game.IgdbDlcIds = dlcIds;
-            game.DlcReferences = dlcReferences;
-
-            // Similar games as recommendations
-            if (resource.SimilarGames != null)
-            {
-                game.IgdbRecommendations = resource.SimilarGames.Select(s => s.Id).ToList();
-            }
-
-            // Videos (YouTube trailer)
-            if (resource.Videos != null && resource.Videos.Any())
-            {
-                game.YouTubeTrailerId = resource.Videos.First().VideoId;
-            }
-
-            // Age rating / Certification
-            if (resource.AgeRatings != null)
-            {
-                // Only use known rating organizations (1-7) and ratings
-                var knownRatings = resource.AgeRatings.Where(ar => ar.Category >= 1 && ar.Category <= 7 && ar.GetRatingName() != null).ToList();
-                var esrbRating = knownRatings.FirstOrDefault(ar => ar.Category == 1);
-                var pegiRating = knownRatings.FirstOrDefault(ar => ar.Category == 2);
-
-                var selectedRating = esrbRating ?? pegiRating ?? knownRatings.FirstOrDefault();
-                if (selectedRating != null)
-                {
-                    game.Certification = $"{selectedRating.GetRatingOrganization()}-{selectedRating.GetRatingName()}";
-                }
-            }
-
-            // Status
-            game.Status = MapStatus(resource.Status);
-
-            return game;
-        }
-
-        private GameCollection MapCollection(IgdbCollectionResource resource)
-        {
-            return new GameCollection
-            {
-                IgdbId = resource.Id,
-                Title = resource.Name,
-                CleanTitle = resource.Name.CleanGameTitle(),
-                SortTitle = Parser.Parser.NormalizeTitle(resource.Name),
-                Games = resource.Games?.Select(g => MapGame(g)).ToList() ?? new List<GameMetadata>()
-            };
-        }
-
-        private GameStatusType MapStatus(int? igdbStatus)
-        {
-            // IGDB Status: 0=Released, 2=Alpha, 3=Beta, 4=Early Access, 5=Offline, 6=Cancelled, 7=Rumored, 8=Delisted
-            return igdbStatus switch
-            {
-                0 => GameStatusType.Released,
-                2 => GameStatusType.EarlyAccess,
-                3 => GameStatusType.EarlyAccess,
-                4 => GameStatusType.EarlyAccess,
-                5 => GameStatusType.Released,
-                6 => GameStatusType.Deleted,
-                7 => GameStatusType.Announced,
-                8 => GameStatusType.Released,
-                _ => GameStatusType.Announced
-            };
         }
 
         private string EscapeQuery(string input)
