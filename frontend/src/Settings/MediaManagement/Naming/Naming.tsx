@@ -22,7 +22,11 @@ import createSettingsSectionSelector from 'Store/Selectors/createSettingsSection
 import { InputChanged } from 'typings/inputs';
 import NamingConfig from 'typings/Settings/NamingConfig';
 import translate from 'Utilities/String/translate';
+import ComponentFormatFields, {
+  FormatComponent,
+} from './ComponentFormatFields';
 import NamingModal from './NamingModal';
+import RenameProfileField from './RenameProfileField';
 import styles from './Naming.css';
 
 const SECTION = 'naming';
@@ -50,7 +54,7 @@ interface NamingModalOptions {
     | 'dlcFileFormat'
   >;
   game?: boolean;
-  component?: 'update' | 'dlc';
+  component?: FormatComponent;
   additional?: boolean;
 }
 
@@ -106,27 +110,19 @@ function Naming() {
     });
   }, [setNamingModalOpen, setNamingModalOptions]);
 
-  const onUpdateNamingModalOpenClick = useCallback(() => {
-    setNamingModalOpen();
+  const onComponentNamingModalOpenClick = useCallback(
+    (component: FormatComponent) => {
+      setNamingModalOpen();
 
-    setNamingModalOptions({
-      name: 'updateFileFormat',
-      game: true,
-      component: 'update',
-      additional: true,
-    });
-  }, [setNamingModalOpen, setNamingModalOptions]);
-
-  const onDlcNamingModalOpenClick = useCallback(() => {
-    setNamingModalOpen();
-
-    setNamingModalOptions({
-      name: 'dlcFileFormat',
-      game: true,
-      component: 'dlc',
-      additional: true,
-    });
-  }, [setNamingModalOpen, setNamingModalOptions]);
+      setNamingModalOptions({
+        name: `${component}FileFormat` as const,
+        game: true,
+        component,
+        additional: true,
+      });
+    },
+    [setNamingModalOpen, setNamingModalOptions]
+  );
 
   const onGameFolderNamingModalOpenClick = useCallback(() => {
     setNamingModalOpen();
@@ -137,10 +133,6 @@ function Naming() {
   }, [setNamingModalOpen, setNamingModalOptions]);
 
   const renameGames = hasSettings && settings.renameGames.value;
-  // The No-Intro and Ownfoil profiles name files from the catalog / title id,
-  // so the update and DLC formats only apply to the Gamarr profile.
-  const showComponentFormats =
-    renameGames && hasSettings && settings.renameProfile.value === 'gamarr';
   const replaceIllegalCharacters =
     hasSettings && settings.replaceIllegalCharacters.value;
 
@@ -156,26 +148,8 @@ function Naming() {
     },
   ];
 
-  const renameProfileOptions = [
-    { key: 'gamarr', value: translate('RenameProfileGamarr') },
-    {
-      key: 'noIntroPreserveById',
-      value: translate('RenameProfileNoIntroPreserveById'),
-    },
-    {
-      key: 'noIntroCanonical',
-      value: translate('RenameProfileNoIntroCanonical'),
-    },
-    {
-      key: 'switchOwnfoil',
-      value: translate('RenameProfileSwitchOwnfoil'),
-    },
-  ];
-
   const standardGameFormatHelpTexts = [];
   const standardGameFormatErrors = [];
-  const updateFileFormatHelpTexts = [translate('UpdateFileFormatHelpText')];
-  const dlcFileFormatHelpTexts = [translate('DlcFileFormatHelpText')];
   const gameFolderFormatHelpTexts = [];
   const gameFolderFormatErrors = [];
 
@@ -188,18 +162,6 @@ function Naming() {
       standardGameFormatErrors.push({
         message: translate('GameInvalidFormat'),
       });
-    }
-
-    if (examples.updateExample) {
-      updateFileFormatHelpTexts.push(
-        `${translate('Example')}: ${examples.updateExample}`
-      );
-    }
-
-    if (examples.dlcExample) {
-      dlcFileFormatHelpTexts.push(
-        `${translate('Example')}: ${examples.dlcExample}`
-      );
     }
 
     if (examples.gameFolderExample) {
@@ -235,18 +197,10 @@ function Naming() {
             />
           </FormGroup>
 
-          <FormGroup size={sizes.MEDIUM}>
-            <FormLabel>{translate('RenameProfile')}</FormLabel>
-
-            <FormInputGroup
-              type={inputTypes.SELECT}
-              name="renameProfile"
-              values={renameProfileOptions}
-              helpText={translate('RenameProfileHelpText')}
-              onChange={handleInputChange}
-              {...settings.renameProfile}
-            />
-          </FormGroup>
+          <RenameProfileField
+            renameProfile={settings.renameProfile}
+            onInputChange={handleInputChange}
+          />
 
           <FormGroup size={sizes.MEDIUM}>
             <FormLabel>{translate('ReplaceIllegalCharacters')}</FormLabel>
@@ -299,44 +253,15 @@ function Naming() {
             </FormGroup>
           ) : null}
 
-          {showComponentFormats ? (
-            <FormGroup size={sizes.LARGE}>
-              <FormLabel>{translate('UpdateFileFormat')}</FormLabel>
-
-              <FormInputGroup
-                inputClassName={styles.namingInput}
-                type={inputTypes.TEXT}
-                name="updateFileFormat"
-                buttons={
-                  <FormInputButton onPress={onUpdateNamingModalOpenClick}>
-                    ?
-                  </FormInputButton>
-                }
-                onChange={handleInputChange}
-                {...settings.updateFileFormat}
-                helpTexts={updateFileFormatHelpTexts}
-              />
-            </FormGroup>
-          ) : null}
-
-          {showComponentFormats ? (
-            <FormGroup size={sizes.LARGE}>
-              <FormLabel>{translate('DlcFileFormat')}</FormLabel>
-
-              <FormInputGroup
-                inputClassName={styles.namingInput}
-                type={inputTypes.TEXT}
-                name="dlcFileFormat"
-                buttons={
-                  <FormInputButton onPress={onDlcNamingModalOpenClick}>
-                    ?
-                  </FormInputButton>
-                }
-                onChange={handleInputChange}
-                {...settings.dlcFileFormat}
-                helpTexts={dlcFileFormatHelpTexts}
-              />
-            </FormGroup>
+          {/* The No-Intro and Ownfoil profiles name files from the catalog /
+              title id, so these only apply to the Gamarr profile. */}
+          {renameGames && settings.renameProfile.value === 'gamarr' ? (
+            <ComponentFormatFields
+              settings={settings}
+              examples={examplesPopulated ? examples : undefined}
+              onInputChange={handleInputChange}
+              onNamingModalPress={onComponentNamingModalOpenClick}
+            />
           ) : null}
 
           <FormGroup size={sizes.MEDIUM}>
