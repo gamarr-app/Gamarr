@@ -50,7 +50,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
                 return ComponentDiskCheck.EvaluateUpdate(subject, _componentService.GetByGame(subject.Game.Id), _mediaFileService.GetFilesByGame(subject.Game.Id), _logger);
             }
 
-            var file = subject.Game.GameFile;
+            var file = GameFileUnit.BaseFile(subject.Game, _mediaFileService);
 
             if (file == null)
             {

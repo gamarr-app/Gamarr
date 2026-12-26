@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NzbDrone.Common.Extensions;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Qualities;
 
@@ -80,6 +81,27 @@ namespace NzbDrone.Core.MediaFiles
         public static bool HasBaseOnDisk(IEnumerable<GameFile> files)
         {
             return files?.Any(IsBase) == true;
+        }
+
+        /// <summary>
+        /// The record a base release is compared with, or null when no base is
+        /// recorded. Game.GameFile is only the primary pointer, and can sit on an
+        /// update or DLC imported before any base.
+        /// </summary>
+        public static GameFile BaseFile(Game game, IMediaFileService mediaFileService)
+        {
+            var primary = game.GameFile;
+
+            if (primary == null || IsBase(primary))
+            {
+                return primary;
+            }
+
+            return mediaFileService.GetFilesByGame(game.Id)?
+                                   .Where(IsBase)
+                                   .OrderByDescending(f => f.IsFolder(game))
+                                   .ThenByDescending(f => f.Size)
+                                   .FirstOrDefault();
         }
 
         /// <summary>

@@ -2,6 +2,7 @@ using System;
 using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Qualities;
 
@@ -11,12 +12,14 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
     {
         private readonly UpgradableSpecification _upgradableSpecification;
         private readonly IConfigService _configService;
+        private readonly IMediaFileService _mediaFileService;
         private readonly Logger _logger;
 
-        public RepackSpecification(UpgradableSpecification upgradableSpecification, IConfigService configService, Logger logger)
+        public RepackSpecification(UpgradableSpecification upgradableSpecification, IConfigService configService, IMediaFileService mediaFileService, Logger logger)
         {
             _upgradableSpecification = upgradableSpecification;
             _configService = configService;
+            _mediaFileService = mediaFileService;
             _logger = logger;
         }
 
@@ -40,9 +43,9 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
 
             if (subject.Game.GameFileId != 0)
             {
-                var file = subject.Game.GameFile;
+                var file = GameFileUnit.BaseFile(subject.Game, _mediaFileService);
 
-                if (_upgradableSpecification.IsRevisionUpgrade(file.Quality, subject.ParsedGameInfo.Quality))
+                if (file != null && _upgradableSpecification.IsRevisionUpgrade(file.Quality, subject.ParsedGameInfo.Quality))
                 {
                     var releaseGroup = subject.ParsedGameInfo.ReleaseGroup;
                     var fileReleaseGroup = file.ReleaseGroup;

@@ -135,6 +135,28 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
             _upgradeDisk.IsSatisfiedBy(_parseResultSingle, new ReleaseDecisionInformation()).Accepted.Should().BeFalse();
         }
 
+        // The primary pointer can sit on a DLC imported before the base
+        [TestCase("base.nsp", false)]
+        [TestCase(null, true)]
+        public void should_compare_a_base_release_with_the_base_file_not_the_dlc_primary(string baseFilePath, bool accepted)
+        {
+            _firstFile.RelativePath = "DLC/The Blood Price";
+            _firstFile.Quality = new QualityModel(Quality.Unknown);
+
+            var files = new List<GameFile> { _firstFile };
+
+            if (baseFilePath != null)
+            {
+                files.Add(new GameFile { RelativePath = baseFilePath, Quality = new QualityModel(Quality.GOG, new Revision(version: 2)) });
+            }
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Setup(m => m.GetFilesByGame(It.IsAny<int>()))
+                  .Returns(files);
+
+            _upgradeDisk.IsSatisfiedBy(_parseResultSingle, new ReleaseDecisionInformation()).Accepted.Should().Be(accepted);
+        }
+
         [Test]
         public void should_be_upgradable_if_only_game_is_upgradable()
         {

@@ -1,6 +1,7 @@
 using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.CustomFormats;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.DecisionEngine.Specifications
@@ -9,14 +10,17 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
     {
         private readonly UpgradableSpecification _upgradableSpecification;
         private readonly ICustomFormatCalculationService _formatService;
+        private readonly IMediaFileService _mediaFileService;
         private readonly Logger _logger;
 
         public UpgradeAllowedSpecification(UpgradableSpecification upgradableSpecification,
                                            ICustomFormatCalculationService formatService,
+                                           IMediaFileService mediaFileService,
                                            Logger logger)
         {
             _upgradableSpecification = upgradableSpecification;
             _formatService = formatService;
+            _mediaFileService = mediaFileService;
             _logger = logger;
         }
 
@@ -29,7 +33,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
 
             if (subject.Game.GameFileId != 0)
             {
-                var file = subject.Game.GameFile;
+                var file = GameFileUnit.BaseFile(subject.Game, _mediaFileService);
 
                 if (file == null)
                 {

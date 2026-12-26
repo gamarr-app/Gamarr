@@ -1,6 +1,7 @@
 using NLog;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.Download.Pending;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Profiles.Delay;
 using NzbDrone.Core.Qualities;
@@ -13,18 +14,21 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
         private readonly IUpgradableSpecification _qualityUpgradableSpecification;
         private readonly ICustomFormatCalculationService _formatService;
         private readonly IDelayProfileService _delayProfileService;
+        private readonly IMediaFileService _mediaFileService;
         private readonly Logger _logger;
 
         public DelaySpecification(IPendingReleaseService pendingReleaseService,
                                   IUpgradableSpecification qualityUpgradableSpecification,
                                   ICustomFormatCalculationService formatService,
                                   IDelayProfileService delayProfileService,
+                                  IMediaFileService mediaFileService,
                                   Logger logger)
         {
             _pendingReleaseService = pendingReleaseService;
             _qualityUpgradableSpecification = qualityUpgradableSpecification;
             _formatService = formatService;
             _delayProfileService = delayProfileService;
+            _mediaFileService = mediaFileService;
             _logger = logger;
         }
 
@@ -54,7 +58,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
 
             var qualityComparer = new QualityModelComparer(profile);
 
-            var file = subject.Game.GameFile;
+            var file = GameFileUnit.BaseFile(subject.Game, _mediaFileService);
 
             if (isPreferredProtocol && (subject.Game.GameFileId != 0 && file != null))
             {
@@ -67,7 +71,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
 
                 if (upgradeableRejectReason == UpgradeableRejectReason.None)
                 {
-                    var revisionUpgrade = _qualityUpgradableSpecification.IsRevisionUpgrade(subject.Game.GameFile.Quality, subject.ParsedGameInfo.Quality);
+                    var revisionUpgrade = _qualityUpgradableSpecification.IsRevisionUpgrade(file.Quality, subject.ParsedGameInfo.Quality);
 
                     if (revisionUpgrade)
                     {

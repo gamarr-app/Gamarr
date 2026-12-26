@@ -587,9 +587,15 @@ namespace NzbDrone.Core.Games
             // the importer carries still points at the deleted file. Trusting
             // the stale copy makes a plain replacement look like an alongside
             // import, leaving the game with no primary file at all.
-            var storedGameFileId = _gameRepository.Find(game.Id)?.GameFileId ?? game.GameFileId;
+            var stored = _gameRepository.Find(game.Id);
+            var storedGameFileId = stored?.GameFileId ?? game.GameFileId;
 
-            if (message.GameFile.IsFolder(game) || storedGameFileId == 0)
+            // An update or DLC imported before any base does not keep the pointer
+            var takesOverFromAddOn = stored?.GameFile != null &&
+                                     !GameFileUnit.IsBase(stored.GameFile) &&
+                                     GameFileUnit.IsBase(message.GameFile);
+
+            if (message.GameFile.IsFolder(game) || storedGameFileId == 0 || takesOverFromAddOn)
             {
                 game.GameFileId = message.GameFile.Id;
                 _gameRepository.Update(game);

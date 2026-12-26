@@ -29,12 +29,17 @@ namespace NzbDrone.Core.Test.GameTests.GameServiceTests
                   .Returns<Game>(g => g);
         }
 
-        private void GivenStoredGameFileId(int gameFileId)
+        private void GivenStoredGameFileId(int gameFileId, string relativePath = null)
         {
             var stored = Builder<Game>.CreateNew()
                                       .With(g => g.Id = _game.Id)
                                       .With(g => g.GameFileId = gameFileId)
                                       .Build();
+
+            if (relativePath != null)
+            {
+                stored.GameFile = new GameFile { Id = gameFileId, RelativePath = relativePath };
+            }
 
             Mocker.GetMock<IGameRepository>()
                   .Setup(s => s.Find(_game.Id))
@@ -72,6 +77,17 @@ namespace NzbDrone.Core.Test.GameTests.GameServiceTests
 
             _game.GameFileId.Should().Be(0);
             Mocker.GetMock<IGameRepository>().Verify(v => v.Update(It.IsAny<Game>()), Times.Never());
+        }
+
+        [Test]
+        public void should_hand_the_primary_from_a_dlc_to_the_first_base_file()
+        {
+            GivenStoredGameFileId(23, "DLC/The Blood Price");
+
+            Subject.Handle(GivenAddedFile(24, "base.nsp"));
+
+            _game.GameFileId.Should().Be(24);
+            Mocker.GetMock<IGameRepository>().Verify(v => v.Update(_game), Times.Once());
         }
 
         [Test]

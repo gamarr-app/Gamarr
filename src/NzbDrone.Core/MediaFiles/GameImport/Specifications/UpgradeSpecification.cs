@@ -63,11 +63,11 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
 
             if (localGame.Game.GameFileId > 0)
             {
-                var gameFile = localGame.Game.GameFile;
+                var gameFile = GameFileUnit.BaseFile(localGame.Game, _mediaFileService);
 
                 if (gameFile == null)
                 {
-                    _logger.Trace("Unable to get game file details from the DB. GameId: {0} GameFileId: {1}", localGame.Game.Id, localGame.Game.GameFileId);
+                    _logger.Trace("No base game file in the DB to compare with. GameId: {0} GameFileId: {1}", localGame.Game.Id, localGame.Game.GameFileId);
 
                     return ImportSpecDecision.Accept();
                 }
