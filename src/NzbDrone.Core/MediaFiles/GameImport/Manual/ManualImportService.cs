@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using NLog;
 using NzbDrone.Common.Disk;
-using NzbDrone.Common.Exceptions;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.CustomFormats;
@@ -12,7 +11,6 @@ using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.TrackedDownloads;
 using NzbDrone.Core.Languages;
 using NzbDrone.Core.MediaFiles.GameImport.Aggregation;
-using NzbDrone.Core.MediaFiles.GameImport.Specifications;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Games;
@@ -159,7 +157,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                 ? ReleaseGroupParser.ParseReleaseGroup(path)
                 : releaseGroup;
             var finalQuality = (quality?.Quality ?? Quality.Unknown) == Quality.Unknown ? QualityParser.ParseQuality(path) : quality;
-            var finalVersion = ParseManualVersion(version, path);
+            var finalVersion = ManualImportVersion.ParseManualVersion(version, path);
             var finalLanguages =
                 languages?.Count <= 1 && (languages?.SingleOrDefault() ?? Language.Unknown) == Language.Unknown
                     ? languageParse
@@ -285,7 +283,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                     // installer must not override the release's version).
                     if (decision.LocalGame.FileGameInfo.GameVersion?.HasValue != true)
                     {
-                        decision.LocalGame.FileGameInfo.GameVersion = GetFolderVersion(baseFolder) ?? decision.LocalGame.FileGameInfo.GameVersion;
+                        decision.LocalGame.FileGameInfo.GameVersion = ManualImportVersion.GetFolderVersion(_diskProvider, baseFolder) ?? decision.LocalGame.FileGameInfo.GameVersion;
                     }
                 }
             }
@@ -397,39 +395,6 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
             return items;
         }
 
-        // A failed import whose cause is the user's own setup rather than a Gamarr
-        // bug: a marked environmental exception (root folder gone, recycle bin
-        // missing), an existing destination, or a disk the OS refused (read-only,
-        // full, permissions). Classified by type and errno, never by message.
-        private static bool IsEnvironmentalImportFailure(Exception exception)
-        {
-            return exception is IEnvironmentalException ||
-                   exception is DestinationAlreadyExistsException ||
-                   DiskErrors.IsEnvironmental(exception);
-        }
-
-        private ImportRejection GetGuardRejection(LocalGame localGame)
-        {
-            var guards = new IImportDecisionEngineSpecification[]
-            {
-                new PlatformMismatchSpecification(_logger),
-                new NotArchiveSpecification(_logger),
-                new NotUnfinishedDownloadSpecification(_diskProvider, _ignoredExtensionService, _logger)
-            };
-
-            foreach (var guard in guards)
-            {
-                var result = guard.IsSatisfiedBy(localGame, localGame.DownloadItem);
-
-                if (!result.Accepted)
-                {
-                    return new ImportRejection(result.Reason, result.Message);
-                }
-            }
-
-            return null;
-        }
-
         private bool SceneSource(Game game, string folder)
         {
             return !(game.Path.PathEquals(folder) || game.Path.IsParentPath(folder));
@@ -475,7 +440,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
             item.Size = GetItemSize(decision.LocalGame.Path);
             item.Languages = decision.LocalGame.Languages;
             item.ReleaseGroup = decision.LocalGame.ReleaseGroup;
-            item.Version = GetVersionString(decision.LocalGame);
+            item.Version = ManualImportVersion.GetVersionString(decision.LocalGame);
             item.Rejections = decision.Rejections;
             item.IndexerFlags = (int)decision.LocalGame.IndexerFlags;
 
@@ -523,17 +488,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
             var imported = new List<ImportResult>();
             var importedTrackedDownload = new List<ManuallyImportedFile>();
 
-            // Loose files picked for one game are the parts of one release (a
-            // .exe and its .bin files), not alternatives for each other: the
-            // first replaces the existing base like any base import, and the
-            // rest join it under their own names.
-            var looseFileCounts = message.Files
-                .Where(f => _diskProvider.FileExists(f.Path))
-                .Select(f => (f.GameId, f.Path))
-                .Distinct()
-                .GroupBy(f => f.GameId)
-                .ToDictionary(g => g.Key, g => g.Count());
-            var gamesWithImportedLead = new HashSet<int>();
+            var sets = new ManualImportSets(message.Files, _diskProvider.FileExists);
 
             for (var i = 0; i < message.Files.Count; i++)
             {
@@ -565,7 +520,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                 // user-chosen ?? item's own name (via ParseManualVersion) ??
                 // scan of files inside the folder. Computed once; GetFolderVersion
                 // walks the whole folder.
-                var finalVersion = ParseManualVersion(file.Version, file.Path) ?? GetFolderVersion(file.Path);
+                var finalVersion = ManualImportVersion.ParseManualVersion(file.Version, file.Path) ?? ManualImportVersion.GetFolderVersion(_diskProvider, file.Path);
                 fileGameInfo.GameVersion = finalVersion ?? fileGameInfo.GameVersion;
                 var existingFile = game.Path.IsParentPath(file.Path);
                 TrackedDownload trackedDownload = null;
@@ -624,7 +579,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                 // entry's base game (and, before #275, its Updates folder), and
                 // an archive that could not be inspected would be copied across
                 // verbatim.
-                var guardRejection = GetGuardRejection(localGame);
+                var guardRejection = ManualImportGuards.Check(localGame, _diskProvider, _ignoredExtensionService, _logger);
 
                 if (guardRejection != null)
                 {
@@ -637,7 +592,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                     continue;
                 }
 
-                localGame.SetRole = GetSetRole(localGame, file, existingFile, looseFileCounts, gamesWithImportedLead);
+                localGame.SetRole = sets.GetSetRole(localGame, file, existingFile);
 
                 // TODO: Cleanup non-tracked downloads
                 var importDecision = new ImportDecision(localGame);
@@ -662,45 +617,12 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                     });
                 }
 
-                // The set only has a lead once one actually landed; if it failed,
-                // the next file takes the lead instead of joining nothing.
-                if (localGame.SetRole == ImportSetRole.Lead && importedNow.Any(r => r.Result == ImportResultType.Imported))
-                {
-                    gamesWithImportedLead.Add(game.Id);
-                }
+                sets.Record(localGame, game.Id, importedNow);
             }
 
             _logger.ProgressTrace("Manually imported {0} files", imported.Count);
 
-            // A run where nothing was imported must not finish as a success:
-            // the UI closes the modal on completion and the user sees nothing
-            // happen (gamarr-app/Gamarr#276). Partial success stays a success.
-            if (imported.Count > 0 && imported.All(i => i.Result != ImportResultType.Imported))
-            {
-                var reasons = imported
-                    .SelectMany(i => i.Errors)
-                    .Distinct()
-                    .ToList();
-
-                var failureMessage = string.Format(
-                    "Manual import failed for {0} file(s): {1}",
-                    imported.Count,
-                    reasons.Any() ? string.Join("; ", reasons) : "see the log for details");
-
-                // Hand Sentry the first cause that points at a Gamarr bug so it
-                // gets a real stack. When every cause is the user's environment
-                // or a deliberate refusal, there is nothing for us to fix.
-                var bug = imported
-                    .Select(i => i.Exception)
-                    .FirstOrDefault(e => e != null && !IsEnvironmentalImportFailure(e));
-
-                if (bug != null)
-                {
-                    throw new CommandFailedException(failureMessage, bug);
-                }
-
-                throw new ManualImportRefusedException(failureMessage);
-            }
+            ManualImportOutcome.ThrowIfNothingImported(imported);
 
             foreach (var groupedTrackedDownload in importedTrackedDownload.GroupBy(i => i.TrackedDownload.DownloadItem.DownloadId).ToList())
             {
@@ -725,66 +647,6 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                     _eventAggregator.PublishEvent(new DownloadCompletedEvent(trackedDownload, importGame.Id));
                 }
             }
-        }
-
-        // Which part a loose file plays when several are imported for one game in
-        // one run. Only a plain base import takes part: folders import whole,
-        // files already inside the game folder are not moved, components land in
-        // their own subfolder and an archive entry is named from the archive.
-        private ImportSetRole GetSetRole(LocalGame localGame, ManualImportFile file, bool existingFile, Dictionary<int, int> looseFileCounts, HashSet<int> gamesWithImportedLead)
-        {
-            if (existingFile || localGame.IsComponentRelease || localGame.ArchiveInspection != null)
-            {
-                return ImportSetRole.None;
-            }
-
-            if (!looseFileCounts.TryGetValue(file.GameId, out var count) || count < 2)
-            {
-                return ImportSetRole.None;
-            }
-
-            return gamesWithImportedLead.Contains(file.GameId) ? ImportSetRole.Member : ImportSetRole.Lead;
-        }
-
-        private static string GetVersionString(LocalGame localGame)
-        {
-            var version = localGame.GameVersion;
-
-            if (version?.HasValue == true)
-            {
-                return version.ToString();
-            }
-
-            var filenameVersion = QualityParser.ParseGameVersion(Path.GetFileName(localGame.Path));
-
-            return filenameVersion.HasValue ? filenameVersion.ToString() : null;
-        }
-
-        private static GameVersion ParseManualVersion(string version, string path)
-        {
-            if (GameVersion.TryParse(version, out var parsedVersion))
-            {
-                return parsedVersion;
-            }
-
-            var filenameVersion = QualityParser.ParseGameVersion(Path.GetFileName(path));
-
-            return filenameVersion.HasValue ? filenameVersion : null;
-        }
-
-        private GameVersion GetFolderVersion(string path)
-        {
-            if (!_diskProvider.FolderExists(path))
-            {
-                return null;
-            }
-
-            // Ordered so the result doesn't depend on filesystem enumeration
-            // order when several files inside carry version tokens.
-            return _diskProvider.GetFiles(path, true)
-                .OrderBy(file => file, StringComparer.OrdinalIgnoreCase)
-                .Select(file => QualityParser.ParseGameVersion(Path.GetFileName(file)))
-                .FirstOrDefault(version => version.HasValue);
         }
     }
 }
