@@ -34,11 +34,6 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
         public SpecificationPriority Priority => SpecificationPriority.Default;
         public RejectionType Type => RejectionType.Permanent;
 
-        private static string StripNonAlphanumeric(string value)
-        {
-            return new string(value.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
-        }
-
         // The version of the update already applied to the game: an update
         // component's Key is the version string it was imported under
         // ("v4.0.1") and the file linked to it carries the parsed version.
@@ -115,10 +110,10 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
             {
                 var dlcFolders = (_mediaFileService.GetFilesByGame(subject.Game.Id) ?? new List<GameFile>())
                     .Where(GameFileUnit.IsDlc)
-                    .Select(f => StripNonAlphanumeric(f.RelativePath))
+                    .Select(f => ComponentSlot.StripNonAlphanumeric(f.RelativePath))
                     .ToList();
 
-                var cleanParsedTitle = StripNonAlphanumeric(subject.ParsedGameInfo.PrimaryGameTitle);
+                var cleanParsedTitle = ComponentSlot.StripNonAlphanumeric(subject.ParsedGameInfo.PrimaryGameTitle);
 
                 if (cleanParsedTitle.IsNotNullOrWhiteSpace() && dlcFolders.Any(f => f.Contains(cleanParsedTitle)))
                 {

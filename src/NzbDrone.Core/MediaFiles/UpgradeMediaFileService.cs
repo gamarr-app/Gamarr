@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 using System.Linq;
 using NLog;
@@ -82,9 +81,7 @@ namespace NzbDrone.Core.MediaFiles
             // masquerading as the base game.
             if (localGame.IsComponentRelease)
             {
-                localGame.ImportSubfolder = contentType.OccupiesDlcSlot()
-                    ? Path.Combine("DLC", GetDlcFolderName(localGame))
-                    : Path.Combine("Updates", GetUpdateFolderName(localGame));
+                localGame.ImportSubfolder = ComponentSlot.GetImportSubfolder(localGame);
 
                 _logger.Debug("Importing {0} release alongside existing game into {1}", contentType, localGame.ImportSubfolder);
 
@@ -236,27 +233,6 @@ namespace NzbDrone.Core.MediaFiles
             }
 
             return false;
-        }
-
-        private static string GetUpdateFolderName(LocalGame localGame)
-        {
-            var version = localGame.GameVersion;
-
-            if (version?.HasValue == true)
-            {
-                return GameFileUnit.VersionFolderName(version);
-            }
-
-            return "v-unknown-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
-        }
-
-        private static string GetDlcFolderName(LocalGame localGame)
-        {
-            // The release's own folder/file name is the most honest identifier
-            // for a DLC until metadata-driven DLC components exist (#149).
-            var name = Path.GetFileName(localGame.Path?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) ?? string.Empty);
-
-            return name.IsNotNullOrWhiteSpace() ? name : "dlc-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
         }
     }
 }

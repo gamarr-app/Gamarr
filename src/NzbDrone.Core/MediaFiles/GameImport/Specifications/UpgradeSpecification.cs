@@ -1,6 +1,4 @@
 using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Instrumentation;
@@ -56,7 +54,11 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
             // and UpdateOnly branches in UpgradeDiskSpecification (#203).
             if (localGame.IsComponentRelease)
             {
-                return EvaluateComponentRelease(localGame, qualityComparer, downloadPropersAndRepacks);
+                var installed = ComponentSlot.FindInstalledFile(localGame,
+                    _mediaFileService.GetFilesByGame(localGame.Game.Id),
+                    () => _componentService.GetByGame(localGame.Game.Id));
+
+                return ComponentUpgrade.Evaluate(localGame, installed, qualityComparer, downloadPropersAndRepacks, _logger);
             }
 
             if (localGame.Game.GameFileId > 0)
@@ -145,138 +147,6 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
             }
 
             return ImportSpecDecision.Accept();
-        }
-
-        private ImportSpecDecision EvaluateComponentRelease(LocalGame localGame, QualityModelComparer qualityComparer, ProperDownloadTypes downloadPropersAndRepacks)
-        {
-            var isDlc = localGame.ContentType.OccupiesDlcSlot();
-            var componentType = isDlc ? GameComponentType.Dlc : GameComponentType.Update;
-
-            var installed = isDlc
-                ? GetInstalledDlcFile(localGame)
-                : GetInstalledUpdateFile(localGame);
-
-            // Nothing in the slot yet, so there is nothing to upgrade and
-            // nothing to compare against. A bundle lands once and
-            // GameComponentService links it to every slot it covers on the
-            // GameFileAddedEvent that follows.
-            if (installed == null)
-            {
-                _logger.Debug("No {0} component on disk matches {1}, accepting", componentType, CleanseLogMessage.SanitizeLogParam(localGame.Path));
-
-                return ImportSpecDecision.Accept();
-            }
-
-            var qualityCompare = qualityComparer.Compare(localGame.Quality.Quality, installed.Quality.Quality);
-
-            if (qualityCompare < 0)
-            {
-                _logger.Debug("This file isn't a quality upgrade for the installed {0} component. Existing quality: {1}. New Quality {2}. Skipping {3}",
-                    componentType,
-                    CleanseLogMessage.SanitizeLogParam(installed.Quality.Quality?.ToString()),
-                    CleanseLogMessage.SanitizeLogParam(localGame.Quality.Quality?.ToString()),
-                    CleanseLogMessage.SanitizeLogParam(localGame.Path));
-
-                return ImportSpecDecision.Reject(ImportRejectionReason.NotQualityUpgrade, "Not an upgrade for the existing {0} component. Existing quality: {1}. New Quality {2}.", componentType, installed.Quality.Quality, localGame.Quality.Quality);
-            }
-
-            if (qualityCompare == 0 &&
-                downloadPropersAndRepacks != ProperDownloadTypes.DoNotPrefer &&
-                localGame.Quality.Revision.CompareTo(installed.Quality.Revision) < 0)
-            {
-                _logger.Debug("This file isn't a quality revision upgrade for the installed {0} component. Skipping {1}", componentType, CleanseLogMessage.SanitizeLogParam(localGame.Path));
-
-                return ImportSpecDecision.Reject(ImportRejectionReason.NotRevisionUpgrade, "Not a quality revision upgrade for the existing {0} component", componentType);
-            }
-
-            return ImportSpecDecision.Accept();
-        }
-
-        /// <summary>
-        /// The DLC file already imported for the DLC this release carries — not
-        /// the base game file. DLC imports land in "DLC/&lt;release name&gt;"
-        /// (UpgradeMediaFileService) and are linked to their component slot by
-        /// GameComponentService on import, so match the slot first and fall back
-        /// to the subfolder name for files an older database never linked.
-        /// </summary>
-        private GameFile GetInstalledDlcFile(LocalGame localGame)
-        {
-            var files = GetComponentFiles(localGame.Game.Id, GameFileUnit.DlcFolder);
-
-            if (!files.Any())
-            {
-                return null;
-            }
-
-            var releaseName = GetReleaseName(localGame);
-
-            var matchingSlotIds = (_componentService.GetByGame(localGame.Game.Id) ?? new List<GameComponent>())
-                .Where(c => c.Id > 0 &&
-                            c.ComponentType == GameComponentType.Dlc &&
-                            GameComponentMatcher.DlcNamesMatch(releaseName, c.Title, localGame.Game.Title))
-                .Select(c => c.Id)
-                .ToHashSet();
-
-            return files.FirstOrDefault(f => matchingSlotIds.Contains(f.ComponentId)) ??
-                   files.FirstOrDefault(f => SubfolderMatches(f.RelativePath, GameFileUnit.DlcFolder, releaseName));
-        }
-
-        /// <summary>
-        /// The update file already imported for the same version. Update imports
-        /// are keyed by their version ("Updates/v1.5"), so a different version is
-        /// a different slot and has nothing on disk to upgrade.
-        /// </summary>
-        private GameFile GetInstalledUpdateFile(LocalGame localGame)
-        {
-            var files = GetComponentFiles(localGame.Game.Id, GameFileUnit.UpdatesFolder);
-
-            if (!files.Any())
-            {
-                return null;
-            }
-
-            var newVersion = localGame.GameVersion;
-
-            // An unversioned update release can't be tied to a version slot, so
-            // the folder name is the only identifier it has.
-            if (newVersion?.HasValue != true)
-            {
-                return files.FirstOrDefault(f => SubfolderMatches(f.RelativePath, GameFileUnit.UpdatesFolder, GetReleaseName(localGame)));
-            }
-
-            return files.FirstOrDefault(f => f.GameVersion?.HasValue == true && f.GameVersion.CompareTo(newVersion) == 0) ??
-                   files.FirstOrDefault(f => GameVersion.Parse(GameFileUnit.GetUnitName(f.RelativePath, GameFileUnit.UpdatesFolder)).CompareTo(newVersion) == 0);
-        }
-
-        private List<GameFile> GetComponentFiles(int gameId, string folder)
-        {
-            return (_mediaFileService.GetFilesByGame(gameId) ?? new List<GameFile>())
-                .Where(f => f.Quality != null && GameFileUnit.GetUnitName(f.RelativePath, folder).IsNotNullOrWhiteSpace())
-                .ToList();
-        }
-
-        // The release's own folder/file name, which is exactly what the mover
-        // uses to name the component subfolder.
-        private static string GetReleaseName(LocalGame localGame)
-        {
-            var name = Path.GetFileName(localGame.Path?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) ?? string.Empty);
-
-            return name.IsNotNullOrWhiteSpace() ? name : localGame.FileGameInfo?.ReleaseTitle;
-        }
-
-        private static bool SubfolderMatches(string relativePath, string folder, string releaseName)
-        {
-            var subfolder = StripNonAlphanumeric(GameFileUnit.GetUnitName(relativePath, folder));
-            var clean = StripNonAlphanumeric(releaseName);
-
-            return subfolder.IsNotNullOrWhiteSpace() &&
-                   clean.IsNotNullOrWhiteSpace() &&
-                   (subfolder.Contains(clean) || clean.Contains(subfolder));
-        }
-
-        private static string StripNonAlphanumeric(string value)
-        {
-            return new string((value ?? string.Empty).Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
         }
     }
 }
