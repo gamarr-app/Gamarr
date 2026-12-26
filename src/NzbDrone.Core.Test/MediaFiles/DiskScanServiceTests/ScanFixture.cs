@@ -958,6 +958,124 @@ namespace NzbDrone.Core.Test.MediaFiles.DiskScanServiceTests
                   .Verify(v => v.Add(It.IsAny<GameFile>()), Times.Never());
         }
 
+        private void GivenComponents(params (int Id, NzbDrone.Core.Games.Components.GameComponentType Type)[] slots)
+        {
+            Mocker.GetMock<NzbDrone.Core.Games.Components.IGameComponentRepository>()
+                  .Setup(s => s.GetByGame(It.IsAny<int>()))
+                  .Returns(slots.Select(c => new NzbDrone.Core.Games.Components.GameComponent
+                  {
+                      Id = c.Id,
+                      ComponentType = c.Type,
+                      Key = $"import:{c.Id}"
+                  }).ToList());
+        }
+
+        [Test]
+        public void should_keep_the_dlc_records_beside_a_dumped_game()
+        {
+            GivenGameFolder();
+            GivenPlatform(PlatformFamily.SonyPS5);
+            GivenFilesWithSizes(
+                ("eboot.bin", 10L),
+                ("data-1.bin", 2000L),
+                ("DLC/extra.bin", 100L),
+                ("addon.pkg", 50L));
+            GivenComponents(
+                (5, NzbDrone.Core.Games.Components.GameComponentType.Base),
+                (7, NzbDrone.Core.Games.Components.GameComponentType.Dlc));
+
+            _game.GameFileId = 1;
+
+            // The base records are linked to the base slot; one DLC record is told
+            // by its folder, the other by its slot.
+            GivenExistingFiles(
+                new GameFile { Id = 1, GameId = _game.Id, RelativePath = "eboot.bin", Size = 10, ComponentId = 5 },
+                new GameFile { Id = 2, GameId = _game.Id, RelativePath = "data-1.bin", Size = 2000, ComponentId = 5 },
+                new GameFile { Id = 3, GameId = _game.Id, RelativePath = "DLC/extra.bin", Size = 100 },
+                new GameFile { Id = 4, GameId = _game.Id, RelativePath = "addon.pkg", Size = 50, ComponentId = 7 });
+
+            Subject.Scan(_game);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Delete(It.Is<GameFile>(f => f.Id == 2), DeleteMediaFileReason.NoLinkedEpisodes), Times.Once());
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Delete(It.Is<GameFile>(f => f.Id != 2), It.IsAny<DeleteMediaFileReason>()), Times.Never());
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Update(It.Is<GameFile>(f => f.Id == 1 && f.RelativePath == "Game")), Times.Once());
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Update(It.Is<GameFile>(f => f.Id != 1)), Times.Never());
+        }
+
+        [Test]
+        public void should_point_a_dumped_game_back_at_its_base_record_from_a_component()
+        {
+            GivenGameFolder();
+            GivenPlatform(PlatformFamily.SonyPS5);
+            GivenFilesWithSizes(
+                ("eboot.bin", 10L),
+                ("DLC/extra.bin", 100L));
+
+            _game.GameFileId = 3;
+
+            GivenExistingFiles(
+                new GameFile { Id = 1, GameId = _game.Id, RelativePath = "eboot.bin", Size = 10 },
+                new GameFile { Id = 3, GameId = _game.Id, RelativePath = "DLC/extra.bin", Size = 100 });
+
+            Subject.Scan(_game);
+
+            Mocker.GetMock<IGameService>()
+                  .Verify(v => v.UpdateGame(It.Is<Game>(g => g.GameFileId == 1)), Times.Once());
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Delete(It.IsAny<GameFile>(), It.IsAny<DeleteMediaFileReason>()), Times.Never());
+        }
+
+        [Test]
+        public void should_add_a_folder_record_for_a_dumped_game_that_only_has_component_records()
+        {
+            GivenGameFolder();
+            GivenPlatform(PlatformFamily.SonyPS5);
+            GivenFilesWithSizes(
+                ("eboot.bin", 10L),
+                ("DLC/extra.bin", 100L));
+
+            GivenExistingFiles(
+                new GameFile { Id = 3, GameId = _game.Id, RelativePath = "DLC/extra.bin", Size = 100 });
+
+            Subject.Scan(_game);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.Is<GameFile>(f => f.RelativePath == "Game")), Times.Once());
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Delete(It.IsAny<GameFile>(), It.IsAny<DeleteMediaFileReason>()), Times.Never());
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Update(It.IsAny<GameFile>()), Times.Never());
+        }
+
+        [TestCase("DLC/Pack/sce_sys/param.json")]
+        [TestCase("Updates/1.04/eboot.bin")]
+        public void should_not_take_a_component_for_a_dumped_base_game(string marker)
+        {
+            GivenGameFolder();
+            GivenPlatform(PlatformFamily.SonyPS5);
+            GivenFilesWithSizes(
+                ("game.iso", 500L),
+                (marker, 10L));
+
+            Subject.Scan(_game);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.Is<GameFile>(f => f.RelativePath == "game.iso")), Times.Once());
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.Is<GameFile>(f => f.RelativePath == "Game")), Times.Never());
+        }
+
         [Test]
         public void should_not_destroy_existing_file_record_on_console_rescan()
         {

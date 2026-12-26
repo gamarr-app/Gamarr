@@ -195,7 +195,7 @@ namespace NzbDrone.Core.MediaFiles
                     .Except(vanishedSubfolderUnits)
                     .ToList();
 
-                var holdsFileSet = ShouldTrackPerFile(game) && HoldsFileSet(game, filesInFolder, subfolderUnits);
+                var holdsFileSet = ShouldTrackPerFile(game) && HoldsFileSet(game, filesInFolder);
 
                 if (holdsFileSet)
                 {
@@ -350,31 +350,50 @@ namespace NzbDrone.Core.MediaFiles
         // A dumped console folder (an archive extracted whole, or a release that
         // came as a folder) or a disc set in tracks. Tracked per file, its
         // eboot.bin would stand for the whole game, and replacing or deleting the
-        // game would touch that one file.
-        private bool HoldsFileSet(Game game, IEnumerable<string> files, List<GameFile> subfolderUnits)
+        // game would touch that one file. Only the base game's files count: what is
+        // under Updates/ or DLC/ says nothing about it, tracked yet or not.
+        private bool HoldsFileSet(Game game, IEnumerable<string> files)
         {
             return GamePlatform.ShipsAsFileSet(game.Platform) &&
                    GameFileSet.IsOneGame(FilterPaths(game.Path, files)
                        .Select(f => game.Path.GetRelativePath(f))
-                       .Where(f => !IsUnderSubfolderUnit(subfolderUnits, f)));
+                       .Where(f => GameFileUnit.IsBase(new GameFile { RelativePath = f })));
         }
 
         // Records naming single files of a dumped game (an earlier per-file scan)
-        // become the one folder record. The primary one is kept, and the rest are
-        // removed from the database only: their files are parts of the game, so
-        // nothing may be recycled along with them.
+        // become the one folder record, and the game's primary file. The others
+        // are removed from the database only: their files are parts of the game,
+        // so nothing may be recycled along with them. Update, DLC and other add-on
+        // records stay as they are and are not returned.
         private List<GameFile> CollapseIntoFolderRecord(Game game, List<GameFile> records)
         {
-            var kept = records.OrderByDescending(f => f.Id == game.GameFileId)
-                .ThenByDescending(f => f.IsFolder(game))
-                .FirstOrDefault();
+            // The caller's copy can predate a scan this one waited for.
+            game.GameFileId = _gameService.FindGame(game.Id)?.GameFileId ?? game.GameFileId;
 
-            if (kept == null)
+            // A base file is linked to a slot too: the base one, or the No-Intro
+            // retail release it was matched to.
+            var addOnSlots = _componentRepository.GetByGame(game.Id)
+                .Where(c => c.ComponentType != Games.Components.GameComponentType.Base &&
+                            c.ComponentType != Games.Components.GameComponentType.NoIntroRetailRom)
+                .Select(c => c.Id)
+                .ToHashSet();
+
+            // The one the game points at goes first, so it is never deleted: that
+            // would detach the game from it, and can unmonitor the game.
+            var baseRecords = records
+                .Where(f => GameFileUnit.IsBase(f) && (f.IsFolder(game) || !addOnSlots.Contains(f.ComponentId)))
+                .OrderByDescending(f => f.Id == game.GameFileId)
+                .ThenByDescending(f => f.IsFolder(game))
+                .ToList();
+
+            if (baseRecords.Empty())
             {
-                return records;
+                return baseRecords;
             }
 
-            foreach (var other in records.Where(f => f != kept))
+            var kept = baseRecords[0];
+
+            foreach (var other in baseRecords.Skip(1))
             {
                 _logger.Debug("Removing record of a single file of {0}: {1}", game.Title, other.RelativePath);
                 _mediaFileService.Delete(other, DeleteMediaFileReason.NoLinkedEpisodes);
@@ -385,6 +404,13 @@ namespace NzbDrone.Core.MediaFiles
                 kept.RelativePath = game.GetFolderRelativePath();
                 kept.Size = _diskProvider.GetFolderSize(game.Path);
                 _mediaFileService.Update(kept);
+            }
+
+            if (game.GameFileId != kept.Id)
+            {
+                _logger.Debug("Pointing {0} at base file record [{1}] {2}", game.Title, kept.Id, kept.RelativePath);
+                game.GameFileId = kept.Id;
+                _gameService.UpdateGame(game);
             }
 
             return new List<GameFile> { kept };
