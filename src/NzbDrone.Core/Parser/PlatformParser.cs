@@ -231,6 +231,33 @@ namespace NzbDrone.Core.Parser
             @"[.\s](?<extension>" + string.Join("|", ConsoleExtensions.Keys.Select(e => e.TrimStart('.'))) + @")\s*$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+        // Checked in this order, most specific first, and the first that matches
+        // wins. One row gives both the family and the name shown for it, so the
+        // two cannot disagree.
+        private static readonly (Func<string, bool> Matches, PlatformFamily Family, string Name, string Message)[] NamedPlatforms =
+        {
+            (PlayStation5Regex.IsMatch, PlatformFamily.SonyPS5, "PS5", "Detected PS5 platform in title"),
+            (PlayStation4Regex.IsMatch, PlatformFamily.SonyPS4, "PS4", "Detected PS4 platform in title"),
+            (PlayStation3Regex.IsMatch, PlatformFamily.SonyPS3, "PS3", "Detected PS3 platform in title"),
+            (PSVitaRegex.IsMatch, PlatformFamily.SonyPSVita, "PS Vita", "Detected PS Vita platform in title"),
+            (PSPRegex.IsMatch, PlatformFamily.SonyPSP, "PSP", "Detected PSP platform in title"),
+            (XboxSeriesRegex.IsMatch, PlatformFamily.Xbox, "Xbox Series X", "Detected Xbox Series X/S platform in title"),
+            (XboxOneRegex.IsMatch, PlatformFamily.Xbox, "Xbox One", "Detected Xbox One platform in title"),
+            (Xbox360Regex.IsMatch, PlatformFamily.Xbox, "Xbox 360", "Detected Xbox 360 platform in title"),
+            (XboxRegex.IsMatch, PlatformFamily.Xbox, "Xbox", "Detected Xbox platform in title"),
+            (IsSwitch2, PlatformFamily.NintendoSwitch2, "Switch 2", "Detected Nintendo Switch 2 platform in title"),
+            (IsSwitch, PlatformFamily.NintendoSwitch, "Switch", "Detected Nintendo Switch platform in title"),
+            (WiiURegex.IsMatch, PlatformFamily.NintendoWiiU, "Wii U", "Detected Wii U platform in title"),
+            (WiiRegex.IsMatch, PlatformFamily.NintendoWii, "Wii", "Detected Wii platform in title"),
+            (Nintendo3DSRegex.IsMatch, PlatformFamily.Nintendo3DS, "3DS", "Detected Nintendo 3DS platform in title"),
+            (NintendoDSRegex.IsMatch, PlatformFamily.NintendoDS, "NDS", "Detected Nintendo DS platform in title"),
+            (NintendoGBARegex.IsMatch, PlatformFamily.NintendoGBA, "GBA", "Detected Game Boy Advance platform in title"),
+            (NintendoGBCRegex.IsMatch, PlatformFamily.NintendoGBC, "GBC", "Detected Game Boy Color platform in title"),
+            (NintendoGBRegex.IsMatch, PlatformFamily.NintendoGB, "GB", "Detected Game Boy platform in title"),
+            (MacRegex.IsMatch, PlatformFamily.Mac, "Mac", "Detected Mac platform in title"),
+            (LinuxRegex.IsMatch, PlatformFamily.Linux, "Linux", "Detected Linux platform in title")
+        };
+
         /// <summary>
         /// Parse platform from release title
         /// </summary>
@@ -264,9 +291,23 @@ namespace NzbDrone.Core.Parser
 
         private static PlatformFamily ParseTaggedPlatform(string title)
         {
+            var tag = FindPlatformTag(title);
+
+            if (tag.Message != null)
+            {
+                Logger.Trace(tag.Message);
+            }
+
+            return tag.Family;
+        }
+
+        // What the name's own tags say, or Unknown with no name when they say
+        // nothing.
+        private static (PlatformFamily Family, string Name, string Message) FindPlatformTag(string title)
+        {
             if (string.IsNullOrWhiteSpace(title))
             {
-                return PlatformFamily.Unknown;
+                return default;
             }
 
             // "Forza Horizon (homebrew port XBOX 360) for Nintendo Switch [NSP]" is
@@ -278,15 +319,15 @@ namespace NzbDrone.Core.Parser
 
             if (withoutPortNote != title)
             {
-                var target = ParseNamedPlatform(withoutPortNote);
+                var target = FindNamedPlatform(withoutPortNote);
 
-                if (target != PlatformFamily.Unknown)
+                if (target.Family != PlatformFamily.Unknown)
                 {
                     return target;
                 }
             }
 
-            return ParseNamedPlatform(title);
+            return FindNamedPlatform(title);
         }
 
         /// <summary>
@@ -307,136 +348,21 @@ namespace NzbDrone.Core.Parser
             return platform;
         }
 
-        private static PlatformFamily ParseNamedPlatform(string title)
+        private static (PlatformFamily Family, string Name, string Message) FindNamedPlatform(string title)
         {
-            // Check PlayStation platforms (most specific first)
-            if (ParsePlayStationConsoles(title).Count > 1)
+            var playStationConsoles = ParsePlayStationConsoles(title);
+
+            if (playStationConsoles.Count > 1)
             {
-                Logger.Trace("Detected more than one PlayStation console in title");
-                return PlatformFamily.PlayStation;
+                return (PlatformFamily.PlayStation, string.Join("/", playStationConsoles), "Detected more than one PlayStation console in title");
             }
 
-            if (PlayStation5Regex.IsMatch(title))
+            foreach (var platform in NamedPlatforms)
             {
-                Logger.Trace("Detected PS5 platform in title");
-                return PlatformFamily.SonyPS5;
-            }
-
-            if (PlayStation4Regex.IsMatch(title))
-            {
-                Logger.Trace("Detected PS4 platform in title");
-                return PlatformFamily.SonyPS4;
-            }
-
-            if (PlayStation3Regex.IsMatch(title))
-            {
-                Logger.Trace("Detected PS3 platform in title");
-                return PlatformFamily.SonyPS3;
-            }
-
-            if (PSVitaRegex.IsMatch(title))
-            {
-                Logger.Trace("Detected PS Vita platform in title");
-                return PlatformFamily.SonyPSVita;
-            }
-
-            if (PSPRegex.IsMatch(title))
-            {
-                Logger.Trace("Detected PSP platform in title");
-                return PlatformFamily.SonyPSP;
-            }
-
-            // Check Xbox platforms (most specific first)
-            if (XboxSeriesRegex.IsMatch(title))
-            {
-                Logger.Trace("Detected Xbox Series X/S platform in title");
-                return PlatformFamily.Xbox;
-            }
-
-            if (XboxOneRegex.IsMatch(title))
-            {
-                Logger.Trace("Detected Xbox One platform in title");
-                return PlatformFamily.Xbox;
-            }
-
-            if (Xbox360Regex.IsMatch(title))
-            {
-                Logger.Trace("Detected Xbox 360 platform in title");
-                return PlatformFamily.Xbox;
-            }
-
-            if (XboxRegex.IsMatch(title))
-            {
-                Logger.Trace("Detected Xbox platform in title");
-                return PlatformFamily.Xbox;
-            }
-
-            // Check Nintendo platforms (most specific first)
-            if (IsSwitch2(title))
-            {
-                Logger.Trace("Detected Nintendo Switch 2 platform in title");
-                return PlatformFamily.NintendoSwitch2;
-            }
-
-            if (IsSwitch(title))
-            {
-                Logger.Trace("Detected Nintendo Switch platform in title");
-                return PlatformFamily.NintendoSwitch;
-            }
-
-            if (WiiURegex.IsMatch(title))
-            {
-                Logger.Trace("Detected Wii U platform in title");
-                return PlatformFamily.NintendoWiiU;
-            }
-
-            if (WiiRegex.IsMatch(title))
-            {
-                Logger.Trace("Detected Wii platform in title");
-                return PlatformFamily.NintendoWii;
-            }
-
-            if (Nintendo3DSRegex.IsMatch(title))
-            {
-                Logger.Trace("Detected Nintendo 3DS platform in title");
-                return PlatformFamily.Nintendo3DS;
-            }
-
-            if (NintendoDSRegex.IsMatch(title))
-            {
-                Logger.Trace("Detected Nintendo DS platform in title");
-                return PlatformFamily.NintendoDS;
-            }
-
-            if (NintendoGBARegex.IsMatch(title))
-            {
-                Logger.Trace("Detected Game Boy Advance platform in title");
-                return PlatformFamily.NintendoGBA;
-            }
-
-            if (NintendoGBCRegex.IsMatch(title))
-            {
-                Logger.Trace("Detected Game Boy Color platform in title");
-                return PlatformFamily.NintendoGBC;
-            }
-
-            if (NintendoGBRegex.IsMatch(title))
-            {
-                Logger.Trace("Detected Game Boy platform in title");
-                return PlatformFamily.NintendoGB;
-            }
-
-            // Check Mac/Linux
-            if (MacRegex.IsMatch(title))
-            {
-                Logger.Trace("Detected Mac platform in title");
-                return PlatformFamily.Mac;
-            }
-
-            if (LinuxRegex.IsMatch(title))
-            {
-                Logger.Trace("Detected Linux platform in title");
-                return PlatformFamily.Linux;
+                if (platform.Matches(title))
+                {
+                    return (platform.Family, platform.Name, platform.Message);
+                }
             }
 
             // No platform token in the title - fall back to the file extension
@@ -444,14 +370,22 @@ namespace NzbDrone.Core.Parser
 
             if (extensionPlatform != PlatformFamily.Unknown)
             {
-                Logger.Trace("Detected {0} platform from file extension", extensionPlatform);
-                return extensionPlatform;
+                var extensionName = extensionPlatform switch
+                {
+                    PlatformFamily.NintendoSwitch2 => "Switch 2",
+                    PlatformFamily.NintendoSwitch => "Switch",
+                    PlatformFamily.NintendoWiiU => "Wii U",
+                    PlatformFamily.Nintendo3DS => "3DS",
+                    _ => null
+                };
+
+                return (extensionPlatform, extensionName, $"Detected {extensionPlatform} platform from file extension");
             }
 
             // Nothing said what this is for. Unknown means "any" downstream;
             // never guess PC here, which would let PC repacks satisfy a console
             // entry.
-            return PlatformFamily.Unknown;
+            return default;
         }
 
         /// <summary>
@@ -461,7 +395,7 @@ namespace NzbDrone.Core.Parser
         /// <returns>Platform string like "PS3", "Xbox 360", "Switch", etc.</returns>
         public static string ParsePlatformString(string title)
         {
-            var platform = ParseTaggedPlatformString(title);
+            var platform = FindPlatformTag(title).Name;
 
             if (platform != null || string.IsNullOrWhiteSpace(title))
             {
@@ -480,164 +414,12 @@ namespace NzbDrone.Core.Parser
         /// <returns>Platform string like "PS3", "Xbox 360", "Switch", "PC", etc.</returns>
         public static string ParsePlatformString(string title, string releaseGroup)
         {
-            return ParseTaggedPlatformString(title) ?? ParsePlatformStringFromReleaseGroup(releaseGroup);
+            return FindPlatformTag(title).Name ?? ParsePlatformStringFromReleaseGroup(releaseGroup);
         }
 
         private static string ParsePlatformStringFromReleaseGroup(string releaseGroup)
         {
             return ParsePlatformFromReleaseGroup(releaseGroup) == PlatformFamily.PC ? "PC" : null;
-        }
-
-        private static string ParseTaggedPlatformString(string title)
-        {
-            if (string.IsNullOrWhiteSpace(title))
-            {
-                return null;
-            }
-
-            // The target before the port note's source, as in ParsePlatform.
-            var withoutPortNote = ConsoleTitleParser.RemovePortNote(title);
-
-            if (withoutPortNote != title)
-            {
-                var target = ParseNamedPlatformString(withoutPortNote);
-
-                if (target != null)
-                {
-                    return target;
-                }
-            }
-
-            return ParseNamedPlatformString(title);
-        }
-
-        private static string ParseNamedPlatformString(string title)
-        {
-            // PlayStation
-            var playStationConsoles = ParsePlayStationConsoles(title);
-
-            if (playStationConsoles.Count > 1)
-            {
-                return string.Join("/", playStationConsoles);
-            }
-
-            if (PlayStation5Regex.IsMatch(title))
-            {
-                return "PS5";
-            }
-
-            if (PlayStation4Regex.IsMatch(title))
-            {
-                return "PS4";
-            }
-
-            if (PlayStation3Regex.IsMatch(title))
-            {
-                return "PS3";
-            }
-
-            if (PSVitaRegex.IsMatch(title))
-            {
-                return "PS Vita";
-            }
-
-            if (PSPRegex.IsMatch(title))
-            {
-                return "PSP";
-            }
-
-            // Xbox
-            if (XboxSeriesRegex.IsMatch(title))
-            {
-                return "Xbox Series X";
-            }
-
-            if (XboxOneRegex.IsMatch(title))
-            {
-                return "Xbox One";
-            }
-
-            if (Xbox360Regex.IsMatch(title))
-            {
-                return "Xbox 360";
-            }
-
-            if (XboxRegex.IsMatch(title))
-            {
-                return "Xbox";
-            }
-
-            // Nintendo
-            if (IsSwitch2(title))
-            {
-                return "Switch 2";
-            }
-
-            if (IsSwitch(title))
-            {
-                return "Switch";
-            }
-
-            if (WiiURegex.IsMatch(title))
-            {
-                return "Wii U";
-            }
-
-            if (WiiRegex.IsMatch(title))
-            {
-                return "Wii";
-            }
-
-            if (Nintendo3DSRegex.IsMatch(title))
-            {
-                return "3DS";
-            }
-
-            if (NintendoDSRegex.IsMatch(title))
-            {
-                return "NDS";
-            }
-
-            if (NintendoGBARegex.IsMatch(title))
-            {
-                return "GBA";
-            }
-
-            if (NintendoGBCRegex.IsMatch(title))
-            {
-                return "GBC";
-            }
-
-            if (NintendoGBRegex.IsMatch(title))
-            {
-                return "GB";
-            }
-
-            // Mac/Linux
-            if (MacRegex.IsMatch(title))
-            {
-                return "Mac";
-            }
-
-            if (LinuxRegex.IsMatch(title))
-            {
-                return "Linux";
-            }
-
-            // Console dump extension, same fallback as ParsePlatform
-            switch (ParsePlatformFromExtension(title))
-            {
-                case PlatformFamily.NintendoSwitch2:
-                    return "Switch 2";
-                case PlatformFamily.NintendoSwitch:
-                    return "Switch";
-                case PlatformFamily.NintendoWiiU:
-                    return "Wii U";
-                case PlatformFamily.Nintendo3DS:
-                    return "3DS";
-            }
-
-            return null;
         }
 
         // Which of PS3, PS4 and PS5 a release names, oldest first. One naming
