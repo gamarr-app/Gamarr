@@ -270,6 +270,16 @@ namespace NzbDrone.Core.RomCatalog
             return new FileCheck(result, null);
         }
 
-        private sealed record FileCheck(NoIntroVerificationResult Result, int? EntryId);
+        private sealed class FileCheck
+        {
+            public FileCheck(NoIntroVerificationResult result, int? entryId)
+            {
+                Result = result;
+                EntryId = entryId;
+            }
+
+            public NoIntroVerificationResult Result { get; }
+            public int? EntryId { get; }
+        }
     }
 }

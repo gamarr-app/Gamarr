@@ -271,6 +271,9 @@ namespace NzbDrone.Core.Test.RomCatalog
             GivenEntry("Good (USA).gba", Bytes(1));
             GivenFile("Good (USA).gba", Bytes(1));
 
+            // Building the subject looks for config.xml, which is not the report's doing.
+            Mocker.GetMock<IDiskProvider>().Invocations.Clear();
+
             var report = Subject.GetReport();
 
             report.HasCatalogs.Should().BeTrue();
