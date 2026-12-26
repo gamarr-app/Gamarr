@@ -2,12 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
-using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NzbDrone.Core.ImportLists.Exceptions;
 using NzbDrone.Core.ImportLists.Gog;
-using NzbDrone.Core.ImportLists.ImportListGames;
 
 namespace NzbDrone.Core.ImportLists.GogWishlist
 {
@@ -17,22 +15,11 @@ namespace NzbDrone.Core.ImportLists.GogWishlist
     /// products array with id, title and releaseDate. Private or nonexistent
     /// profiles return HTTP 404.
     /// </summary>
-    public class GogWishlistParser : IParseImportListResponse
+    public class GogWishlistParser : GogProductParser
     {
         private const string GogDataMarker = "var gogData = ";
 
-        public IList<ImportListGame> ParseResponse(ImportListResponse importListResponse)
-        {
-            return ParseProducts(importListResponse)
-                .Select(p => new ImportListGame
-                {
-                    Title = p.Title,
-                    Year = p.Year
-                })
-                .ToList();
-        }
-
-        public IList<GogProduct> ParseProducts(ImportListResponse importListResponse)
+        public override IList<GogProduct> ParseProducts(ImportListResponse importListResponse)
         {
             var statusCode = importListResponse.HttpResponse.StatusCode;
 
@@ -64,12 +51,7 @@ namespace NzbDrone.Core.ImportLists.GogWishlist
                 return new List<GogProduct>();
             }
 
-            // GOG clamps out-of-range page numbers to the last page instead of
-            // returning an empty list; treat a mismatched page as empty so the
-            // paging loop terminates and items aren't duplicated.
-            var requestedPage = GetRequestedPage(importListResponse);
-
-            if (requestedPage > 0 && data.Page > 0 && data.Page != requestedPage)
+            if (IsClampedPage(importListResponse, data.Page))
             {
                 return new List<GogProduct>();
             }
@@ -89,13 +71,6 @@ namespace NzbDrone.Core.ImportLists.GogWishlist
                     }
                     : new GogProduct())
                 .ToList();
-        }
-
-        private static int GetRequestedPage(ImportListResponse importListResponse)
-        {
-            var match = Regex.Match(importListResponse.HttpRequest.Url.FullUri, @"[?&]page=(\d+)");
-
-            return match.Success ? int.Parse(match.Groups[1].Value) : 0;
         }
 
         private static int GetYear(JToken releaseDate)

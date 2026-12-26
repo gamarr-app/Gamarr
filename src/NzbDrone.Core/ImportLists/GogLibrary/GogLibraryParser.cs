@@ -1,11 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
-using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using NzbDrone.Core.ImportLists.Exceptions;
 using NzbDrone.Core.ImportLists.Gog;
-using NzbDrone.Core.ImportLists.ImportListGames;
 
 namespace NzbDrone.Core.ImportLists.GogLibrary
 {
@@ -15,20 +13,9 @@ namespace NzbDrone.Core.ImportLists.GogLibrary
     /// document of owned games. Private profiles return HTTP 403, nonexistent
     /// profiles return HTTP 404.
     /// </summary>
-    public class GogLibraryParser : IParseImportListResponse
+    public class GogLibraryParser : GogProductParser
     {
-        public IList<ImportListGame> ParseResponse(ImportListResponse importListResponse)
-        {
-            return ParseProducts(importListResponse)
-                .Select(p => new ImportListGame
-                {
-                    Title = p.Title,
-                    Year = p.Year
-                })
-                .ToList();
-        }
-
-        public IList<GogProduct> ParseProducts(ImportListResponse importListResponse)
+        public override IList<GogProduct> ParseProducts(ImportListResponse importListResponse)
         {
             var statusCode = importListResponse.HttpResponse.StatusCode;
 
@@ -58,10 +45,7 @@ namespace NzbDrone.Core.ImportLists.GogLibrary
                 return new List<GogProduct>();
             }
 
-            // Guard against page-number clamping duplicating the last page.
-            var requestedPage = GetRequestedPage(importListResponse);
-
-            if (requestedPage > 0 && data.Page > 0 && data.Page != requestedPage)
+            if (IsClampedPage(importListResponse, data.Page))
             {
                 return new List<GogProduct>();
             }
@@ -79,13 +63,6 @@ namespace NzbDrone.Core.ImportLists.GogLibrary
                     }
                     : new GogProduct())
                 .ToList();
-        }
-
-        private static int GetRequestedPage(ImportListResponse importListResponse)
-        {
-            var match = Regex.Match(importListResponse.HttpRequest.Url.FullUri, @"[?&]page=(\d+)");
-
-            return match.Success ? int.Parse(match.Groups[1].Value) : 0;
         }
     }
 
