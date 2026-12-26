@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NzbDrone.Common.Extensions;
@@ -11,7 +12,7 @@ namespace NzbDrone.Core.MediaFiles
     /// under "Updates/&lt;version&gt;" and DLC under "DLC/&lt;name&gt;"; a
     /// folder-granularity release is the game folder itself and has an empty
     /// RelativePath, so anything that is neither an update nor a DLC is the
-    /// base game.
+    /// base game. The two folder names are matched in any case.
     ///
     /// This used to be reimplemented in every caller that needed it, which is
     /// how "is the base game on disk?" ended up being answered by the game's
@@ -39,6 +40,17 @@ namespace NzbDrone.Core.MediaFiles
         }
 
         /// <summary>
+        /// True for the two folders updates and DLC are kept in. A disk that
+        /// ignores case holds only one "updates"/"Updates", and on one that
+        /// does not, keeping the user's "updates" beats deleting it.
+        /// </summary>
+        public static bool IsUnitFolderName(string name)
+        {
+            return UpdatesFolder.Equals(name, StringComparison.OrdinalIgnoreCase) ||
+                   DlcFolder.Equals(name, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
         /// The name of the update or DLC unit a path belongs to: its first
         /// segment under <paramref name="folder"/> (<see cref="UpdatesFolder"/>
         /// or <see cref="DlcFolder"/>), or empty when the path is not under that
@@ -55,7 +67,7 @@ namespace NzbDrone.Core.MediaFiles
             var prefix = folder + "/";
             var normalized = relativePath.Replace('\\', '/');
 
-            return normalized.StartsWith(prefix) ? normalized.Substring(prefix.Length).Split('/')[0] : string.Empty;
+            return normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? normalized.Substring(prefix.Length).Split('/')[0] : string.Empty;
         }
 
         /// <summary>
@@ -98,13 +110,14 @@ namespace NzbDrone.Core.MediaFiles
         /// SQL twin of <see cref="IsBase"/> for a GameFiles row aliased
         /// <paramref name="alias"/>: not under "Updates/" or "DLC/", with an
         /// empty or NULL RelativePath (folder-granularity release) still base.
-        /// Keep in step with the C# classification above.
+        /// Keep in step with the C# classification above. Lowercased because
+        /// LIKE ignores case on SQLite but not on PostgreSQL.
         /// </summary>
         public static string BaseFileSqlPredicate(string alias)
         {
-            var path = $"COALESCE(REPLACE(\"{alias}\".\"RelativePath\", '\\', '/'), '')";
+            var path = $"LOWER(COALESCE(REPLACE(\"{alias}\".\"RelativePath\", '\\', '/'), ''))";
 
-            return $"({path} NOT LIKE 'Updates/%' AND {path} NOT LIKE 'DLC/%')";
+            return $"({path} NOT LIKE 'updates/%' AND {path} NOT LIKE 'dlc/%')";
         }
 
         /// <summary>
@@ -130,7 +143,7 @@ namespace NzbDrone.Core.MediaFiles
         private static bool HasPrefix(GameFile file, string prefix)
         {
             return file?.RelativePath.IsNotNullOrWhiteSpace() == true &&
-                   file.RelativePath.Replace('\\', '/').StartsWith(prefix);
+                   file.RelativePath.Replace('\\', '/').StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
         }
     }
 }

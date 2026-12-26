@@ -120,8 +120,7 @@ namespace NzbDrone.Core.MediaFiles
             {
                 var name = Path.GetFileName(dir);
 
-                if (name.Equals(GameFileUnit.UpdatesFolder, StringComparison.OrdinalIgnoreCase) ||
-                    name.Equals(GameFileUnit.DlcFolder, StringComparison.OrdinalIgnoreCase))
+                if (GameFileUnit.IsUnitFolderName(name))
                 {
                     continue;
                 }

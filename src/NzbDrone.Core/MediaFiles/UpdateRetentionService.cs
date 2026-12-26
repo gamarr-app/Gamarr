@@ -48,7 +48,9 @@ namespace NzbDrone.Core.MediaFiles
 
         private static bool IsUpdateUnit(GameFile file)
         {
-            return GameFileUnit.IsUpdate(file);
+            // Pruning deletes, so it stays inside the folder exactly as the import
+            // writes it. An "updates" folder the user made is left alone.
+            return GameFileUnit.IsUpdate(file) && file.RelativePath.StartsWith(GameFileUnit.UpdatesFolder, StringComparison.Ordinal);
         }
 
         // The update a record belongs to: the first segment under Updates/. That is

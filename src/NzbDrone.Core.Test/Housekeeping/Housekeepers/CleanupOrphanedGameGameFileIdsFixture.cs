@@ -119,6 +119,19 @@ namespace NzbDrone.Core.Test.Housekeeping.Housekeepers
             Db.All<Game>().Single().GameFileId.Should().Be(0);
         }
 
+        [Test]
+        public void should_not_reanchor_at_a_unit_folder_in_another_case()
+        {
+            var game = GivenGame(9999);
+
+            GivenFile(game.Id, "updates/1.2.1/update.iso");
+            GivenFile(game.Id, "Dlc/Season Pass/dlc.iso");
+
+            Subject.Clean();
+
+            Db.All<Game>().Single().GameFileId.Should().Be(0);
+        }
+
         private int GivenSlot(int gameId, GameComponentType type)
         {
             var slot = Builder<GameComponent>.CreateNew()

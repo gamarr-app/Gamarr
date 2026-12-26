@@ -120,6 +120,24 @@ namespace NzbDrone.Core.Test.MediaFiles
         }
 
         [Test]
+        public void should_not_prune_an_updates_folder_the_import_did_not_write()
+        {
+            GivenRetention(1);
+
+            GivenUpdate(1, "1.1").RelativePath = "updates/v1.1";
+            GivenUpdate(2, "1.2");
+            GivenUpdate(3, "1.3");
+
+            WhenUpdateAdded();
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(s => s.Delete(It.Is<GameFile>(f => f.Id == 2), DeleteMediaFileReason.Upgrade), Times.Once());
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(s => s.Delete(It.IsAny<GameFile>(), It.IsAny<DeleteMediaFileReason>()), Times.Once());
+        }
+
+        [Test]
         public void should_keep_newest_of_each_major_version()
         {
             GivenUpdate(1, "1.9");

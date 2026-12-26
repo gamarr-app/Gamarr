@@ -41,5 +41,13 @@ namespace NzbDrone.Core.Test.MediaFiles
             GameFileUnit.IsBase(folderRecord).Should().BeTrue();
             GameFileUnit.IsUpdate(folderRecord).Should().BeFalse();
         }
+
+        [TestCase("updates/v1.5/game.nsp", "Updates")]
+        [TestCase("Dlc\\Pack\\dlc.nsp", "DLC")]
+        public void should_match_the_folder_names_in_any_case(string relativePath, string folder)
+        {
+            GameFileUnit.GetUnitName(relativePath, folder).Should().NotBeEmpty();
+            GameFileUnit.IsBase(new GameFile { RelativePath = relativePath }).Should().BeFalse();
+        }
     }
 }

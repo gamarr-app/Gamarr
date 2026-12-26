@@ -109,6 +109,28 @@ namespace NzbDrone.Core.Test.MediaFiles
             bin.Verify(v => v.DeleteFile(exe, "Game"), Times.Once());
         }
 
+        [TestCase("updates", "dlc")]
+        [TestCase("UPDATES", "Dlc")]
+        public void should_keep_component_folders_spelled_in_another_case(string updatesName, string dlcName)
+        {
+            GivenFolderBasedGameFile();
+            GivenGameFolderHasContent();
+
+            var updates = System.IO.Path.Combine(_localGame.Game.Path, updatesName);
+            var dlc = System.IO.Path.Combine(_localGame.Game.Path, dlcName);
+            var data = System.IO.Path.Combine(_localGame.Game.Path, "data");
+
+            Mocker.GetMock<IDiskProvider>().Setup(c => c.GetDirectories(_localGame.Game.Path)).Returns(new[] { updates, dlc, data });
+
+            Subject.UpgradeGameFile(_gameFile, _localGame);
+
+            var bin = Mocker.GetMock<IRecycleBinProvider>();
+            bin.Verify(v => v.DeleteFolder(_localGame.Game.Path), Times.Never());
+            bin.Verify(v => v.DeleteFolder(updates), Times.Never());
+            bin.Verify(v => v.DeleteFolder(dlc), Times.Never());
+            bin.Verify(v => v.DeleteFolder(data), Times.Once());
+        }
+
         [Test]
         public void should_delete_folder_based_gamefile_from_database()
         {

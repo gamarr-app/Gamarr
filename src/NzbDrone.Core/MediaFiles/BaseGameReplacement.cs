@@ -35,10 +35,10 @@ namespace NzbDrone.Core.MediaFiles
         // are left where they are (#275).
         public static void RecycleBaseContent(IDiskProvider diskProvider, IRecycleBinProvider recycleBinProvider, string gamePath, Logger logger)
         {
-            var componentFolders = new[] { GameFileUnit.UpdatesFolder, GameFileUnit.DlcFolder }
-                .Select(f => Path.Combine(gamePath, f))
-                .Where(f => diskProvider.FolderExists(f))
-                .ToList();
+            // Matched on the names listed rather than asked for by path, which a
+            // disk that ignores case answers for any spelling
+            var directories = diskProvider.GetDirectories(gamePath).ToList();
+            var componentFolders = directories.Where(d => GameFileUnit.IsUnitFolderName(Path.GetFileName(d))).ToList();
 
             if (componentFolders.Empty())
             {
@@ -50,7 +50,7 @@ namespace NzbDrone.Core.MediaFiles
 
             var binSubfolder = Path.GetFileName(gamePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
 
-            foreach (var dir in diskProvider.GetDirectories(gamePath).ToList())
+            foreach (var dir in directories)
             {
                 if (!componentFolders.Contains(dir))
                 {
