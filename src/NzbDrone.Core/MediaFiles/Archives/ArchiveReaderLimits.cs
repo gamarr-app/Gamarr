@@ -38,7 +38,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
 
         /// <summary>
         /// Set the reader's limits. The limits are process-wide and the only
-        /// archive reading in Gamarr goes through <see cref="GameArchiveService"/>,
+        /// archive reading in Gamarr goes through <see cref="GameArchiveReader"/>,
         /// which calls this before it first opens an archive.
         /// </summary>
         public static void Apply()

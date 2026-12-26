@@ -49,7 +49,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
 
             // A volume of a multi-volume set counts too: copied across on its
             // own it is a fragment nothing can read.
-            if (!GameArchiveService.IsArchiveFile(localGame.Path))
+            if (!GameArchiveFiles.IsArchiveFile(localGame.Path))
             {
                 return ImportSpecDecision.Accept();
             }

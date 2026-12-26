@@ -94,6 +94,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
         };
 
         private string _archivePath;
+        private GameArchiveExtractor _extractor;
 
         [SetUp]
         public void Setup()
@@ -142,6 +143,8 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             Mocker.GetMock<IDiskProvider>()
                   .Setup(s => s.MoveFolder(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()))
                   .Callback<string, string, bool>((source, destination, overwrite) => Directory.Move(source, destination));
+
+            _extractor = Mocker.Resolve<GameArchiveExtractor>();
         }
 
         private string GivenReleaseFolder(bool withLooseGameFile = false)
@@ -223,7 +226,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             inspection.EntryNames.Should().BeEquivalentTo(Ps5Dump);
             inspection.EntrySize.Should().Be(Ps5Dump.Sum(e => e.Length));
 
-            Subject.ExtractArchive(inspection, destination);
+            _extractor.ExtractArchive(inspection, destination);
 
             foreach (var entry in Ps5Dump)
             {
@@ -446,7 +449,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
         [TestCase(".nup")]
         public void should_treat_switch_family_containers_as_extractable_entries(string extension)
         {
-            GameArchiveService.ExtractableEntryExtensions.Should().Contain(extension);
+            GameArchiveFiles.ExtractableEntryExtensions.Should().Contain(extension);
         }
 
         [Test]
@@ -478,7 +481,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             var inspection = Subject.InspectImportUnit(_archivePath);
             var destination = Path.Combine(TempFolder, "Kirby Test Game [Base].xci");
 
-            Subject.ExtractEntry(inspection, destination);
+            _extractor.ExtractEntry(inspection, destination);
 
             File.Exists(destination).Should().BeTrue();
             new FileInfo(destination).Length.Should().Be(EntrySize);
@@ -495,7 +498,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
 
             var destination = Path.Combine(TempFolder, "Kirby Test Game [Base].xci");
 
-            Assert.Throws<GameArchiveExtractionException>(() => Subject.ExtractEntry(inspection, destination));
+            Assert.Throws<GameArchiveExtractionException>(() => _extractor.ExtractEntry(inspection, destination));
 
             File.Exists(destination).Should().BeFalse();
             File.Exists(destination + ".partial~").Should().BeFalse();
@@ -509,7 +512,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
 
             File.WriteAllText(destination + ".partial~", "leftovers from a failed run");
 
-            Subject.ExtractEntry(inspection, destination);
+            _extractor.ExtractEntry(inspection, destination);
 
             new FileInfo(destination).Length.Should().Be(EntrySize);
         }
@@ -586,7 +589,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             // The mover has already created the game folder by this point.
             Directory.CreateDirectory(destination);
 
-            Subject.ExtractArchive(inspection, destination);
+            _extractor.ExtractArchive(inspection, destination);
 
             File.Exists(Path.Combine(destination, "Lingo.exe")).Should().BeTrue();
             File.Exists(Path.Combine(destination, "readme.txt")).Should().BeTrue();
@@ -616,7 +619,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
                   .Setup(s => s.IsIgnored(It.IsAny<string>()))
                   .Returns<string>(p => Path.GetExtension(p) == ".txt");
 
-            Subject.ExtractArchive(inspection, destination);
+            _extractor.ExtractArchive(inspection, destination);
 
             File.Exists(Path.Combine(destination, "Lingo.exe")).Should().BeTrue();
             File.Exists(Path.Combine(destination, "readme.txt")).Should().BeFalse();
@@ -629,7 +632,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             var inspection = Subject.InspectImportUnit(GetTestPath(PcArchive), true);
             var destination = Path.Combine(TempFolder, "Lingo (2021)");
 
-            Subject.ExtractArchive(inspection, destination);
+            _extractor.ExtractArchive(inspection, destination);
 
             File.Exists(Path.Combine(destination, "Lingo.exe")).Should().BeTrue();
         }
@@ -641,7 +644,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             var inspection = Subject.InspectImportUnit(GetTestPath(PcArchive), true);
             var destination = Path.Combine(TempFolder, "Lingo (2021)");
 
-            Subject.ExtractArchive(inspection, destination);
+            _extractor.ExtractArchive(inspection, destination);
 
             Directory.Exists(destination + ".partial~").Should().BeFalse();
         }
@@ -657,7 +660,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
 
             var destination = Path.Combine(TempFolder, "Lingo (2021)");
 
-            Assert.Throws<GameArchiveExtractionException>(() => Subject.ExtractArchive(inspection, destination));
+            Assert.Throws<GameArchiveExtractionException>(() => _extractor.ExtractArchive(inspection, destination));
 
             Directory.Exists(destination + ".partial~").Should().BeFalse();
             Directory.Exists(destination).Should().BeFalse();
@@ -672,7 +675,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             Directory.CreateDirectory(destination + ".partial~");
             File.WriteAllText(Path.Combine(destination + ".partial~", "leftover.dat"), "from a failed run");
 
-            Subject.ExtractArchive(inspection, destination);
+            _extractor.ExtractArchive(inspection, destination);
 
             File.Exists(Path.Combine(destination, "leftover.dat")).Should().BeFalse();
             File.Exists(Path.Combine(destination, "Lingo.exe")).Should().BeTrue();
@@ -696,7 +699,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             var inspection = Subject.InspectImportUnit(GetTestPath("Files/TestTraversalGameArchive.zip"), true);
             var destination = Path.Combine(TempFolder, "Lingo (2021)");
 
-            Subject.ExtractArchive(inspection, destination);
+            _extractor.ExtractArchive(inspection, destination);
 
             File.Exists(Path.Combine(destination, "safe", "ok.dat")).Should().BeTrue();
             File.Exists(Path.Combine(destination, "Lingo.exe")).Should().BeTrue();
@@ -731,7 +734,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             var inspection = Subject.InspectImportUnit(GetTestPath(EmptyFileArchive), true);
             var destination = Path.Combine(TempFolder, "Empty File Game");
 
-            Subject.ExtractArchive(inspection, destination);
+            _extractor.ExtractArchive(inspection, destination);
 
             Directory.GetFiles(destination, "*", SearchOption.AllDirectories).Should().HaveCount(5);
 
@@ -761,9 +764,9 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
         [Test]
         public void should_set_the_dictionary_limits_of_the_archive_reader()
         {
-            // Creating the service is what sets them; the library's 64 MiB default
+            // Opening an archive is what sets them; the library's 64 MiB default
             // would refuse archives that were packed with a larger dictionary.
-            Subject.Should().NotBeNull();
+            Subject.InspectImportUnit(_archivePath).Should().NotBeNull();
 
             DictionarySizeLimits.Lzma.Should().Be(ArchiveReaderLimits.MaxDictionaryBytes);
             DictionarySizeLimits.Lzma2.Should().Be(ArchiveReaderLimits.MaxDictionaryBytes);
@@ -779,7 +782,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             var inspection = Subject.InspectImportUnit(GetTestPath(archive), true);
             var destination = Path.Combine(TempFolder, "Dictionary Game");
 
-            Subject.ExtractArchive(inspection, destination);
+            _extractor.ExtractArchive(inspection, destination);
 
             Sha256(Path.Combine(destination, "Game.exe")).Should().Be(DictionaryArchiveExeSha256);
             Sha256(Path.Combine(destination, "data.bin")).Should().Be(DictionaryArchiveDataSha256);
@@ -801,8 +804,8 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
 
         private void ShouldRefuseForTheDictionaryLimit(string archive, Action lowerTheLimit)
         {
-            // The peek runs before the limit is lowered: it is what creates the
-            // service, which sets the limits, and it reads only the headers.
+            // The peek runs before the limit is lowered: its first open is what
+            // sets the limits, and it reads only the headers.
             var inspection = Subject.InspectImportUnit(GetTestPath(archive), true);
             var destination = Path.Combine(TempFolder, "Dictionary Game");
 
@@ -812,7 +815,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             {
                 lowerTheLimit();
 
-                var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.ExtractArchive(inspection, destination));
+                var ex = Assert.Throws<GameArchiveExtractionException>(() => _extractor.ExtractArchive(inspection, destination));
 
                 ex.Message.Should().Contain(Path.GetFileName(archive));
                 ex.Message.Should().Contain("larger compression dictionary");
@@ -891,7 +894,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             var inspection = Subject.InspectImportUnit(Path.Combine(folder, "Lingo.7z.001"), true);
             var destination = Path.Combine(TempFolder, "Lingo (2021)");
 
-            Subject.ExtractArchive(inspection, destination);
+            _extractor.ExtractArchive(inspection, destination);
 
             Directory.GetFiles(destination, "*", SearchOption.AllDirectories).Should().HaveCount(LingoFileCount);
             new FileInfo(FindExtracted(destination, "Lingo.exe")).Length.Should().Be(2048);
@@ -914,7 +917,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             inspection.Volumes.Should().HaveCount(4);
             inspection.EntrySize.Should().Be(SevenZipPayloadSize);
 
-            Subject.ExtractArchive(inspection, destination);
+            _extractor.ExtractArchive(inspection, destination);
 
             Directory.GetFiles(destination, "*", SearchOption.AllDirectories).Should().HaveCount(LingoFileCount);
             Sha256(FindExtracted(destination, "resource.dat")).Should().Be(SevenZipResourceSha256);
@@ -935,7 +938,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             inspection.Volumes.Should().HaveCount(2);
             inspection.EntrySize.Should().Be(SplitZipPayloadSize);
 
-            Subject.ExtractArchive(inspection, destination);
+            _extractor.ExtractArchive(inspection, destination);
 
             Directory.GetFiles(destination, "*", SearchOption.AllDirectories).Should().HaveCount(LingoFileCount);
             new FileInfo(FindExtracted(destination, "resource.dat")).Length.Should().Be(90000);
@@ -1030,7 +1033,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             var volumeCount = Directory.GetFiles(folder).Length;
             var destination = Path.Combine(TempFolder, "Out");
 
-            Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination);
+            _extractor.ExtractArchive(GivenWholeArchiveInspection(folder), destination);
 
             var files = Directory.GetFiles(destination, "*", SearchOption.AllDirectories);
 
@@ -1057,7 +1060,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
                   .Setup(s => s.IsIgnored(It.IsAny<string>()))
                   .Returns<string>(p => Path.GetExtension(p) == ".exe");
 
-            Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination);
+            _extractor.ExtractArchive(GivenWholeArchiveInspection(folder), destination);
 
             Directory.GetFiles(destination, "*", SearchOption.AllDirectories).Should().HaveCount(2);
             Directory.GetFiles(destination, "test.exe", SearchOption.AllDirectories).Should().BeEmpty();
@@ -1149,7 +1152,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             var destination = Path.Combine(TempFolder, "Out");
             var inspection = GivenWholeArchiveInspection(folder);
 
-            Subject.ExtractArchive(inspection, destination);
+            _extractor.ExtractArchive(inspection, destination);
 
             ShouldHoldTheRarPayload(destination);
             inspection.ExtractedSize.Should().Be(RarPayloadSize);
@@ -1162,7 +1165,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             var folder = GivenVolumeSet("Rar4.nolarge.");
             var destination = Path.Combine(TempFolder, "Out");
 
-            Subject.ExtractArchive(new GameArchiveInspection { ArchivePath = Path.Combine(folder, "Rar4.nolarge.rar"), ExtractWholeArchive = true }, destination);
+            _extractor.ExtractArchive(new GameArchiveInspection { ArchivePath = Path.Combine(folder, "Rar4.nolarge.rar"), ExtractWholeArchive = true }, destination);
 
             ShouldHoldTheRarPayload(destination);
         }
@@ -1173,7 +1176,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             var folder = GivenVolumeSet("Rar5.unknownsize.");
             var destination = Path.Combine(TempFolder, "Out");
 
-            Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination);
+            _extractor.ExtractArchive(GivenWholeArchiveInspection(folder), destination);
 
             ShouldHoldTheRarPayload(destination);
         }
@@ -1194,7 +1197,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
 
             var destination = Path.Combine(TempFolder, "Out");
 
-            Assert.Throws<GameArchiveExtractionException>(() => Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination));
+            Assert.Throws<GameArchiveExtractionException>(() => _extractor.ExtractArchive(GivenWholeArchiveInspection(folder), destination));
 
             Directory.Exists(destination + ".partial~").Should().BeFalse();
             Directory.Exists(destination).Should().BeFalse();
@@ -1210,7 +1213,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
                   .Setup(s => s.GetAvailableSpace(It.IsAny<string>()))
                   .Returns(1000L);
 
-            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination));
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => _extractor.ExtractArchive(GivenWholeArchiveInspection(folder), destination));
 
             ex.Message.Should().Contain("flt-test.iso");
             ex.Message.Should().Contain("kept in reserve");
@@ -1232,8 +1235,8 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
 
             volumeCount.Should().BeGreaterThan(2);
 
-            Subject.OpenVolumeLimit = 2;
-            Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination);
+            _extractor.OpenVolumeLimit = 2;
+            _extractor.ExtractArchive(GivenWholeArchiveInspection(folder), destination);
 
             Directory.GetFiles(destination, "*", SearchOption.AllDirectories).Should().HaveCount(3);
             Sha256(FindExtracted(destination, "test.exe")).Should().Be(RarExeSha256);
@@ -1251,8 +1254,8 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             var folder = GivenVolumeSet(prefix);
             var destination = Path.Combine(TempFolder, "Out");
 
-            Subject.OpenVolumeLimit = 2;
-            Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination);
+            _extractor.OpenVolumeLimit = 2;
+            _extractor.ExtractArchive(GivenWholeArchiveInspection(folder), destination);
 
             ShouldHoldTheRarPayload(destination);
             ShouldHoldNoVolumeOpen(folder);
@@ -1309,9 +1312,9 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
 
             File.WriteAllBytes(damaged, bytes);
 
-            Subject.OpenVolumeLimit = 3;
+            _extractor.OpenVolumeLimit = 3;
 
-            Assert.Throws<GameArchiveExtractionException>(() => Subject.ExtractArchive(GivenWholeArchiveInspection(folder), Path.Combine(TempFolder, "Out")));
+            Assert.Throws<GameArchiveExtractionException>(() => _extractor.ExtractArchive(GivenWholeArchiveInspection(folder), Path.Combine(TempFolder, "Out")));
 
             ShouldHoldNoVolumeOpen(folder);
         }
@@ -1360,7 +1363,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             var folder = GivenVolumeSet("Rar3.stored.");
             var destination = Path.Combine(TempFolder, "Out");
 
-            Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination);
+            _extractor.ExtractArchive(GivenWholeArchiveInspection(folder), destination);
 
             Directory.GetFiles(destination, "*", SearchOption.AllDirectories).Should().HaveCount(2);
             new FileInfo(FindExtracted(destination, "flt-test.iso")).Length.Should().Be(StoredIsoSize);
@@ -1383,7 +1386,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
 
             var destination = Path.Combine(TempFolder, "Test Game.gba");
 
-            Subject.ExtractEntry(inspection, destination);
+            _extractor.ExtractEntry(inspection, destination);
 
             new FileInfo(destination).Length.Should().Be(StoredRomSize);
             Sha256(destination).Should().Be(StoredRomSha256);
@@ -1408,7 +1411,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
 
             var destination = Path.Combine(TempFolder, "Out");
 
-            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.ExtractArchive(GivenWholeArchiveInspection(folder), destination));
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => _extractor.ExtractArchive(GivenWholeArchiveInspection(folder), destination));
 
             ex.Message.Should().Contain("failed its CRC check");
             ex.Message.Should().Contain("flt-test.iso");
@@ -1444,7 +1447,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             var inspection = GivenWholeArchiveInspection(folder);
             var destination = Path.Combine(TempFolder, "Out");
 
-            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.ExtractArchive(inspection, destination));
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => _extractor.ExtractArchive(inspection, destination));
 
             ex.Message.Should().Contain("Rar5.multi.part01.rar");
             Directory.Exists(destination + ".partial~").Should().BeFalse();
@@ -1460,7 +1463,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
 
             File.Delete(Path.Combine(folder, "Lingo.7z.003"));
 
-            var ex = Assert.Throws<GameArchiveExtractionException>(() => Subject.ExtractArchive(inspection, destination));
+            var ex = Assert.Throws<GameArchiveExtractionException>(() => _extractor.ExtractArchive(inspection, destination));
 
             ex.Message.Should().Contain("Lingo.7z.003");
             Directory.Exists(destination + ".partial~").Should().BeFalse();

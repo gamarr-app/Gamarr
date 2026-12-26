@@ -31,7 +31,7 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IDiskProvider _diskProvider;
         private readonly IMediaFileAttributeService _mediaFileAttributeService;
         private readonly IImportScript _scriptImportDecider;
-        private readonly IGameArchiveService _gameArchiveService;
+        private readonly IGameArchiveExtractor _gameArchiveExtractor;
         private readonly IIgnoredExtensionService _ignoredExtensionService;
         private readonly IRootFolderService _rootFolderService;
         private readonly IMediaFileService _mediaFileService;
@@ -45,7 +45,7 @@ namespace NzbDrone.Core.MediaFiles
                                 IDiskProvider diskProvider,
                                 IMediaFileAttributeService mediaFileAttributeService,
                                 IImportScript scriptImportDecider,
-                                IGameArchiveService gameArchiveService,
+                                IGameArchiveExtractor gameArchiveExtractor,
                                 IIgnoredExtensionService ignoredExtensionService,
                                 IRootFolderService rootFolderService,
                                 IMediaFileService mediaFileService,
@@ -59,7 +59,7 @@ namespace NzbDrone.Core.MediaFiles
             _diskProvider = diskProvider;
             _mediaFileAttributeService = mediaFileAttributeService;
             _scriptImportDecider = scriptImportDecider;
-            _gameArchiveService = gameArchiveService;
+            _gameArchiveExtractor = gameArchiveExtractor;
             _ignoredExtensionService = ignoredExtensionService;
             _rootFolderService = rootFolderService;
             _mediaFileService = mediaFileService;
@@ -261,7 +261,7 @@ namespace NzbDrone.Core.MediaFiles
                 // bypassed on purpose: a script handed the archive path cannot do
                 // the right thing with it, and the extracted file is what the
                 // library expects to find at the destination.
-                _gameArchiveService.ExtractEntry(localGame.ArchiveInspection, destinationFilePath);
+                _gameArchiveExtractor.ExtractEntry(localGame.ArchiveInspection, destinationFilePath);
             }
             else if (localGame is not null && _scriptImportDecider.TryImport(gameFilePath, destinationFilePath, localGame, gameFile, mode) is var scriptImportDecision && scriptImportDecision != ScriptImportDecision.DeferMove)
             {
@@ -345,7 +345,7 @@ namespace NzbDrone.Core.MediaFiles
                 CreateFolder(destinationPath);
             }
 
-            _gameArchiveService.ExtractArchive(localGame.ArchiveInspection, destinationPath);
+            _gameArchiveExtractor.ExtractArchive(localGame.ArchiveInspection, destinationPath);
 
             // The game folder itself IS the file, so the record names that
             // folder; update-alongside imports keep their Updates/<version>

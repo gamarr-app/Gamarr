@@ -356,10 +356,10 @@ namespace NzbDrone.Core.MediaFiles
                 // scan's own litter filter, and a proof or sample archive is never
                 // the game.
                 var units = _diskScanService.FilterPaths(folderPath, _diskScanService.GetVideoFiles(folderPath))
-                    .Where(f => !GameArchiveService.IsInReleaseExtraFolder(folderPath, f))
+                    .Where(f => !GameArchiveFiles.IsInReleaseExtraFolder(folderPath, f))
                     .ToList();
 
-                if (units.Any(GameArchiveService.IsArchiveFile))
+                if (units.Any(GameArchiveFiles.IsArchiveFile))
                 {
                     _logger.Debug("Importing the game files and archives of release folder {0} one by one: {1}", folderPath, string.Join(", ", units.Select(Path.GetFileName)));
 

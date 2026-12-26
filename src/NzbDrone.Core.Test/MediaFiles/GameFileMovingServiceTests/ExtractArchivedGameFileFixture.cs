@@ -97,7 +97,7 @@ namespace NzbDrone.Core.Test.MediaFiles.GameFileMovingServiceTests
         {
             Subject.MoveGameFile(_gameFile, _localGame);
 
-            Mocker.GetMock<IGameArchiveService>()
+            Mocker.GetMock<IGameArchiveExtractor>()
                   .Verify(s => s.ExtractEntry(_localGame.ArchiveInspection, _destinationPath), Times.Once());
 
             Mocker.GetMock<IDiskTransferService>()
@@ -116,7 +116,7 @@ namespace NzbDrone.Core.Test.MediaFiles.GameFileMovingServiceTests
 
             Assert.Throws<DestinationAlreadyExistsException>(() => Subject.MoveGameFile(_gameFile, _localGame));
 
-            Mocker.GetMock<IGameArchiveService>()
+            Mocker.GetMock<IGameArchiveExtractor>()
                   .Verify(s => s.ExtractEntry(It.IsAny<GameArchiveInspection>(), It.IsAny<string>()), Times.Never());
         }
 
@@ -150,7 +150,7 @@ namespace NzbDrone.Core.Test.MediaFiles.GameFileMovingServiceTests
 
             Subject.CopyGameFile(_gameFile, _localGame);
 
-            Mocker.GetMock<IGameArchiveService>()
+            Mocker.GetMock<IGameArchiveExtractor>()
                   .Verify(s => s.ExtractEntry(_localGame.ArchiveInspection, _destinationPath), Times.Once());
 
             Mocker.GetMock<IDiskTransferService>()
@@ -187,7 +187,7 @@ namespace NzbDrone.Core.Test.MediaFiles.GameFileMovingServiceTests
             Mocker.GetMock<IDiskTransferService>()
                   .Verify(s => s.TransferFile(_localGame.Path, _destinationPath, TransferMode.HardLinkOrCopy, It.IsAny<bool>()), Times.Once());
 
-            Mocker.GetMock<IGameArchiveService>()
+            Mocker.GetMock<IGameArchiveExtractor>()
                   .Verify(s => s.ExtractEntry(It.IsAny<GameArchiveInspection>(), It.IsAny<string>()), Times.Never());
         }
 
@@ -231,10 +231,10 @@ namespace NzbDrone.Core.Test.MediaFiles.GameFileMovingServiceTests
 
             Subject.MoveGameFile(_gameFile, _localGame);
 
-            Mocker.GetMock<IGameArchiveService>()
+            Mocker.GetMock<IGameArchiveExtractor>()
                   .Verify(s => s.ExtractArchive(_localGame.ArchiveInspection, _game.Path), Times.Once());
 
-            Mocker.GetMock<IGameArchiveService>()
+            Mocker.GetMock<IGameArchiveExtractor>()
                   .Verify(s => s.ExtractEntry(It.IsAny<GameArchiveInspection>(), It.IsAny<string>()), Times.Never());
 
             Mocker.GetMock<IDiskTransferService>()
@@ -284,7 +284,7 @@ namespace NzbDrone.Core.Test.MediaFiles.GameFileMovingServiceTests
 
             Subject.CopyGameFile(_gameFile, _localGame);
 
-            Mocker.GetMock<IGameArchiveService>()
+            Mocker.GetMock<IGameArchiveExtractor>()
                   .Verify(s => s.ExtractArchive(_localGame.ArchiveInspection, _game.Path), Times.Once());
 
             Mocker.GetMock<IDiskTransferService>()
@@ -313,7 +313,7 @@ namespace NzbDrone.Core.Test.MediaFiles.GameFileMovingServiceTests
 
             var expected = Path.Combine(_game.Path, _localGame.ImportSubfolder);
 
-            Mocker.GetMock<IGameArchiveService>()
+            Mocker.GetMock<IGameArchiveExtractor>()
                   .Verify(s => s.ExtractArchive(_localGame.ArchiveInspection, expected), Times.Once());
 
             result.RelativePath.Should().Be(_localGame.ImportSubfolder);
