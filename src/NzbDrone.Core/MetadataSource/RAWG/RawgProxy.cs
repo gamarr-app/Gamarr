@@ -8,9 +8,7 @@ using NzbDrone.Common.TPL;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.Games;
-using NzbDrone.Core.MediaCover;
 using NzbDrone.Core.MetadataSource.RAWG.Resource;
-using NzbDrone.Core.Parser;
 
 namespace NzbDrone.Core.MetadataSource.RAWG
 {
@@ -54,20 +52,14 @@ namespace NzbDrone.Core.MetadataSource.RAWG
                 throw new InvalidOperationException("RAWG API key not configured");
             }
 
-            var request = new HttpRequestBuilder($"{RawgApiBaseUrl}games/{rawgId}")
-                .AddQueryParam("key", apiKey)
-                .Accept(HttpAccept.Json)
-                .Build();
-
-            EnforceRateLimit();
-            var response = _httpClient.Get<RawgGameResource>(request);
+            var response = Get<RawgGameResource>(Request($"games/{rawgId}", apiKey));
 
             if (response.Resource == null)
             {
                 throw new GameNotFoundException(rawgId);
             }
 
-            var game = MapRawgGame(response.Resource);
+            var game = RawgGameMapper.Map(response.Resource);
 
             // Fetch suggested games and store as RawgRecommendations
             var slug = response.Resource.Slug ?? rawgId.ToString();
@@ -88,18 +80,14 @@ namespace NzbDrone.Core.MetadataSource.RAWG
             }
 
             // Search RAWG by Steam store ID
-            var request = new HttpRequestBuilder($"{RawgApiBaseUrl}games")
-                .AddQueryParam("key", apiKey)
+            var request = Request("games", apiKey)
                 .AddQueryParam("stores", "1") // Steam store ID in RAWG
                 .AddQueryParam("search", steamAppId.ToString())
-                .AddQueryParam("page_size", 5)
-                .Accept(HttpAccept.Json)
-                .Build();
+                .AddQueryParam("page_size", 5);
 
             try
             {
-                EnforceRateLimit();
-                var response = _httpClient.Get<RawgSearchResult>(request);
+                var response = Get<RawgSearchResult>(request);
                 var game = response.Resource?.Results?.FirstOrDefault();
 
                 if (game == null)
@@ -108,7 +96,7 @@ namespace NzbDrone.Core.MetadataSource.RAWG
                     return null;
                 }
 
-                var metadata = MapRawgGame(game);
+                var metadata = RawgGameMapper.Map(game);
                 metadata.SteamAppId = steamAppId;
 
                 // Fetch suggested games for recommendations
@@ -146,17 +134,11 @@ namespace NzbDrone.Core.MetadataSource.RAWG
             {
                 try
                 {
-                    var request = new HttpRequestBuilder($"{RawgApiBaseUrl}games/{id}")
-                        .AddQueryParam("key", apiKey)
-                        .Accept(HttpAccept.Json)
-                        .Build();
-
-                    EnforceRateLimit();
-                    var response = _httpClient.Get<RawgGameResource>(request);
+                    var response = Get<RawgGameResource>(Request($"games/{id}", apiKey));
 
                     if (response.Resource != null)
                     {
-                        games.Add(MapRawgGame(response.Resource));
+                        games.Add(RawgGameMapper.Map(response.Resource));
                     }
                 }
                 catch (Exception ex)
@@ -237,10 +219,8 @@ namespace NzbDrone.Core.MetadataSource.RAWG
                 return new List<GameMetadata>();
             }
 
-            var requestBuilder = new HttpRequestBuilder($"{RawgApiBaseUrl}games")
-                .AddQueryParam("key", apiKey)
-                .AddQueryParam("page_size", pageSize)
-                .Accept(HttpAccept.Json);
+            var requestBuilder = Request("games", apiKey)
+                .AddQueryParam("page_size", pageSize);
 
             if (!string.IsNullOrWhiteSpace(query))
             {
@@ -258,12 +238,9 @@ namespace NzbDrone.Core.MetadataSource.RAWG
                 requestBuilder.AddQueryParam("ordering", ordering);
             }
 
-            var request = requestBuilder.Build();
-
             try
             {
-                EnforceRateLimit();
-                var response = _httpClient.Get<RawgSearchResult>(request);
+                var response = Get<RawgSearchResult>(requestBuilder);
 
                 if (response.Resource?.Results == null)
                 {
@@ -271,7 +248,7 @@ namespace NzbDrone.Core.MetadataSource.RAWG
                 }
 
                 return response.Resource.Results
-                    .Select(MapRawgGameBasic)
+                    .Select(RawgGameMapper.MapBasic)
                     .Where(g => g != null)
                     .ToList();
             }
@@ -280,316 +257,6 @@ namespace NzbDrone.Core.MetadataSource.RAWG
                 _logger.Error(ex, "Failed to search RAWG for '{0}'", CleanseLogMessage.SanitizeLogParam(query));
                 return new List<GameMetadata>();
             }
-        }
-
-        private GameMetadata MapRawgGame(RawgGameResource resource)
-        {
-            var game = new GameMetadata
-            {
-                RawgId = resource.Id,
-                Title = resource.Name,
-                CleanTitle = resource.Name.CleanGameTitle(),
-                SortTitle = GameTitleNormalizer.Normalize(resource.Name, 0),
-                OriginalTitle = resource.Name_Original,
-                Overview = resource.Description_Raw ?? StripHtml(resource.Description),
-                Website = resource.Website,
-                Runtime = resource.Playtime ?? 0,
-                Popularity = (float)(resource.Ratings_Count ?? 0),
-                Status = GetStatus(resource),
-                Year = ParseYear(resource.Released),
-                Genres = resource.Genres?.Select(g => g.Name).ToList() ?? new List<string>(),
-                Keywords = resource.Tags?.Select(t => t.Name).ToList() ?? new List<string>(),
-                Platforms = MapPlatforms(resource.Platforms),
-                Developer = resource.Developers?.FirstOrDefault()?.Name,
-
-                // Studio drives the "Developer" column/sort in the UI (same
-                // convention as the IGDB mapper)
-                Studio = resource.Developers?.FirstOrDefault()?.Name,
-                Publisher = resource.Publishers?.FirstOrDefault()?.Name,
-                Certification = resource.Esrb_Rating?.Name,
-                LastInfoSync = DateTime.UtcNow
-            };
-
-            // Set release dates
-            if (DateTime.TryParse(resource.Released, out var releaseDate))
-            {
-                game.PhysicalRelease = releaseDate;
-                game.DigitalRelease = releaseDate;
-            }
-
-            // Set ratings
-            if (resource.Rating.HasValue)
-            {
-                game.Ratings = new Ratings
-                {
-                    Igdb = new RatingChild
-                    {
-                        Value = (decimal)(resource.Rating.Value * 20), // Convert 0-5 to 0-100
-                        Votes = resource.Ratings_Count ?? 0,
-                        Type = RatingType.User
-                    }
-                };
-                game.AggregatedRating = resource.Rating.Value * 20;
-                game.AggregatedRatingCount = resource.Ratings_Count;
-            }
-
-            // Set Metacritic if available
-            if (resource.Metacritic.HasValue)
-            {
-                game.Ratings ??= new Ratings();
-                game.Ratings.Metacritic = new RatingChild
-                {
-                    Value = resource.Metacritic.Value,
-                    Type = RatingType.Critic
-                };
-            }
-
-            // Set images
-            // Note: RAWG only has Background_Image which is landscape-oriented
-            // Don't use it as poster since it will look stretched in vertical poster containers
-            game.Images = new List<MediaCover.MediaCover>();
-
-            if (!string.IsNullOrEmpty(resource.Background_Image))
-            {
-                game.Images.Add(new MediaCover.MediaCover
-                {
-                    RemoteUrl = resource.Background_Image,
-                    CoverType = MediaCoverTypes.Fanart
-                });
-            }
-
-            // Add screenshots
-            if (resource.Short_Screenshots != null)
-            {
-                foreach (var screenshot in resource.Short_Screenshots.Take(5))
-                {
-                    game.Images.Add(new MediaCover.MediaCover
-                    {
-                        RemoteUrl = screenshot.Image,
-                        CoverType = MediaCoverTypes.Screenshot
-                    });
-                }
-            }
-
-            return game;
-        }
-
-        private GameMetadata MapRawgGameBasic(RawgGameResource resource)
-        {
-            if (resource == null)
-            {
-                return null;
-            }
-
-            var game = new GameMetadata
-            {
-                RawgId = resource.Id,
-                Title = resource.Name,
-                CleanTitle = resource.Name.CleanGameTitle(),
-                SortTitle = GameTitleNormalizer.Normalize(resource.Name, 0),
-                Year = ParseYear(resource.Released),
-                Genres = resource.Genres?.Select(g => g.Name).ToList() ?? new List<string>(),
-                Platforms = MapPlatforms(resource.Platforms),
-                Status = GetStatus(resource)
-            };
-
-            if (DateTime.TryParse(resource.Released, out var releaseDate))
-            {
-                game.PhysicalRelease = releaseDate;
-            }
-
-            if (resource.Rating.HasValue)
-            {
-                game.Ratings = new Ratings
-                {
-                    Igdb = new RatingChild
-                    {
-                        Value = (decimal)(resource.Rating.Value * 20),
-                        Votes = resource.Ratings_Count ?? 0,
-                        Type = RatingType.User
-                    }
-                };
-            }
-
-            // Note: RAWG only has Background_Image which is landscape-oriented
-            // Use it as fanart, not poster, since it will look stretched in vertical poster containers
-            if (!string.IsNullOrEmpty(resource.Background_Image))
-            {
-                game.Images = new List<MediaCover.MediaCover>
-                {
-                    new MediaCover.MediaCover
-                    {
-                        RemoteUrl = resource.Background_Image,
-                        CoverType = MediaCoverTypes.Fanart
-                    }
-                };
-            }
-
-            return game;
-        }
-
-        private List<GamePlatform> MapPlatforms(List<RawgPlatformWrapper> platforms)
-        {
-            if (platforms == null)
-            {
-                return new List<GamePlatform>();
-            }
-
-            return platforms
-                .Where(p => p.Platform != null)
-                .Select(p => new GamePlatform
-                {
-                    RawgId = p.Platform.Id,
-                    Name = p.Platform.Name,
-                    Abbreviation = p.Platform.Slug,
-                    Family = MapPlatformFamily(p.Platform.Slug)
-                })
-                .ToList();
-        }
-
-        private PlatformFamily MapPlatformFamily(string slug)
-        {
-            if (string.IsNullOrEmpty(slug))
-            {
-                return PlatformFamily.Unknown;
-            }
-
-            slug = slug.ToLower();
-
-            if (slug.Contains("pc") || slug.Contains("windows"))
-            {
-                return PlatformFamily.PC;
-            }
-
-            if (slug.Contains("linux"))
-            {
-                return PlatformFamily.Linux;
-            }
-
-            if (slug.Contains("mac") || slug.Contains("macos"))
-            {
-                return PlatformFamily.Mac;
-            }
-
-            if (slug == "playstation5")
-            {
-                return PlatformFamily.SonyPS5;
-            }
-
-            if (slug == "playstation4")
-            {
-                return PlatformFamily.SonyPS4;
-            }
-
-            if (slug.Contains("playstation") || slug.Contains("ps"))
-            {
-                return PlatformFamily.PlayStation;
-            }
-
-            if (slug.Contains("xbox"))
-            {
-                return PlatformFamily.Xbox;
-            }
-
-            // Must precede the plain "switch" test: RAWG's slug is
-            // "nintendo-switch-2" and would otherwise land on Switch 1.
-            if (slug.Contains("switch-2") || slug.Contains("switch2"))
-            {
-                return PlatformFamily.NintendoSwitch2;
-            }
-
-            if (slug.Contains("switch"))
-            {
-                return PlatformFamily.NintendoSwitch;
-            }
-
-            if (slug.Contains("wii-u") || slug.Contains("wiiu"))
-            {
-                return PlatformFamily.NintendoWiiU;
-            }
-
-            if (slug.Contains("wii"))
-            {
-                return PlatformFamily.NintendoWii;
-            }
-
-            if (slug.Contains("3ds"))
-            {
-                return PlatformFamily.Nintendo3DS;
-            }
-
-            if (slug.Contains("nintendo-ds") || slug.Contains("nds"))
-            {
-                return PlatformFamily.NintendoDS;
-            }
-
-            if (slug.Contains("game-boy-advance") || slug.Contains("gba"))
-            {
-                return PlatformFamily.NintendoGBA;
-            }
-
-            if (slug.Contains("game-boy-color") || slug.Contains("gbc"))
-            {
-                return PlatformFamily.NintendoGBC;
-            }
-
-            if (slug.Contains("game-boy") || slug.Contains("gb"))
-            {
-                return PlatformFamily.NintendoGB;
-            }
-
-            if (slug.Contains("nintendo"))
-            {
-                return PlatformFamily.Nintendo;
-            }
-
-            if (slug.Contains("ios") || slug.Contains("android"))
-            {
-                return PlatformFamily.Mobile;
-            }
-
-            return PlatformFamily.Unknown;
-        }
-
-        private GameStatusType GetStatus(RawgGameResource resource)
-        {
-            if (resource.Tba)
-            {
-                return GameStatusType.TBA;
-            }
-
-            if (!string.IsNullOrEmpty(resource.Released) &&
-                DateTime.TryParse(resource.Released, out var releaseDate))
-            {
-                return releaseDate <= DateTime.UtcNow ? GameStatusType.Released : GameStatusType.Announced;
-            }
-
-            return GameStatusType.Released;
-        }
-
-        private int ParseYear(string released)
-        {
-            if (string.IsNullOrEmpty(released))
-            {
-                return 0;
-            }
-
-            if (DateTime.TryParse(released, out var date))
-            {
-                return date.Year;
-            }
-
-            return 0;
-        }
-
-        private string StripHtml(string html)
-        {
-            if (string.IsNullOrEmpty(html))
-            {
-                return string.Empty;
-            }
-
-            return System.Text.RegularExpressions.Regex.Replace(html, "<.*?>", string.Empty);
         }
 
         /// <summary>
@@ -606,16 +273,12 @@ namespace NzbDrone.Core.MetadataSource.RAWG
                 return new List<int>();
             }
 
-            var request = new HttpRequestBuilder($"{RawgApiBaseUrl}games/{gameSlugOrId}/suggested")
-                .AddQueryParam("key", apiKey)
-                .AddQueryParam("page_size", limit)
-                .Accept(HttpAccept.Json)
-                .Build();
+            var request = Request($"games/{gameSlugOrId}/suggested", apiKey)
+                .AddQueryParam("page_size", limit);
 
             try
             {
-                EnforceRateLimit();
-                var response = _httpClient.Get<RawgSearchResult>(request);
+                var response = Get<RawgSearchResult>(request);
 
                 if (response.Resource?.Results == null || !response.Resource.Results.Any())
                 {
@@ -638,9 +301,21 @@ namespace NzbDrone.Core.MetadataSource.RAWG
             }
         }
 
-        private void EnforceRateLimit()
+        private static HttpRequestBuilder Request(string path, string apiKey)
         {
+            return new HttpRequestBuilder($"{RawgApiBaseUrl}{path}")
+                .AddQueryParam("key", apiKey)
+                .Accept(HttpAccept.Json);
+        }
+
+        private HttpResponse<T> Get<T>(HttpRequestBuilder requestBuilder)
+            where T : new()
+        {
+            var request = requestBuilder.Build();
+
             _rateLimitService.WaitAndPulse("rawg_api", RateLimitInterval);
+
+            return _httpClient.Get<T>(request);
         }
     }
 }
