@@ -15,15 +15,17 @@ namespace NzbDrone.Core.RomCatalog
     public interface IGameFileHashService
     {
         List<GameFileHash> GetCurrentHashes(List<GameFile> gameFiles);
+        GameFileHash GetHash(int gameFileId, string path, RomPayload payload, GameFileHash stored);
         void QueueHashing(int gameId);
         void HashGameFiles(int gameId);
     }
 
     /// <summary>
-    /// Computes and stores the No-Intro hash triplet of every component-linked
-    /// game file. Hashing only ever happens here — on import, on rescan, or when
-    /// something (the components endpoint) notices a file it has no hashes for.
-    /// Readers get whatever is already stored (#205).
+    /// Computes and stores the No-Intro hash triplet of the ROM a game file
+    /// holds. Hashing only ever happens here: for component-linked files on
+    /// import, on rescan, or when something (the components endpoint) notices a
+    /// file it has no hashes for, and for any file a ROM check asks about.
+    /// Request paths get whatever is already stored (#205).
     /// </summary>
     public class GameFileHashService : IGameFileHashService,
                                        IExecute<GameFileHashCommand>,
@@ -37,6 +39,7 @@ namespace NzbDrone.Core.RomCatalog
         private readonly IManageCommandQueue _commandQueueManager;
         private readonly IDiskProvider _diskProvider;
         private readonly Logger _logger;
+        private readonly object _storeLock = new ();
 
         public GameFileHashService(IGameFileHashRepository repository,
                                    IMediaFileService mediaFileService,
@@ -118,6 +121,27 @@ namespace NzbDrone.Core.RomCatalog
             }
         }
 
+        /// <summary>
+        /// The triplet of the ROM in the file, taken from the stored one while
+        /// the file's size and last-write time are unchanged, so the file is
+        /// read once. Throws when it cannot be read.
+        /// </summary>
+        public GameFileHash GetHash(int gameFileId, string path, RomPayload payload, GameFileHash stored)
+        {
+            var size = _diskProvider.GetFileSize(path);
+            var lastModified = _diskProvider.FileGetLastWrite(path);
+
+            if (stored != null && stored.Matches(size, lastModified))
+            {
+                return stored;
+            }
+
+            var hash = Store(gameFileId, size, lastModified, payload.ComputeHashes());
+            _logger.Debug("Hashed game file {0} for No-Intro catalog matching", path);
+
+            return hash;
+        }
+
         public void Execute(GameFileHashCommand message)
         {
             HashGameFiles(message.GameId);
@@ -151,23 +175,13 @@ namespace NzbDrone.Core.RomCatalog
                     return;
                 }
 
-                var size = _diskProvider.GetFileSize(path);
-                var lastModified = _diskProvider.FileGetLastWrite(path);
-
-                if (stored != null && stored.Matches(size, lastModified))
-                {
-                    return;
-                }
-
-                NoIntroHashTriplet hashes;
-
-                using (var stream = _diskProvider.OpenReadStream(path))
-                {
-                    hashes = NoIntroRomHasher.Compute(stream);
-                }
-
-                Store(stored, file.Id, size, lastModified, hashes);
-                _logger.Debug("Hashed game file {0} for No-Intro catalog matching", path);
+                using var payload = RomPayload.Open(_diskProvider, path);
+                GetHash(file.Id, path, payload, stored);
+            }
+            catch (RomPayloadException ex)
+            {
+                // A zip with several files is an ordinary thing to have.
+                _logger.Debug(ex, "No ROM to hash in game file {0}", path);
             }
             catch (Exception ex)
             {
@@ -175,24 +189,22 @@ namespace NzbDrone.Core.RomCatalog
             }
         }
 
-        private void Store(GameFileHash stored, int gameFileId, long size, DateTime lastModified, NoIntroHashTriplet hashes)
+        private GameFileHash Store(int gameFileId, long size, DateTime lastModified, NoIntroHashTriplet hashes)
         {
-            var hash = stored ?? new GameFileHash { GameFileId = gameFileId };
-
-            hash.Size = size;
-            hash.LastModifiedUtcTicks = GameFileHash.ToUtcTicks(lastModified);
-            hash.Md5 = hashes.Md5;
-            hash.Sha1 = hashes.Sha1;
-            hash.Crc32 = hashes.Crc32;
-            hash.HashedAt = DateTime.UtcNow;
-
-            if (hash.Id == 0)
+            // A ROM check and a hash pass can reach the same file at once.
+            lock (_storeLock)
             {
-                _repository.Insert(hash);
-            }
-            else
-            {
-                _repository.Update(hash);
+                var hash = _repository.GetByGameFileIds(new List<int> { gameFileId }).FirstOrDefault()
+                    ?? new GameFileHash { GameFileId = gameFileId };
+
+                hash.Size = size;
+                hash.LastModifiedUtcTicks = GameFileHash.ToUtcTicks(lastModified);
+                hash.Md5 = hashes.Md5;
+                hash.Sha1 = hashes.Sha1;
+                hash.Crc32 = hashes.Crc32;
+                hash.HashedAt = DateTime.UtcNow;
+
+                return hash.Id == 0 ? _repository.Insert(hash) : _repository.Update(hash);
             }
         }
     }

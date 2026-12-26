@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using NzbDrone.Core.Organizer;
 
 namespace NzbDrone.Core.RomCatalog
@@ -7,22 +8,27 @@ namespace NzbDrone.Core.RomCatalog
     {
         public static string GetExpectedFileName(NoIntroCatalogEntry catalogEntry, string actualFileName, RenameProfile renameProfile)
         {
-            if (renameProfile == RenameProfile.NoIntroPreserveById && !string.IsNullOrWhiteSpace(catalogEntry.NumberedCanonicalFileName))
+            var canonical = AsNameOf(catalogEntry.CanonicalFileName, actualFileName);
+            var numbered = AsNameOf(catalogEntry.NumberedCanonicalFileName, actualFileName);
+
+            if (renameProfile == RenameProfile.NoIntroPreserveById && !string.IsNullOrWhiteSpace(numbered))
             {
-                return catalogEntry.NumberedCanonicalFileName;
+                return numbered;
             }
 
-            if (renameProfile == RenameProfile.NoIntroPreserveById && IsByIdFileName(actualFileName, catalogEntry.CanonicalFileName))
+            if (renameProfile == RenameProfile.NoIntroPreserveById && IsByIdFileName(actualFileName, canonical))
             {
                 return actualFileName;
             }
 
-            return catalogEntry.CanonicalFileName;
+            return canonical;
         }
 
         public static bool MatchesProfile(NoIntroCatalogEntry catalogEntry, string actualFileName, RenameProfile renameProfile)
         {
-            if (actualFileName.Equals(catalogEntry.CanonicalFileName, StringComparison.Ordinal))
+            var canonical = AsNameOf(catalogEntry.CanonicalFileName, actualFileName);
+
+            if (actualFileName.Equals(canonical, StringComparison.Ordinal))
             {
                 return true;
             }
@@ -32,9 +38,20 @@ namespace NzbDrone.Core.RomCatalog
                 return false;
             }
 
-            return !string.IsNullOrWhiteSpace(catalogEntry.NumberedCanonicalFileName)
-                ? actualFileName.Equals(catalogEntry.NumberedCanonicalFileName, StringComparison.Ordinal)
-                : IsByIdFileName(actualFileName, catalogEntry.CanonicalFileName);
+            var numbered = AsNameOf(catalogEntry.NumberedCanonicalFileName, actualFileName);
+
+            return !string.IsNullOrWhiteSpace(numbered)
+                ? actualFileName.Equals(numbered, StringComparison.Ordinal)
+                : IsByIdFileName(actualFileName, canonical);
+        }
+
+        // Catalogs name the ROM. A zip of it goes by the ROM's name with its own
+        // extension.
+        private static string AsNameOf(string catalogFileName, string actualFileName)
+        {
+            return !string.IsNullOrWhiteSpace(catalogFileName) && RomPayload.IsZip(actualFileName)
+                ? Path.ChangeExtension(catalogFileName, Path.GetExtension(actualFileName))
+                : catalogFileName;
         }
 
         private static bool IsByIdFileName(string actualFileName, string canonicalFileName)

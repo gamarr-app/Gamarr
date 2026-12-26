@@ -115,12 +115,10 @@ namespace Gamarr.Api.V3.GameComponents
                 _gameFileHashService.QueueHashing(gameId);
             }
 
-            var hashByKey = catalogHashes
-                .GroupBy(x => $"{x.HashType}:{x.HashValue}".ToLowerInvariant())
-                .ToDictionary(x => x.Key, x => x.First());
+            var index = new NoIntroHashIndex(catalogHashes);
 
             return storedHashes
-                .Select(stored => new { stored.GameFileId, Match = FindMatch(stored, hashByKey) })
+                .Select(stored => new { stored.GameFileId, Match = index.Find(stored).FirstOrDefault() })
                 .Where(x => x.Match != null)
                 .Select(x => new NoIntroCatalogFileHashMatch
                 {
@@ -130,24 +128,6 @@ namespace Gamarr.Api.V3.GameComponents
                     HashValue = x.Match.HashValue
                 })
                 .ToList();
-        }
-
-        private static NoIntroCatalogHash FindMatch(GameFileHash hashes, Dictionary<string, NoIntroCatalogHash> catalogHashes)
-        {
-            return TryGetHash("sha1", hashes.Sha1, catalogHashes) ??
-                   TryGetHash("md5", hashes.Md5, catalogHashes) ??
-                   TryGetHash("crc32", hashes.Crc32, catalogHashes);
-        }
-
-        private static NoIntroCatalogHash TryGetHash(string hashType, string hashValue, Dictionary<string, NoIntroCatalogHash> catalogHashes)
-        {
-            if (string.IsNullOrWhiteSpace(hashValue))
-            {
-                return null;
-            }
-
-            catalogHashes.TryGetValue($"{hashType}:{hashValue}".ToLowerInvariant(), out var matchedHash);
-            return matchedHash;
         }
     }
 }

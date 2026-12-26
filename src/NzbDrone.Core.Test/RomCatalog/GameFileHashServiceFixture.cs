@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using FluentAssertions;
@@ -68,6 +69,27 @@ namespace NzbDrone.Core.Test.RomCatalog
             stored.Sha1.Should().Be(Sha1Of(content));
             stored.Md5.Should().NotBeNullOrWhiteSpace();
             stored.Crc32.Should().NotBeNullOrWhiteSpace();
+        }
+
+        [Test]
+        public void should_store_the_hash_of_the_rom_inside_a_zip()
+        {
+            var content = new byte[] { 1, 2, 3, 4 };
+            _gameFile.RelativePath = "base.zip";
+            var path = Path.Combine(_game.Path, _gameFile.RelativePath);
+
+            using (var archive = ZipFile.Open(path, ZipArchiveMode.Create))
+            {
+                using var stream = archive.CreateEntry("base.gba").Open();
+                stream.Write(content, 0, content.Length);
+            }
+
+            Mocker.GetMock<IDiskProvider>().Setup(x => x.FileExists(path)).Returns(true);
+            Mocker.GetMock<IDiskProvider>().Setup(x => x.OpenReadStream(path)).Returns(() => File.OpenRead(path));
+
+            Subject.Execute(new GameFileHashCommand(_game.Id));
+
+            AllStoredHashes().Should().ContainSingle(x => x.Sha1 == Sha1Of(content));
         }
 
         [Test]
