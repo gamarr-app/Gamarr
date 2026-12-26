@@ -361,10 +361,7 @@ namespace Gamarr.Api.V3.Games
                 return new List<GameResource>();
             }
 
-            var availDelay = _configService.AvailabilityDelay;
-            var dlcs = _gamesService.GetDlcsForGame(game.IgdbId);
-
-            return dlcs.Select(d => d.ToResource(availDelay, null, _qualityUpgradableSpecification)).ToList();
+            return ToListResources(_gamesService.GetDlcsForGame(game.IgdbId));
         }
 
         /// <summary>
@@ -396,13 +393,7 @@ namespace Gamarr.Api.V3.Games
         [HttpGet("dlc")]
         public List<GameResource> GetAllDlcs()
         {
-            var availDelay = _configService.AvailabilityDelay;
-            var dlcs = _gamesService.GetAllDlcs();
-
-            var resources = dlcs.Select(d => d.ToResource(availDelay, null, _qualityUpgradableSpecification)).ToList();
-            MapCoversToLocal(resources.ToArray());
-
-            return resources;
+            return ToListResources(_gamesService.GetAllDlcs());
         }
 
         /// <summary>
@@ -411,8 +402,12 @@ namespace Gamarr.Api.V3.Games
         [HttpGet("main")]
         public List<GameResource> GetMainGamesOnly()
         {
+            return ToListResources(_gamesService.GetMainGamesOnly());
+        }
+
+        private List<GameResource> ToListResources(IEnumerable<Game> games)
+        {
             var availDelay = _configService.AvailabilityDelay;
-            var games = _gamesService.GetMainGamesOnly();
 
             var resources = games.Select(g => g.ToResource(availDelay, null, _qualityUpgradableSpecification)).ToList();
             MapCoversToLocal(resources.ToArray());
