@@ -30,6 +30,7 @@ import translate from 'Utilities/String/translate';
 import Naming from './Naming/Naming';
 import PlatformRootFolders from './PlatformRootFolders/PlatformRootFolders';
 import AddRootFolder from './RootFolder/AddRootFolder';
+import VirusScanningSettings from './VirusScanningSettings';
 import styles from './MediaManagement.css';
 
 const SECTION = 'mediaManagement';
@@ -473,95 +474,10 @@ function MediaManagement() {
               </FormGroup>
             </FieldSet>
 
-            <FieldSet legend={translate('VirusScanning')}>
-              {settings.detectedVirusScannerPath?.value ? (
-                <Alert kind={kinds.SUCCESS}>
-                  {translate('VirusScannerDetected', {
-                    path: settings.detectedVirusScannerPath.value,
-                  })}
-                </Alert>
-              ) : (
-                <Alert kind={kinds.WARNING}>
-                  {translate('VirusScannerNotDetected')}
-                </Alert>
-              )}
-
-              <FormGroup size={sizes.MEDIUM}>
-                <FormLabel>{translate('EnableVirusScanning')}</FormLabel>
-
-                <FormInputGroup
-                  type={inputTypes.CHECK}
-                  name="virusScanEnabled"
-                  helpText={translate('EnableVirusScanningHelpText')}
-                  onChange={handleInputChange}
-                  {...settings.virusScanEnabled}
-                />
-              </FormGroup>
-
-              {settings.virusScanEnabled?.value ? (
-                <>
-                  <FormGroup
-                    advancedSettings={showAdvancedSettings}
-                    isAdvanced={true}
-                  >
-                    <FormLabel>{translate('VirusScannerPath')}</FormLabel>
-
-                    <FormInputGroup
-                      type={inputTypes.PATH}
-                      includeFiles={true}
-                      name="virusScannerPath"
-                      helpText={translate('VirusScannerPathHelpText')}
-                      onChange={handleInputChange}
-                      {...settings.virusScannerPath}
-                    />
-                  </FormGroup>
-
-                  <FormGroup
-                    advancedSettings={showAdvancedSettings}
-                    isAdvanced={true}
-                  >
-                    <FormLabel>{translate('VirusScannerArguments')}</FormLabel>
-
-                    <FormInputGroup
-                      type={inputTypes.TEXT}
-                      name="virusScannerArguments"
-                      helpText={translate('VirusScannerArgumentsHelpText')}
-                      onChange={handleInputChange}
-                      {...settings.virusScannerArguments}
-                    />
-                  </FormGroup>
-
-                  <FormGroup size={sizes.MEDIUM}>
-                    <FormLabel>
-                      {translate('QuarantineInfectedFiles')}
-                    </FormLabel>
-
-                    <FormInputGroup
-                      type={inputTypes.CHECK}
-                      name="quarantineInfectedFiles"
-                      helpText={translate('QuarantineInfectedFilesHelpText')}
-                      onChange={handleInputChange}
-                      {...settings.quarantineInfectedFiles}
-                    />
-                  </FormGroup>
-
-                  {settings.quarantineInfectedFiles?.value ? (
-                    <FormGroup>
-                      <FormLabel>{translate('QuarantineFolder')}</FormLabel>
-
-                      <FormInputGroup
-                        type={inputTypes.PATH}
-                        includeFiles={false}
-                        name="quarantineFolder"
-                        helpText={translate('QuarantineFolderHelpText')}
-                        onChange={handleInputChange}
-                        {...settings.quarantineFolder}
-                      />
-                    </FormGroup>
-                  ) : null}
-                </>
-              ) : null}
-            </FieldSet>
+            <VirusScanningSettings
+              settings={settings}
+              onInputChange={handleInputChange}
+            />
 
             {showAdvancedSettings && !isWindows ? (
               <FieldSet legend={translate('Permissions')}>
