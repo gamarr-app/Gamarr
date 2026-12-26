@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using FluentAssertions;
 using Moq;
 using NUnit.Framework;
@@ -95,20 +94,12 @@ namespace NzbDrone.Core.Test.MetadataSource
 
         private void InvokeMergeMetadata(GameMetadata existing, GameMetadata secondary)
         {
-            var method = typeof(AggregateGameInfoProxy).GetMethod(
-                "MergeMetadata",
-                BindingFlags.NonPublic | BindingFlags.Instance);
-
-            method.Invoke(_subject, new object[] { existing, secondary });
+            GameMetadataMerger.Merge(existing, secondary, TestLogger);
         }
 
         private List<Game> InvokeCollapseSameTitleHits(List<Game> hits)
         {
-            var method = typeof(AggregateGameInfoProxy).GetMethod(
-                "CollapseSameTitleHits",
-                BindingFlags.NonPublic | BindingFlags.Instance);
-
-            return (List<Game>)method.Invoke(_subject, new object[] { hits });
+            return SearchHitMerger.CollapseSameTitleHits(hits, TestLogger);
         }
 
         private static Game BuildSearchHit(string title, int igdbId, int year, PlatformFamily platform, int id = 0)

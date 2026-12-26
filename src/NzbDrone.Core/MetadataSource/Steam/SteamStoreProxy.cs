@@ -2,10 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Net;
-using System.Net.Http;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NLog;
@@ -218,7 +215,7 @@ namespace NzbDrone.Core.MetadataSource.Steam
 
                 return ParseDlcForApp(response.Content);
             }
-            catch (Exception ex) when (ex is HttpException or HttpRequestException or WebException or TaskCanceledException or JsonException)
+            catch (Exception ex) when (TransportFailure.Is(ex) || ex is JsonException)
             {
                 _logger.Warn(ex, "Failed to fetch DLC names for Steam App ID {0}; keeping previous DLC data", steamAppId);
                 return null;

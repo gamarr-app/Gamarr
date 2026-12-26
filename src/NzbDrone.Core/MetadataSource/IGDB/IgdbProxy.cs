@@ -281,10 +281,8 @@ namespace NzbDrone.Core.MetadataSource.IGDB
             // Check for direct ID lookups
             var lowerTitle = title.ToLower().Trim();
 
-            if (lowerTitle.StartsWith("igdb:") || lowerTitle.StartsWith("igdbid:"))
+            if (IdLookupQuery.TryParse(lowerTitle, "igdb", out var idStr))
             {
-                var idStr = lowerTitle.Split(':')[1].Trim();
-
                 // Support comma-separated IDs like igdb:123,456,789 — single batched query
                 if (idStr.Contains(','))
                 {
@@ -321,10 +319,9 @@ namespace NzbDrone.Core.MetadataSource.IGDB
                 }
             }
 
-            if (lowerTitle.StartsWith("steam:") || lowerTitle.StartsWith("steamid:"))
+            if (IdLookupQuery.TryParse(lowerTitle, "steam", out var steamIdStr))
             {
-                var idStr = lowerTitle.Split(':')[1].Trim();
-                if (int.TryParse(idStr, out var steamAppId))
+                if (int.TryParse(steamIdStr, out var steamAppId))
                 {
                     var gameLookup = GetGameBySteamAppId(steamAppId);
                     if (gameLookup != null)

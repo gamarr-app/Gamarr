@@ -1,13 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
-using System.Net.Http;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using NLog;
 using NzbDrone.Common.Cache;
-using NzbDrone.Common.Http;
 using NzbDrone.Common.Instrumentation;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Games;
@@ -172,15 +168,7 @@ namespace NzbDrone.Core.MetadataSource
                     if (igdbResult != null)
                     {
                         _logger.Debug("Got game info from IGDB for Steam App ID {0}", steamAppId);
-                        if (result != null)
-                        {
-                            // Merge IGDB data into Steam result
-                            MergeMetadata(result, igdbResult);
-                        }
-                        else
-                        {
-                            result = igdbResult;
-                        }
+                        result = Combine(result, igdbResult);
                     }
                 }
                 catch (Exception ex)
@@ -198,14 +186,7 @@ namespace NzbDrone.Core.MetadataSource
                     if (rawgResult != null)
                     {
                         _logger.Debug("Got game info from RAWG for Steam App ID {0}", steamAppId);
-                        if (result != null)
-                        {
-                            MergeMetadata(result, rawgResult);
-                        }
-                        else
-                        {
-                            result = rawgResult;
-                        }
+                        result = Combine(result, rawgResult);
                     }
                 }
                 catch (Exception ex)
@@ -297,119 +278,31 @@ namespace NzbDrone.Core.MetadataSource
 
         public List<GameMetadata> GetTrendingGames()
         {
-            var allResults = new List<GameMetadata>();
-            var seenNormalizedTitles = new HashSet<string>(StringComparer.Ordinal);
-
-            // Try IGDB first (preferred secondary source)
-            if (HasIgdbCredentials)
-            {
-                try
-                {
-                    var igdbResults = _igdbProxy.GetTrendingGames();
-                    foreach (var game in igdbResults)
-                    {
-                        var normalizedTitle = NormalizeTitleForComparison(game.Title);
-                        if (seenNormalizedTitles.Add(normalizedTitle))
-                        {
-                            allResults.Add(game);
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.Warn(ex, "Failed to get trending games from IGDB");
-                }
-            }
-
-            // Add RAWG results that aren't already in the list
-            if (HasRawgCredentials)
-            {
-                try
-                {
-                    var rawgResults = _rawgProxy.GetTrendingGames();
-                    foreach (var game in rawgResults)
-                    {
-                        var normalizedTitle = NormalizeTitleForComparison(game.Title);
-                        if (seenNormalizedTitles.Add(normalizedTitle))
-                        {
-                            allResults.Add(game);
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.Warn(ex, "Failed to get trending games from RAWG");
-                }
-            }
-
-            return allResults.Take(20).ToList();
+            return CombineByTitle(
+                _igdbProxy.GetTrendingGames,
+                "Failed to get trending games from IGDB",
+                _rawgProxy.GetTrendingGames,
+                "Failed to get trending games from RAWG");
         }
 
         public List<GameMetadata> GetPopularGames()
         {
-            var allResults = new List<GameMetadata>();
-            var seenNormalizedTitles = new HashSet<string>(StringComparer.Ordinal);
-
-            // Try IGDB first (preferred secondary source)
-            if (HasIgdbCredentials)
-            {
-                try
-                {
-                    var igdbResults = _igdbProxy.GetPopularGames();
-                    foreach (var game in igdbResults)
-                    {
-                        var normalizedTitle = NormalizeTitleForComparison(game.Title);
-                        if (seenNormalizedTitles.Add(normalizedTitle))
-                        {
-                            allResults.Add(game);
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.Warn(ex, "Failed to get popular games from IGDB");
-                }
-            }
-
-            // Add RAWG results that aren't already in the list
-            if (HasRawgCredentials)
-            {
-                try
-                {
-                    var rawgResults = _rawgProxy.GetPopularGames();
-                    foreach (var game in rawgResults)
-                    {
-                        var normalizedTitle = NormalizeTitleForComparison(game.Title);
-                        if (seenNormalizedTitles.Add(normalizedTitle))
-                        {
-                            allResults.Add(game);
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.Warn(ex, "Failed to get popular games from RAWG");
-                }
-            }
-
-            return allResults.Take(20).ToList();
+            return CombineByTitle(
+                _igdbProxy.GetPopularGames,
+                "Failed to get popular games from IGDB",
+                _rawgProxy.GetPopularGames,
+                "Failed to get popular games from RAWG");
         }
 
         public HashSet<int> GetChangedGames(DateTime startTime)
         {
-            var changedIds = new HashSet<int>();
-
             // RAWG doesn't support change detection
             // Try IGDB
             if (HasIgdbCredentials)
             {
                 try
                 {
-                    var igdbChanges = _igdbProxy.GetChangedGames(startTime);
-                    foreach (var id in igdbChanges)
-                    {
-                        changedIds.Add(id);
-                    }
+                    return _igdbProxy.GetChangedGames(startTime);
                 }
                 catch (Exception ex)
                 {
@@ -417,7 +310,7 @@ namespace NzbDrone.Core.MetadataSource
                 }
             }
 
-            return changedIds;
+            return new HashSet<int>();
         }
 
         public List<Game> SearchForNewGame(string title)
@@ -462,7 +355,7 @@ namespace NzbDrone.Core.MetadataSource
         {
             var safeTitle = CleanseLogMessage.SanitizeLogParam(title);
 
-            if (ex is HttpException or HttpRequestException or WebException or TaskCanceledException)
+            if (TransportFailure.Is(ex))
             {
                 _logger.Warn(ex, "Failed to search {0} for '{1}'", provider, safeTitle);
             }
@@ -474,16 +367,12 @@ namespace NzbDrone.Core.MetadataSource
 
         private List<Game> SearchForNewGameUncached(string title, string lowerTitle)
         {
-            var allResults = new List<Game>();
-            var resultsByNormalizedTitle = new Dictionary<string, Game>(StringComparer.Ordinal);
-
             // Handle direct IGDB ID lookups - these bypass normal search and credentials check
-            if (lowerTitle.StartsWith("igdb:") || lowerTitle.StartsWith("igdbid:"))
+            if (IdLookupQuery.TryParse(lowerTitle, "igdb", out _))
             {
                 try
                 {
-                    var igdbResults = _igdbProxy.SearchForNewGame(title);
-                    return igdbResults;
+                    return _igdbProxy.SearchForNewGame(title);
                 }
                 catch (Exception ex)
                 {
@@ -493,130 +382,26 @@ namespace NzbDrone.Core.MetadataSource
             }
 
             // Handle direct RAWG ID lookups
-            if (lowerTitle.StartsWith("rawg:") || lowerTitle.StartsWith("rawgid:"))
+            if (IdLookupQuery.TryParse(lowerTitle, "rawg", out var rawgIdTerm))
             {
-                var idStr = lowerTitle.Split(':')[1].Trim();
-                if (int.TryParse(idStr, out var rawgId))
-                {
-                    try
-                    {
-                        var gameInfo = _rawgProxy.GetGameInfo(rawgId);
-                        if (gameInfo != null)
-                        {
-                            _logger.Debug("Found game by RAWG ID {0}: {1}", rawgId, gameInfo.Title);
-                            return new List<Game> { new Game { GameMetadata = gameInfo } };
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.Warn(ex, "Failed to lookup RAWG game for ID {0}", rawgId);
-                    }
-                }
-
-                return new List<Game>();
+                return LookupByRawgId(rawgIdTerm);
             }
 
             // Handle direct Steam App ID lookups (supports comma-separated IDs)
-            if (lowerTitle.StartsWith("steam:") || lowerTitle.StartsWith("steamid:"))
+            if (IdLookupQuery.TryParse(lowerTitle, "steam", out var steamIdTerm))
             {
-                var idStr = lowerTitle.Split(':')[1].Trim();
-                var idParts = idStr.Split(',');
-                var results = new List<Game>();
-
-                foreach (var idPart in idParts)
-                {
-                    if (int.TryParse(idPart.Trim(), out var steamAppId))
-                    {
-                        try
-                        {
-                            var gameInfo = _steamProxy.GetGameBySteamAppId(steamAppId);
-                            if (gameInfo != null)
-                            {
-                                _logger.Debug("Found game by Steam App ID {0}: {1}", steamAppId, gameInfo.Title);
-                                var game = new Game { GameMetadata = gameInfo };
-
-                                // Try to enrich with IGDB data
-                                if (HasIgdbCredentials)
-                                {
-                                    try
-                                    {
-                                        var igdbGame = _igdbProxy.GetGameBySteamAppId(steamAppId);
-                                        if (igdbGame != null)
-                                        {
-                                            MergeMetadata(gameInfo, igdbGame);
-                                        }
-                                    }
-                                    catch (Exception ex)
-                                    {
-                                        _logger.Debug(ex, "Failed to get IGDB data for Steam App ID {0}", steamAppId);
-                                    }
-                                }
-
-                                results.Add(game);
-                            }
-                            else
-                            {
-                                _logger.Debug("No game found for Steam App ID {0}", steamAppId);
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.Warn(ex, "Failed to lookup Steam game for App ID {0}", steamAppId);
-                        }
-                    }
-                    else
-                    {
-                        _logger.Warn("Invalid Steam App ID: '{0}'", CleanseLogMessage.SanitizeLogParam(idPart));
-                    }
-                }
-
-                return results;
+                return LookupBySteamAppIds(steamIdTerm);
             }
 
             // Fan out the three source searches in parallel. Each proxy has its
             // own independent throttle, so wall-clock cost drops from sum() to
             // max() of the three legs.
-            var steamTask = Task.Run(() =>
-            {
-                try
-                {
-                    return _steamProxy.SearchForNewGame(title);
-                }
-                catch (Exception ex)
-                {
-                    LogProviderFailure(ex, "Steam", title);
-                    return new List<Game>();
-                }
-            });
-
+            var steamTask = SearchInBackground("Steam", _steamProxy.SearchForNewGame, title);
             var igdbTask = HasIgdbCredentials
-                ? Task.Run(() =>
-                {
-                    try
-                    {
-                        return _igdbProxy.SearchForNewGame(title);
-                    }
-                    catch (Exception ex)
-                    {
-                        LogProviderFailure(ex, "IGDB", title);
-                        return new List<Game>();
-                    }
-                })
+                ? SearchInBackground("IGDB", _igdbProxy.SearchForNewGame, title)
                 : Task.FromResult(new List<Game>());
-
             var rawgTask = HasRawgCredentials
-                ? Task.Run(() =>
-                {
-                    try
-                    {
-                        return _rawgProxy.SearchForNewGame(title);
-                    }
-                    catch (Exception ex)
-                    {
-                        LogProviderFailure(ex, "RAWG", title);
-                        return new List<Game>();
-                    }
-                })
+                ? SearchInBackground("RAWG", _rawgProxy.SearchForNewGame, title)
                 : Task.FromResult(new List<Game>());
 
             Task.WaitAll(steamTask, igdbTask, rawgTask);
@@ -625,51 +410,21 @@ namespace NzbDrone.Core.MetadataSource
             // sources, keeping the most complete row of each set (see
             // CollapseSameTitleHits). Cross-source precedence below is
             // unchanged: Steam still seeds, IGDB then RAWG merge into it.
-            var steamHits = CollapseSameTitleHits(steamTask.Result);
-            var igdbHits = CollapseSameTitleHits(igdbTask.Result);
-            var rawgHits = CollapseSameTitleHits(rawgTask.Result);
+            var steamHits = SearchHitMerger.CollapseSameTitleHits(steamTask.Result, _logger);
+            var igdbHits = SearchHitMerger.CollapseSameTitleHits(igdbTask.Result, _logger);
+            var rawgHits = SearchHitMerger.CollapseSameTitleHits(rawgTask.Result, _logger);
+            var resultsByNormalizedTitle = new Dictionary<string, Game>(StringComparer.Ordinal);
 
-            // Steam seeds the dictionary first; IGDB then RAWG merge into existing
-            // entries to preserve the pre-parallel merge precedence.
-            foreach (var game in steamHits)
-            {
-                var normalizedTitle = NormalizeTitleForComparison(game.Title);
-                resultsByNormalizedTitle[normalizedTitle] = game;
-            }
-
+            SearchHitMerger.Add(resultsByNormalizedTitle, steamHits);
             _logger.Debug("Found {0} games from Steam for '{1}'", steamHits.Count, CleanseLogMessage.SanitizeLogParam(title));
 
-            foreach (var game in igdbHits)
-            {
-                var normalizedTitle = NormalizeTitleForComparison(game.Title);
-                if (resultsByNormalizedTitle.TryGetValue(normalizedTitle, out var existing))
-                {
-                    MergeGameMetadata(existing, game);
-                }
-                else
-                {
-                    resultsByNormalizedTitle[normalizedTitle] = game;
-                }
-            }
-
+            SearchHitMerger.Add(resultsByNormalizedTitle, igdbHits);
             _logger.Debug("Found {0} games from IGDB for '{1}'", igdbHits.Count, CleanseLogMessage.SanitizeLogParam(title));
 
-            foreach (var game in rawgHits)
-            {
-                var normalizedTitle = NormalizeTitleForComparison(game.Title);
-                if (resultsByNormalizedTitle.TryGetValue(normalizedTitle, out var existing))
-                {
-                    MergeGameMetadata(existing, game);
-                }
-                else
-                {
-                    resultsByNormalizedTitle[normalizedTitle] = game;
-                }
-            }
-
+            SearchHitMerger.Add(resultsByNormalizedTitle, rawgHits);
             _logger.Debug("Found {0} games from RAWG for '{1}'", rawgHits.Count, CleanseLogMessage.SanitizeLogParam(title));
 
-            allResults = resultsByNormalizedTitle.Values.ToList();
+            var allResults = resultsByNormalizedTitle.Values.ToList();
 
             if (!allResults.Any())
             {
@@ -677,6 +432,98 @@ namespace NzbDrone.Core.MetadataSource
             }
 
             return allResults;
+        }
+
+        private Task<List<Game>> SearchInBackground(string provider, Func<string, List<Game>> search, string title)
+        {
+            return Task.Run(() =>
+            {
+                try
+                {
+                    return search(title);
+                }
+                catch (Exception ex)
+                {
+                    LogProviderFailure(ex, provider, title);
+                    return new List<Game>();
+                }
+            });
+        }
+
+        private List<Game> LookupByRawgId(string term)
+        {
+            if (int.TryParse(term, out var rawgId))
+            {
+                try
+                {
+                    var gameInfo = _rawgProxy.GetGameInfo(rawgId);
+                    if (gameInfo != null)
+                    {
+                        _logger.Debug("Found game by RAWG ID {0}: {1}", rawgId, gameInfo.Title);
+                        return new List<Game> { new Game { GameMetadata = gameInfo } };
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.Warn(ex, "Failed to lookup RAWG game for ID {0}", rawgId);
+                }
+            }
+
+            return new List<Game>();
+        }
+
+        private List<Game> LookupBySteamAppIds(string term)
+        {
+            var results = new List<Game>();
+
+            foreach (var idPart in term.Split(','))
+            {
+                if (int.TryParse(idPart.Trim(), out var steamAppId))
+                {
+                    try
+                    {
+                        var gameInfo = _steamProxy.GetGameBySteamAppId(steamAppId);
+                        if (gameInfo != null)
+                        {
+                            _logger.Debug("Found game by Steam App ID {0}: {1}", steamAppId, gameInfo.Title);
+                            var game = new Game { GameMetadata = gameInfo };
+
+                            // Try to enrich with IGDB data
+                            if (HasIgdbCredentials)
+                            {
+                                try
+                                {
+                                    var igdbGame = _igdbProxy.GetGameBySteamAppId(steamAppId);
+                                    if (igdbGame != null)
+                                    {
+                                        GameMetadataMerger.Merge(gameInfo, igdbGame, _logger);
+                                    }
+                                }
+                                catch (Exception ex)
+                                {
+                                    _logger.Debug(ex, "Failed to get IGDB data for Steam App ID {0}", steamAppId);
+                                }
+                            }
+
+                            results.Add(game);
+                        }
+                        else
+                        {
+                            _logger.Debug("No game found for Steam App ID {0}", steamAppId);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.Warn(ex, "Failed to lookup Steam game for App ID {0}", steamAppId);
+                    }
+                }
+                else
+                {
+                    _logger.Warn("Invalid Steam App ID: '{0}'", CleanseLogMessage.SanitizeLogParam(idPart));
+                }
+            }
+
+            return results;
         }
 
         public GameMetadata MapGameToIgdbGame(GameMetadata game)
@@ -755,7 +602,7 @@ namespace NzbDrone.Core.MetadataSource
                         _logger.Info("QueryAllSourcesBySteamAppId: Got IGDB data - Title={0}, IgdbId={1}", igdbResult.Title, igdbResult.IgdbId);
                         if (result != null)
                         {
-                            MergeMetadata(result, igdbResult);
+                            GameMetadataMerger.Merge(result, igdbResult, _logger);
                             _logger.Info("QueryAllSourcesBySteamAppId: After merge - IgdbId={0}", result.IgdbId);
                         }
                         else
@@ -778,7 +625,7 @@ namespace NzbDrone.Core.MetadataSource
                             if (match?.GameMetadata?.Value != null)
                             {
                                 _logger.Info("QueryAllSourcesBySteamAppId: Found IGDB match by title: {0} (IGDB ID: {1})", match.Title, match.GameMetadata.Value.IgdbId);
-                                MergeMetadata(result, match.GameMetadata.Value);
+                                GameMetadataMerger.Merge(result, match.GameMetadata.Value, _logger);
                             }
                             else
                             {
@@ -810,14 +657,7 @@ namespace NzbDrone.Core.MetadataSource
                     if (rawgResult != null)
                     {
                         _logger.Debug("Got RAWG data for Steam App ID {0}", steamAppId);
-                        if (result != null)
-                        {
-                            MergeMetadata(result, rawgResult);
-                        }
-                        else
-                        {
-                            result = rawgResult;
-                        }
+                        result = Combine(result, rawgResult);
                     }
                 }
                 catch (Exception ex)
@@ -829,308 +669,52 @@ namespace NzbDrone.Core.MetadataSource
             return result;
         }
 
-        /// <summary>
-        /// Merges metadata from a secondary source into an existing GameMetadata.
-        /// </summary>
-        private void MergeMetadata(GameMetadata existing, GameMetadata secondary)
+        private GameMetadata Combine(GameMetadata result, GameMetadata secondary)
         {
-            if (existing == null || secondary == null)
+            if (result == null)
             {
-                return;
+                return secondary;
             }
 
-            _logger.Info("MergeMetadata: Merging {0} with secondary ParentGameId={1}", existing.Title, secondary.ParentGameId);
+            GameMetadataMerger.Merge(result, secondary, _logger);
+            return result;
+        }
 
-            // Add IGDB ID if missing
-            if (existing.IgdbId == 0 && secondary.IgdbId > 0)
+        // IGDB first, then what only RAWG has
+        private List<GameMetadata> CombineByTitle(Func<List<GameMetadata>> fromIgdb, string igdbFailure, Func<List<GameMetadata>> fromRawg, string rawgFailure)
+        {
+            var results = new List<GameMetadata>();
+            var seenTitles = new HashSet<string>(StringComparer.Ordinal);
+
+            if (HasIgdbCredentials)
             {
-                existing.IgdbId = secondary.IgdbId;
+                AddUnseenTitles(results, seenTitles, fromIgdb, igdbFailure);
             }
 
-            // Add IGDB slug if missing
-            if (string.IsNullOrEmpty(existing.IgdbSlug) && !string.IsNullOrEmpty(secondary.IgdbSlug))
+            if (HasRawgCredentials)
             {
-                existing.IgdbSlug = secondary.IgdbSlug;
+                AddUnseenTitles(results, seenTitles, fromRawg, rawgFailure);
             }
 
-            // Add parent game ID if missing (for DLC linking)
-            if ((existing.ParentGameId == null || existing.ParentGameId == 0) && secondary.ParentGameId > 0)
-            {
-                _logger.Info("MergeMetadata: Setting ParentGameId to {0}", secondary.ParentGameId);
-                existing.ParentGameId = secondary.ParentGameId;
-            }
+            return results.Take(20).ToList();
+        }
 
-            // Add IGDB DLC IDs if missing
-            if ((existing.IgdbDlcIds == null || !existing.IgdbDlcIds.Any()) && secondary.IgdbDlcIds != null && secondary.IgdbDlcIds.Any())
+        private void AddUnseenTitles(List<GameMetadata> results, HashSet<string> seenTitles, Func<List<GameMetadata>> fetch, string failure)
+        {
+            try
             {
-                existing.IgdbDlcIds = secondary.IgdbDlcIds;
-            }
-
-            // Add Steam DLC IDs if missing
-            if ((existing.SteamDlcIds == null || !existing.SteamDlcIds.Any()) && secondary.SteamDlcIds != null && secondary.SteamDlcIds.Any())
-            {
-                existing.SteamDlcIds = secondary.SteamDlcIds;
-            }
-
-            // Add DLC references if missing
-            if ((existing.DlcReferences == null || !existing.DlcReferences.Any()) && secondary.DlcReferences != null && secondary.DlcReferences.Any())
-            {
-                existing.DlcReferences = secondary.DlcReferences;
-            }
-
-            // Merge images - add IGDB images at the front
-            if (secondary.Images != null && secondary.Images.Any())
-            {
-                existing.Images ??= new List<MediaCover.MediaCover>();
-                var insertIndex = 0;
-                foreach (var image in secondary.Images)
+                foreach (var game in fetch())
                 {
-                    if (image.RemoteUrl?.Contains("igdb.com") == true)
+                    if (seenTitles.Add(SearchHitMerger.NormalizeTitle(game.Title)))
                     {
-                        existing.Images.Insert(insertIndex++, image);
-                    }
-                    else if (!existing.Images.Any(i => i.CoverType == image.CoverType))
-                    {
-                        existing.Images.Add(image);
+                        results.Add(game);
                     }
                 }
             }
-
-            // Add IGDB rating if missing
-            if (secondary.Ratings?.Igdb != null && existing.Ratings?.Igdb == null)
+            catch (Exception ex)
             {
-                existing.Ratings ??= new Ratings();
-                existing.Ratings.Igdb = secondary.Ratings.Igdb;
+                _logger.Warn(ex, failure);
             }
-
-            // Add overview if missing
-            if (string.IsNullOrEmpty(existing.Overview) && !string.IsNullOrEmpty(secondary.Overview))
-            {
-                existing.Overview = secondary.Overview;
-            }
-
-            // Add genres if missing
-            if ((existing.Genres == null || !existing.Genres.Any()) && secondary.Genres != null && secondary.Genres.Any())
-            {
-                existing.Genres = secondary.Genres;
-            }
-
-            // Add developer/studio/publisher if missing (Studio drives the
-            // UI's Developer column and sort)
-            if (string.IsNullOrEmpty(existing.Developer) && !string.IsNullOrEmpty(secondary.Developer))
-            {
-                existing.Developer = secondary.Developer;
-            }
-
-            if (string.IsNullOrEmpty(existing.Studio) && !string.IsNullOrEmpty(secondary.Studio))
-            {
-                existing.Studio = secondary.Studio;
-            }
-
-            if (string.IsNullOrEmpty(existing.Publisher) && !string.IsNullOrEmpty(secondary.Publisher))
-            {
-                existing.Publisher = secondary.Publisher;
-            }
-
-            // Add RAWG recommendations if missing (keep separate from IGDB recommendations)
-            if ((existing.RawgRecommendations == null || !existing.RawgRecommendations.Any()) &&
-                secondary.RawgRecommendations != null && secondary.RawgRecommendations.Any())
-            {
-                existing.RawgRecommendations = secondary.RawgRecommendations;
-            }
-
-            // Add IGDB recommendations if missing (keep separate from RAWG recommendations)
-            if ((existing.IgdbRecommendations == null || !existing.IgdbRecommendations.Any()) &&
-                secondary.IgdbRecommendations != null && secondary.IgdbRecommendations.Any())
-            {
-                existing.IgdbRecommendations = secondary.IgdbRecommendations;
-            }
-        }
-
-        /// <summary>
-        /// Merges metadata from a secondary source into an existing game result.
-        /// Takes the best data from each source (e.g., IGDB images, IDs, ratings).
-        /// </summary>
-        private void MergeGameMetadata(Game existing, Game secondary)
-        {
-            var existingMeta = existing.GameMetadata?.Value;
-            var secondaryMeta = secondary.GameMetadata?.Value;
-
-            if (existingMeta == null || secondaryMeta == null)
-            {
-                return;
-            }
-
-            // Add IGDB ID if missing
-            if (existingMeta.IgdbId == 0 && secondaryMeta.IgdbId > 0)
-            {
-                existingMeta.IgdbId = secondaryMeta.IgdbId;
-            }
-
-            // Add IGDB slug if missing
-            if (string.IsNullOrEmpty(existingMeta.IgdbSlug) && !string.IsNullOrEmpty(secondaryMeta.IgdbSlug))
-            {
-                existingMeta.IgdbSlug = secondaryMeta.IgdbSlug;
-            }
-
-            // Merge images - add IGDB images at the front (they're more reliable than Steam CDN)
-            if (secondaryMeta.Images != null && secondaryMeta.Images.Any())
-            {
-                existingMeta.Images ??= new List<MediaCover.MediaCover>();
-
-                // Insert IGDB images at the beginning so they're tried first
-                var insertIndex = 0;
-                foreach (var image in secondaryMeta.Images)
-                {
-                    // Only add if it's from IGDB (has igdb.com in URL)
-                    if (image.RemoteUrl?.Contains("igdb.com") == true)
-                    {
-                        existingMeta.Images.Insert(insertIndex++, image);
-                    }
-                    else if (!existingMeta.Images.Any(i => i.CoverType == image.CoverType))
-                    {
-                        // For non-IGDB images, only add if we don't have this type
-                        existingMeta.Images.Add(image);
-                    }
-                }
-            }
-
-            // Add IGDB rating if missing
-            if (secondaryMeta.Ratings?.Igdb != null && existingMeta.Ratings?.Igdb == null)
-            {
-                existingMeta.Ratings ??= new Ratings();
-                existingMeta.Ratings.Igdb = secondaryMeta.Ratings.Igdb;
-            }
-
-            // Add overview if missing
-            if (string.IsNullOrEmpty(existingMeta.Overview) && !string.IsNullOrEmpty(secondaryMeta.Overview))
-            {
-                existingMeta.Overview = secondaryMeta.Overview;
-            }
-
-            // Add genres if missing
-            if ((existingMeta.Genres == null || !existingMeta.Genres.Any()) &&
-                secondaryMeta.Genres != null && secondaryMeta.Genres.Any())
-            {
-                existingMeta.Genres = secondaryMeta.Genres;
-            }
-        }
-
-        /// <summary>
-        /// Collapses rows that share a normalized title down to one, keeping the
-        /// most complete row rather than whichever the source happened to return
-        /// first.
-        ///
-        /// IGDB carries several rows for a popular title: the released original
-        /// plus unreleased fan ports and stubs. Searching "Metroid Dread"
-        /// returns id 323061 (PC, no release date, a stub) BEFORE id 15698 (the
-        /// real Nintendo Switch game). The dictionary below is keyed on the
-        /// normalized title, so the stub won the key and the Switch row was
-        /// merged into it — and MergeGameMetadata never overwrites a populated
-        /// field, so the surviving row kept the stub's IgdbId and its PC-only
-        /// platform list. Adding that row then legitimately derived platform
-        /// 'pc' for what the user searched for as a Switch exclusive.
-        /// </summary>
-        private List<Game> CollapseSameTitleHits(List<Game> hits)
-        {
-            if (hits == null || hits.Count < 2)
-            {
-                return hits ?? new List<Game>();
-            }
-
-            var collapsed = new List<Game>();
-
-            foreach (var group in hits.GroupBy(g => NormalizeTitleForComparison(g.Title)))
-            {
-                // OrderByDescending is stable, so an all-equal group keeps the
-                // source's own ordering.
-                var ordered = group.OrderByDescending(CompletenessScore).ToList();
-                var best = ordered[0];
-
-                foreach (var other in ordered.Skip(1))
-                {
-                    MergeGameMetadata(best, other);
-                }
-
-                if (ordered.Count > 1)
-                {
-                    _logger.Debug("Collapsed {0} same-title rows for '{1}' onto IgdbId {2}",
-                        ordered.Count,
-                        CleanseLogMessage.SanitizeLogParam(best.Title),
-                        best.GameMetadata?.Value?.IgdbId ?? 0);
-                }
-
-                collapsed.Add(best);
-            }
-
-            return collapsed;
-        }
-
-        /// <summary>
-        /// How much a search hit actually tells us, used only to pick between
-        /// rows that share a title. A released row beats an unreleased stub;
-        /// a library entry always wins so an existing entry never disappears
-        /// from search results.
-        /// </summary>
-        private static int CompletenessScore(Game game)
-        {
-            var meta = game?.GameMetadata?.Value;
-
-            if (meta == null)
-            {
-                return -1;
-            }
-
-            var score = 0;
-
-            if (game.Id > 0)
-            {
-                score += 100;
-            }
-
-            if (meta.PhysicalRelease.HasValue || meta.DigitalRelease.HasValue || meta.Year > 0)
-            {
-                score += 8;
-            }
-
-            if (meta.Platforms != null)
-            {
-                score += Math.Min(meta.Platforms.Count, 4);
-            }
-
-            if (!string.IsNullOrWhiteSpace(meta.Overview))
-            {
-                score += 2;
-            }
-
-            if (meta.Images != null && meta.Images.Any())
-            {
-                score += 1;
-            }
-
-            return score;
-        }
-
-        /// <summary>
-        /// Normalizes a title for comparison by removing punctuation, extra whitespace,
-        /// and converting to lowercase. This helps identify duplicate games across providers
-        /// that may format titles differently (e.g., "ELDEN RING NIGHTREIGN" vs "Elden Ring: Nightreign").
-        /// </summary>
-        private static string NormalizeTitleForComparison(string title)
-        {
-            if (string.IsNullOrEmpty(title))
-            {
-                return string.Empty;
-            }
-
-            // Remove punctuation and special characters, keep only letters, numbers, and spaces
-            var normalized = Regex.Replace(title, @"[^\p{L}\p{N}\s]", " ");
-
-            // Normalize whitespace (multiple spaces to single space)
-            normalized = Regex.Replace(normalized, @"\s+", " ");
-
-            // Trim and lowercase
-            return normalized.Trim().ToLowerInvariant();
         }
     }
 }
