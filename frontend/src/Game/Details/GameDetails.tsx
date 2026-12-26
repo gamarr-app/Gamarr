@@ -24,7 +24,7 @@ import Popover from 'Components/Tooltip/Popover';
 import Tooltip from 'Components/Tooltip/Tooltip';
 import DeleteGameModal from 'Game/Delete/DeleteGameModal';
 import EditGameModal from 'Game/Edit/EditGameModal';
-import { GamePlatform, Image, Statistics } from 'Game/Game';
+import { Image, Statistics } from 'Game/Game';
 import GameCollectionLabel from 'Game/GameCollectionLabel';
 import GameGenres from 'Game/GameGenres';
 import GamePoster from 'Game/GamePoster';
@@ -77,6 +77,7 @@ import GameComponentsTable from './Components/GameComponentsTable';
 import DlcList from './Dlc/DlcList';
 import GameCompatibilityLabels from './GameCompatibilityLabels';
 import GameDetailsLinks from './GameDetailsLinks';
+import GameMetadataInfoLabels from './GameMetadataInfoLabels';
 import GameReleaseDates from './GameReleaseDates';
 import GameStatusLabel from './GameStatusLabel';
 import GameTags from './GameTags';
@@ -523,11 +524,6 @@ function GameDetails({ gameId }: GameDetailsProps) {
     qualityProfileId,
     monitored,
     studio,
-    developer,
-    publisher,
-    gameEngine,
-    gameModes = [],
-    themes = [],
     platforms = [],
     originalLanguage,
     genres = [],
@@ -887,71 +883,7 @@ function GameDetails({ gameId }: GameDetailsProps) {
                   </InfoLabel>
                 ) : null}
 
-                {developer && developer !== studio && !isSmallScreen ? (
-                  <InfoLabel
-                    className={styles.detailsInfoLabel}
-                    name={translate('Developer')}
-                    size={sizes.LARGE}
-                  >
-                    <span className={styles.studio}>{developer}</span>
-                  </InfoLabel>
-                ) : null}
-
-                {publisher && !isSmallScreen ? (
-                  <InfoLabel
-                    className={styles.detailsInfoLabel}
-                    name={translate('Publisher')}
-                    size={sizes.LARGE}
-                  >
-                    <span className={styles.studio}>{publisher}</span>
-                  </InfoLabel>
-                ) : null}
-
-                {gameEngine && !isSmallScreen ? (
-                  <InfoLabel
-                    className={styles.detailsInfoLabel}
-                    name={translate('GameEngine')}
-                    size={sizes.LARGE}
-                  >
-                    <span className={styles.studio}>{gameEngine}</span>
-                  </InfoLabel>
-                ) : null}
-
-                {gameModes.length > 0 && !isSmallScreen ? (
-                  <InfoLabel
-                    className={styles.detailsInfoLabel}
-                    name={translate('GameModes')}
-                    size={sizes.LARGE}
-                  >
-                    <span className={styles.studio}>
-                      {gameModes.join(', ')}
-                    </span>
-                  </InfoLabel>
-                ) : null}
-
-                {platforms.length > 0 && !isSmallScreen ? (
-                  <InfoLabel
-                    className={styles.detailsInfoLabel}
-                    name={translate('Platforms')}
-                    size={sizes.LARGE}
-                  >
-                    <span className={styles.studio}>
-                      {platforms
-                        .map((p: GamePlatform) => p.abbreviation || p.name)
-                        .join(', ')}
-                    </span>
-                  </InfoLabel>
-                ) : null}
-
-                {themes.length > 0 && !isSmallScreen ? (
-                  <InfoLabel
-                    className={styles.detailsInfoLabel}
-                    name={translate('Themes')}
-                    size={sizes.LARGE}
-                  >
-                    <span className={styles.studio}>{themes.join(', ')}</span>
-                  </InfoLabel>
-                ) : null}
+                {isSmallScreen ? null : <GameMetadataInfoLabels game={game} />}
               </div>
 
               <div ref={overviewRef} className={styles.overview}>
