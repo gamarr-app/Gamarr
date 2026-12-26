@@ -7,12 +7,7 @@ using NzbDrone.Core.Messaging.Commands;
 
 namespace NzbDrone.Core.RomCatalog
 {
-    public interface INoIntroCatalogSyncService
-    {
-        void Sync(int? catalogSourceId = null);
-    }
-
-    public class NoIntroCatalogSyncService : IExecute<NoIntroCatalogSyncCommand>, INoIntroCatalogSyncService
+    public class NoIntroCatalogSyncService : IExecute<NoIntroCatalogSyncCommand>
     {
         private readonly NoIntroCatalogSourceRepository _sourceRepository;
         private readonly NoIntroCatalogEntryRepository _entryRepository;

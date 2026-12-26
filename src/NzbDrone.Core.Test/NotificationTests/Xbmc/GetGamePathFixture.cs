@@ -47,16 +47,6 @@ namespace NzbDrone.Core.Test.NotificationTests.Xbmc
             _game.GameMetadata = new GameMetadata { IgdbId = IGDB_ID };
         }
 
-        private void GivenMatchingTitle()
-        {
-            _game = new Game
-            {
-                GameMetadataId = 1,
-                Title = _xbmcGames.First().Label
-            };
-            _game.GameMetadata = new GameMetadata { IgdbId = 99999 };
-        }
-
         private void GivenNoMatchingGame()
         {
             _game = new Game

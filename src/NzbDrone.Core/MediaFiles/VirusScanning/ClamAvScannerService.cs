@@ -36,8 +36,6 @@ namespace NzbDrone.Core.MediaFiles.VirusScanning
             _logger = logger;
         }
 
-        public string ScannerName => "ClamAV";
-
         public string DetectedScannerPath
         {
             get
@@ -152,11 +150,6 @@ namespace NzbDrone.Core.MediaFiles.VirusScanning
             }
 
             return result;
-        }
-
-        public VirusScanResult ScanFile(string filePath)
-        {
-            return ScanPath(filePath);
         }
 
         private string GetClamScanPath()

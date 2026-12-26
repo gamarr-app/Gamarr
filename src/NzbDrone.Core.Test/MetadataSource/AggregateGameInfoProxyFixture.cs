@@ -77,21 +77,6 @@ namespace NzbDrone.Core.Test.MetadataSource
                 TestLogger);
         }
 
-        private void GivenAllCredentials()
-        {
-            _configService.SetupGet(c => c.IgdbClientId).Returns("test-client-id");
-            _configService.SetupGet(c => c.IgdbClientSecret).Returns("test-client-secret");
-            _configService.SetupGet(c => c.RawgApiKey).Returns("test-rawg-key");
-
-            _subject = new AggregateGameInfoProxy(
-                _steamProxy.Object,
-                _rawgProxy.Object,
-                _igdbProxy.Object,
-                _configService.Object,
-                new NzbDrone.Common.Cache.CacheManager(),
-                TestLogger);
-        }
-
         private void InvokeMergeMetadata(GameMetadata existing, GameMetadata secondary)
         {
             GameMetadataMerger.Merge(existing, secondary, TestLogger);

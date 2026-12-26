@@ -84,22 +84,6 @@ namespace NzbDrone.Core.Validation.Paths
                 .WithMessage("Path is an ancestor of a game folder");
         }
 
-        public static IRuleBuilderOptions<T, int> SetPathValidator<T>(
-            this IRuleBuilder<T, int> ruleBuilder,
-            GameExistsValidator validator)
-        {
-            return ruleBuilder.Must(id => validator.Validate(id))
-                .WithMessage("Game already exists");
-        }
-
-        public static IRuleBuilderOptions<T, int> SetSteamAppIdValidator<T>(
-            this IRuleBuilder<T, int> ruleBuilder,
-            GameExistsValidator validator)
-        {
-            return ruleBuilder.Must(id => validator.ValidateSteamAppId(id))
-                .WithMessage("Game already exists");
-        }
-
         public static IRuleBuilderOptions<T, string> SetPathValidator<T>(
             this IRuleBuilder<T, string> ruleBuilder,
             FileExistsValidator validator)

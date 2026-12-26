@@ -12,16 +12,6 @@ namespace NzbDrone.Core.Validation.Paths
             _gameService = gameService;
         }
 
-        public bool Validate(int igdbId)
-        {
-            return Validate(igdbId, PlatformFamily.Unknown);
-        }
-
-        public bool ValidateSteamAppId(int steamAppId)
-        {
-            return ValidateSteamAppId(steamAppId, PlatformFamily.Unknown);
-        }
-
         // The same title may exist once per platform (#150). A platformed add
         // collides only with an entry of the SAME platform — existing
         // platform-agnostic entries don't block it (that's the upgrade path

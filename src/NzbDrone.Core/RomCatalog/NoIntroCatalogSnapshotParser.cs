@@ -5,12 +5,7 @@ using System.Xml.Linq;
 
 namespace NzbDrone.Core.RomCatalog
 {
-    public interface INoIntroCatalogSnapshotParser
-    {
-        NoIntroCatalogSnapshot Parse(string content);
-    }
-
-    public class NoIntroCatalogSnapshotParser : INoIntroCatalogSnapshotParser
+    public class NoIntroCatalogSnapshotParser
     {
         private static readonly Regex ClrMameHeaderRegex = new Regex(@"clrmamepro\s*\((?<body>.*?)\)\s*game\s*\(", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Singleline);
         private static readonly Regex ClrMameGameRegex = new Regex(@"game\s*\((?<body>.*?)(?=\n\s*game\s*\(|\z)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Singleline);
