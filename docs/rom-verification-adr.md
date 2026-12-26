@@ -2,7 +2,8 @@
 
 ## Status
 
-Approved for Todo 1 planning and implementation follow-up.
+Implemented as the ROM Check page. "What was built" below says where the first
+implementation is narrower than the original contract.
 
 ## Context
 
@@ -17,56 +18,62 @@ deferred: its TitleID-driven metadata model is a separate problem.
 
 ## Decision summary
 
-Gamarr will add a separate ROM inventory and verification aggregate for
-No-Intro-backed systems.
+Gamarr keeps a separate ROM verification aggregate for No-Intro-backed systems.
 
-- It will not implicitly reuse `GameFileId`, `HasFile`, or existing wanted
-  semantics. This ADR acts as the migration guard for those legacy concepts.
+- It does not reuse `HasFile` or wanted semantics, and nothing in it changes
+  them. This ADR acts as the migration guard for those legacy concepts.
 - ZIP verification is read-only. It does not imply extraction or an import
   overhaul.
 - Catalog truth comes from automatic pinned upstream DAT or catalog sync, with
   visible source, version, and last-sync metadata, plus a manual refresh action.
 
+## What was built
+
+- **Scope** is the game files Gamarr already knows, on games whose platform has
+  a loaded catalog. A game set to the generic `Nintendo` or `PlayStation`
+  platform is not checked: those also stand for consoles without a catalog.
+  There are no separate verification roots; files Gamarr does not know about
+  are not looked at.
+- **Trigger** is the `CheckRoms` command, started by the user. It is never
+  scheduled, since the first run reads every file in scope.
+- **Results** are one row per game file, replaced as a whole by each run. A run
+  that fails, or finds none of the files on disk, leaves the previous rows.
+- **Hashing** is shared with component matching (`GameFileHashes`): the triplet
+  describes the ROM, which for a `.zip` is the file inside it, and is reused
+  while the file's size and last-write time are unchanged.
+- **Matching** is SHA1, else MD5, else CRC32, against every loaded catalog, so
+  a dump listed under a sibling system (Game Boy and Game Boy Color) is not
+  called unknown.
+- **Missing** (catalog entries the library does not have) is not reported or
+  stored: it is thousands of rows per system, for a library that was never
+  meant to hold the whole set.
+
 ## Data model boundary
 
-The No-Intro feature owns a separate ROM inventory and verification aggregate.
+The No-Intro feature owns its own catalog and result tables.
 
-That aggregate is responsible for:
+The existing game and game-file model remains separate. A result refers to the
+game file it describes, and nothing reads a result to decide whether a game is
+present, wanted or monitored.
 
-- catalog source identity, pinned upstream release metadata, sync timestamps,
-  and sync failure state
-- canonical catalog entries and their hash truth
-- managed library membership for verification roots and system scope
-- per-library-file verification results for raw files and ZIP-contained ROM
-  payloads
-- orthogonal duplicate and missing-set reporting
-- expected filename resolution for the selected rename profile
-
-The existing game and game-file model remains separate.
-
-- Do not implicitly reuse `GameFileId` as the identity of a verified ROM record.
-- Do not implicitly reuse `HasFile` as proof that a ROM is verified or present
-  in a managed verification set.
-- Do not reuse existing wanted semantics. `Missing` for ROM verification is a
-  separate verification-set concept, not a replacement for existing wanted or
-  monitored flows.
+- Do not implicitly reuse `HasFile` as proof that a ROM is verified.
+- Do not reuse existing wanted semantics.
 
 If a later implementation needs a compatibility bridge, it must be an explicit
 migration path, not hidden semantic reuse.
 
 ## Verification status table
 
-| Status | Scope | Meaning | Notes |
-| --- | --- | --- | --- |
-| Verified | per file | The ROM payload hash matches a loaded No-Intro catalog entry, and the filename matches the selected rename profile | Name checks are profile-relative |
-| Name mismatch | per file | The ROM payload hash matches a loaded No-Intro catalog entry, but the filename or path shape differs from the selected rename profile | Relative to the selected rename profile |
-| Unknown | per file | The ROM payload hash matches no loaded No-Intro catalog entry | Not a naming issue |
-| Bad dump | per file | The ROM payload hash matches a known bad, overdump, headered, or otherwise non-good catalog entry, or a deterministic bad-dump rule | Takes precedence over Verified in summary views |
-| Duplicate | orthogonal flag | More than one managed library file resolves to the same canonical No-Intro entry | Does not replace the per-file verification state |
-| Missing | verification set | A catalog entry the managed verification set expects is absent from the managed library scope | Scoped to the managed verification set |
+| Status | Meaning | Notes |
+| --- | --- | --- |
+| Verified | The ROM hash matches a loaded catalog entry, and the filename matches the selected rename profile | Name checks are profile-relative. A zip goes by the ROM's name with `.zip` |
+| Name mismatch ("Wrongly named") | The ROM hash matches a loaded catalog entry, but the filename differs | Relative to the selected rename profile |
+| Unknown | The ROM hash matches no loaded catalog entry | When the filename is that of an entry, the reason says the contents differ |
+| Bad dump | The ROM hash matches a catalog entry flagged as a bad dump | Takes precedence over Verified. The libretro DATs carry no such flags, so with the default sources this does not occur |
+| Not checked | Nothing could be compared | Says why: folder, missing, unreadable, damaged or unsupported archive, more than one file in a zip, a file type the catalog does not list, or a disc image on a console whose catalog only lists downloads |
+| Duplicate | Orthogonal flag: more than one checked file resolves to the same catalog entry | Does not replace the status |
 
-Summary precedence for the primary per-file state is: Bad dump, Unknown, Name
-mismatch, Verified. Duplicate and Missing remain orthogonal signals.
+A file that could not be compared is never reported as Unknown or Bad dump.
 
 ## ZIP/raw matching rules
 
@@ -80,8 +87,7 @@ from raw ROM bytes.
   against the same catalog truth used for loose files.
 - Raw and ZIP matches converge on the same canonical ROM entry when the payload
   bytes are the same.
-- V1 must classify ambiguous or unsupported multi-member archives
-  deterministically instead of guessing.
+- A zip with more than one file is Not checked, as are other archive formats.
 - A successful ZIP match grants no separate import semantics, extracted-file
   lifecycle, or ownership change.
 
@@ -90,13 +96,13 @@ from raw ROM bytes.
 | Area | V1 decision |
 | --- | --- |
 | Architecture scope | Generic No-Intro systems architecture scope |
-| Initial validation examples | GBA and Nintendo DS |
+| Platforms | Every platform with a loaded catalog |
 | Catalog source | Automatic pinned upstream DAT or catalog sync |
 | Catalog visibility | Show source, version, last-sync, last-attempt, and refresh failure state |
 | Refresh behavior | Keep prior good catalog data visible on failed refresh, allow manual refresh |
 | Verification inputs | Raw ROM files and ZIP-contained ROM payloads |
 | Naming behavior | Keep current Gamarr naming as default, add No-Intro-aware profile evaluation |
-| Missing scope | Managed verification set only |
+| Missing scope | Not built |
 | ZIP behavior | Read-only verification only |
 | Switch | Deferred |
 
@@ -126,7 +132,7 @@ because they prove the generic design against real library shapes.
 
 ## Explicit non-goals
 
-- No implicit reuse of `GameFileId`, `HasFile`, or existing wanted semantics.
+- No implicit reuse of `HasFile` or existing wanted semantics.
 - No archive extraction workflow change.
 - No ROM import overhaul.
 - No forced bulk rename of existing ROM libraries.
@@ -136,6 +142,6 @@ because they prove the generic design against real library shapes.
 ## Consequences
 
 This boundary keeps today's game and file behavior stable while making room for
-ROM-specific verification truth, duplicate detection, missing-set reporting, and
-profile-relative naming checks. It also keeps ZIP support narrow and safe,
-because verification stays read-only in v1.
+ROM-specific verification truth, duplicate detection, and profile-relative
+naming checks. It also keeps ZIP support narrow and safe, because verification
+stays read-only in v1.
