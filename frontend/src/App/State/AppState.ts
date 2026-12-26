@@ -6,7 +6,6 @@ import CaptchaAppState from './CaptchaAppState';
 import CommandAppState from './CommandAppState';
 import CustomFiltersAppState from './CustomFiltersAppState';
 import DiscoverGameAppState from './DiscoverGameAppState';
-import ExtraFilesAppState from './ExtraFilesAppState';
 import GameBlocklistAppState from './GameBlocklistAppState';
 import GameCollectionAppState from './GameCollectionAppState';
 import GameFilesAppState from './GameFilesAppState';
@@ -91,7 +90,6 @@ interface AppState {
   commands: CommandAppState;
   customFilters: CustomFiltersAppState;
   discoverGame: DiscoverGameAppState;
-  extraFiles: ExtraFilesAppState;
   history: HistoryAppState;
   importGame: ImportGameAppState;
   interactiveImport: InteractiveImportAppState;

@@ -6,7 +6,6 @@ import * as captcha from './captchaActions';
 import * as commands from './commandActions';
 import * as customFilters from './customFilterActions';
 import * as discoverGame from './discoverGameActions';
-import * as extraFiles from './extraFileActions';
 import * as games from './gameActions';
 import * as gameBlocklist from './gameBlocklistActions';
 import * as gameCollections from './gameCollectionActions';
@@ -39,7 +38,6 @@ export default [
   customFilters,
   discoverGame,
   gameFiles,
-  extraFiles,
   history,
   importGame,
   interactiveImportActions,
