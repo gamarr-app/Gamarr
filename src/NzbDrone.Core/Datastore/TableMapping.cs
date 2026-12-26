@@ -159,10 +159,8 @@ namespace NzbDrone.Core.Datastore
             Mapper.Entity<NoIntroCatalogSource>("NoIntroCatalogSources").RegisterModel();
             Mapper.Entity<NoIntroCatalogEntry>("NoIntroCatalogEntries").RegisterModel();
             Mapper.Entity<NoIntroCatalogHash>("NoIntroCatalogHashes").RegisterModel();
-            Mapper.Entity<NoIntroSystemMapping>("NoIntroSystemMappings").RegisterModel();
-            Mapper.Entity<NoIntroVerificationSet>("NoIntroVerificationSets").RegisterModel();
-            Mapper.Entity<NoIntroVerificationSnapshot>("NoIntroVerificationSnapshots").RegisterModel();
-            Mapper.Entity<NoIntroVerificationResult>("NoIntroVerificationResults").RegisterModel();
+            Mapper.Entity<NoIntroVerificationResult>("NoIntroVerificationResults").RegisterModel()
+                  .Ignore(x => x.GameId);
             Mapper.Entity<GameFileHash>("GameFileHashes").RegisterModel();
             Mapper.Entity<Tag>("Tags").RegisterModel();
             Mapper.Entity<ReleaseProfile>("ReleaseProfiles").RegisterModel();

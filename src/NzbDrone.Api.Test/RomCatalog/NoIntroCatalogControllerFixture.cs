@@ -13,7 +13,7 @@ namespace NzbDrone.Api.Test.RomCatalog
     public class NoIntroCatalogControllerFixture : TestBase<NoIntroCatalogController>
     {
         [Test]
-        public void NoIntroApi_should_surface_catalog_source_metadata_and_verification_rows()
+        public void NoIntroApi_should_surface_catalog_source_metadata_and_the_verification_report()
         {
             Mocker.GetMock<INoIntroCatalogSourceRepository>()
                 .Setup(x => x.All())
@@ -29,25 +29,35 @@ namespace NzbDrone.Api.Test.RomCatalog
                     }
                 });
 
-            Mocker.GetMock<INoIntroVerificationResultRepository>()
-                .Setup(x => x.All())
-                .Returns(new List<NoIntroVerificationResult>
+            Mocker.GetMock<INoIntroVerificationService>()
+                .Setup(x => x.GetReport())
+                .Returns(new NoIntroVerificationReport
                 {
-                    new NoIntroVerificationResult
+                    HasCatalogs = true,
+                    FileCount = 4,
+                    Results = new List<NoIntroVerificationResult>
                     {
-                        Id = 11,
-                        SnapshotId = 2,
-                        VerificationSetId = 3,
-                        ActualFileName = "0001 - F-Zero.zip",
-                        ExpectedFileName = "F-Zero.zip",
-                        VerificationStatus = NoIntroVerificationStatus.NameMismatch,
-                        IsDuplicate = true,
-                        VerifiedAt = new DateTime(2026, 7, 18, 1, 0, 0, DateTimeKind.Utc)
+                        new NoIntroVerificationResult
+                        {
+                            Id = 11,
+                            GameId = 2,
+                            GameFileId = 3,
+                            RelativePath = "0001 - F-Zero.zip",
+                            ExpectedFileName = "F-Zero.zip",
+                            Status = NoIntroVerificationStatus.NameMismatch,
+                            IsDuplicate = true,
+                            CheckedAt = new DateTime(2026, 7, 18, 1, 0, 0, DateTimeKind.Utc)
+                        }
                     }
                 });
 
             Subject.GetSources().Should().ContainSingle(x => x.Id == 7 && x.CatalogVersion == "2026-07-18" && x.LastSuccessfulSync.HasValue);
-            Subject.GetVerificationResults().Should().ContainSingle(x => x.Id == 11 && x.VerificationStatus == NoIntroVerificationStatus.NameMismatch && x.IsDuplicate);
+
+            var report = Subject.GetVerificationReport();
+
+            report.HasCatalogs.Should().BeTrue();
+            report.FileCount.Should().Be(4);
+            report.Results.Should().ContainSingle(x => x.Id == 11 && x.GameId == 2 && x.GameFileId == 3 && x.Status == NoIntroVerificationStatus.NameMismatch && x.IsDuplicate);
         }
 
         [Test]

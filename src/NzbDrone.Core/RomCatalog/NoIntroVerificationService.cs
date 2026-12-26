@@ -1,285 +1,275 @@
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.IO;
 using System.Linq;
-using ICSharpCode.SharpZipLib.Zip;
+using NLog;
+using NzbDrone.Common.Disk;
+using NzbDrone.Common.Instrumentation.Extensions;
+using NzbDrone.Core.Games;
+using NzbDrone.Core.MediaFiles;
+using NzbDrone.Core.MediaFiles.Archives;
+using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Organizer;
 
 namespace NzbDrone.Core.RomCatalog
 {
     public interface INoIntroVerificationService
     {
-        NoIntroVerificationSnapshot Verify(int verificationSetId, IEnumerable<string> filePaths);
+        NoIntroVerificationReport GetReport();
     }
 
-    public class NoIntroVerificationService : INoIntroVerificationService
+    public class NoIntroVerificationReport
     {
-        private readonly NoIntroVerificationSetRepository _verificationSetRepository;
-        private readonly NoIntroVerificationSnapshotRepository _snapshotRepository;
-        private readonly NoIntroVerificationResultRepository _resultRepository;
-        private readonly NoIntroCatalogEntryRepository _entryRepository;
-        private readonly NoIntroCatalogHashRepository _hashRepository;
+        // Whether any catalog has loaded entries at all.
+        public bool HasCatalogs { get; set; }
+
+        // Game files a check would look at now.
+        public int FileCount { get; set; }
+
+        public List<NoIntroVerificationResult> Results { get; set; }
+    }
+
+    /// <summary>
+    /// Checks the game files Gamarr knows about against the No-Intro catalogs.
+    /// The user's files are only ever read.
+    /// </summary>
+    public class NoIntroVerificationService : INoIntroVerificationService, IExecute<CheckRomsCommand>
+    {
+        private readonly INoIntroCatalogEntryRepository _entryRepository;
+        private readonly INoIntroCatalogHashRepository _catalogHashRepository;
+        private readonly INoIntroVerificationResultRepository _resultRepository;
+        private readonly IGameFileHashRepository _fileHashRepository;
+        private readonly IGameFileHashService _fileHashService;
+        private readonly IGameService _gameService;
+        private readonly IMediaFileService _mediaFileService;
         private readonly INamingConfigService _namingConfigService;
+        private readonly IDiskProvider _diskProvider;
+        private readonly ICommandResultReporter _commandResultReporter;
+        private readonly Logger _logger;
 
-        public NoIntroVerificationService(
-            NoIntroVerificationSetRepository verificationSetRepository,
-            NoIntroVerificationSnapshotRepository snapshotRepository,
-            NoIntroVerificationResultRepository resultRepository,
-            NoIntroCatalogEntryRepository entryRepository,
-            NoIntroCatalogHashRepository hashRepository,
-            INamingConfigService namingConfigService)
+        public NoIntroVerificationService(INoIntroCatalogEntryRepository entryRepository,
+                                          INoIntroCatalogHashRepository catalogHashRepository,
+                                          INoIntroVerificationResultRepository resultRepository,
+                                          IGameFileHashRepository fileHashRepository,
+                                          IGameFileHashService fileHashService,
+                                          IGameService gameService,
+                                          IMediaFileService mediaFileService,
+                                          INamingConfigService namingConfigService,
+                                          IDiskProvider diskProvider,
+                                          ICommandResultReporter commandResultReporter,
+                                          Logger logger)
         {
-            _verificationSetRepository = verificationSetRepository;
-            _snapshotRepository = snapshotRepository;
-            _resultRepository = resultRepository;
             _entryRepository = entryRepository;
-            _hashRepository = hashRepository;
+            _catalogHashRepository = catalogHashRepository;
+            _resultRepository = resultRepository;
+            _fileHashRepository = fileHashRepository;
+            _fileHashService = fileHashService;
+            _gameService = gameService;
+            _mediaFileService = mediaFileService;
             _namingConfigService = namingConfigService;
+            _diskProvider = diskProvider;
+            _commandResultReporter = commandResultReporter;
+            _logger = logger;
         }
 
-        public NoIntroVerificationSnapshot Verify(int verificationSetId, IEnumerable<string> filePaths)
+        /// <remarks>Database only, so it is safe on a request path.</remarks>
+        public NoIntroVerificationReport GetReport()
         {
-            var verificationSet = _verificationSetRepository.Get(verificationSetId);
-            var snapshot = _snapshotRepository.Insert(new NoIntroVerificationSnapshot
+            var platforms = _entryRepository.GetPlatformFamilies()
+                .Where(x => x != PlatformFamily.Unknown)
+                .ToHashSet();
+            var games = GetGames(platforms.Contains);
+            var gameIdByFileId = _mediaFileService.GetFilesByGames(games.Keys).ToDictionary(x => x.Id, x => x.GameId);
+            var results = new List<NoIntroVerificationResult>();
+
+            // A file or game removed since the run takes its result with it.
+            foreach (var result in _resultRepository.All())
             {
-                VerificationSetId = verificationSet.Id,
-                CatalogSourceId = verificationSet.CatalogSourceId,
-                CatalogRevision = string.Empty,
-                StartedAt = DateTime.UtcNow
-            });
-
-            var entries = _entryRepository.GetBySourceId(verificationSet.CatalogSourceId);
-            var entryIds = entries.Select(x => x.Id).ToList();
-            var hashes = _hashRepository.GetByEntryIds(entryIds);
-            var renameProfile = _namingConfigService.GetConfig().RenameProfile;
-            var hashMap = hashes.GroupBy(x => $"{x.HashType}:{x.HashValue}".ToLowerInvariant())
-                .ToDictionary(x => x.Key, x => x.First());
-            var entryMap = entries.ToDictionary(x => x.Id);
-
-            var results = filePaths.Select(path => VerifyPath(snapshot, verificationSet, path, hashMap, entryMap, renameProfile)).ToList();
-            MarkDuplicates(results);
-            results.AddRange(BuildMissingResults(snapshot, verificationSet, entries, results));
-
-            _resultRepository.InsertMany(results);
-
-            snapshot.CompletedAt = DateTime.UtcNow;
-            return _snapshotRepository.Update(snapshot);
-        }
-
-        private static NoIntroVerificationResult VerifyPath(
-            NoIntroVerificationSnapshot snapshot,
-            NoIntroVerificationSet verificationSet,
-            string path,
-            Dictionary<string, NoIntroCatalogHash> hashMap,
-            Dictionary<int, NoIntroCatalogEntry> entryMap,
-            RenameProfile renameProfile)
-        {
-            try
-            {
-                return Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase)
-                    ? VerifyArchive(snapshot, verificationSet, path, hashMap, entryMap, renameProfile)
-                    : VerifyFile(snapshot, verificationSet, path, hashMap, entryMap, renameProfile);
-            }
-            catch (Exception)
-            {
-                return BuildUnknownResult(snapshot, verificationSet, path, Path.GetFileName(path), null, null, null);
-            }
-        }
-
-        private static NoIntroVerificationResult VerifyFile(
-            NoIntroVerificationSnapshot snapshot,
-            NoIntroVerificationSet verificationSet,
-            string path,
-            Dictionary<string, NoIntroCatalogHash> hashMap,
-            Dictionary<int, NoIntroCatalogEntry> entryMap,
-            RenameProfile renameProfile)
-        {
-            using var stream = File.OpenRead(path);
-            var hashes = ComputeHashes(stream);
-            return BuildMatchedResult(snapshot, verificationSet, path, null, null, Path.GetFileName(path), hashes, hashMap, entryMap, renameProfile);
-        }
-
-        private static NoIntroVerificationResult VerifyArchive(
-            NoIntroVerificationSnapshot snapshot,
-            NoIntroVerificationSet verificationSet,
-            string path,
-            Dictionary<string, NoIntroCatalogHash> hashMap,
-            Dictionary<int, NoIntroCatalogEntry> entryMap,
-            RenameProfile renameProfile)
-        {
-            using var fileStream = File.OpenRead(path);
-            using var zipFile = new ZipFile(fileStream);
-            var fileEntries = zipFile.Cast<ZipEntry>().Where(x => x.IsFile).ToList();
-
-            if (fileEntries.Count != 1)
-            {
-                return new NoIntroVerificationResult
+                if (gameIdByFileId.TryGetValue(result.GameFileId, out var gameId))
                 {
-                    SnapshotId = snapshot.Id,
-                    VerificationSetId = verificationSet.Id,
-                    CatalogEntryId = null,
-                    RelativePath = GetRelativePath(verificationSet.RootPath, path),
-                    ArchivePath = GetRelativePath(verificationSet.RootPath, path),
-                    MemberPath = null,
-                    ActualFileName = Path.GetFileName(path),
-                    ExpectedFileName = null,
-                    HashType = null,
-                    HashValue = null,
-                    VerificationStatus = NoIntroVerificationStatus.Unknown,
-                    IsDuplicate = false,
-                    IsMissing = false,
-                    VerifiedAt = DateTime.UtcNow
-                };
-            }
-
-            var entry = fileEntries[0];
-            using var memberStream = zipFile.GetInputStream(entry);
-            var hashes = ComputeHashes(memberStream);
-
-            return BuildMatchedResult(snapshot, verificationSet, path, GetRelativePath(verificationSet.RootPath, path), entry.Name, Path.GetFileName(path), hashes, hashMap, entryMap, renameProfile);
-        }
-
-        private static NoIntroVerificationResult BuildMatchedResult(
-            NoIntroVerificationSnapshot snapshot,
-            NoIntroVerificationSet verificationSet,
-            string fullPath,
-            string archivePath,
-            string memberPath,
-            string actualFileName,
-            NoIntroHashTriplet hashes,
-            Dictionary<string, NoIntroCatalogHash> hashMap,
-            Dictionary<int, NoIntroCatalogEntry> entryMap,
-            RenameProfile renameProfile)
-        {
-            var matchedHash = FindMatch(hashes, hashMap);
-
-            if (matchedHash == null)
-            {
-                return BuildUnknownResult(snapshot, verificationSet, fullPath, actualFileName, archivePath, memberPath, hashes);
-            }
-
-            var catalogEntry = entryMap[matchedHash.CatalogEntryId];
-            var expectedFileName = NoIntroRenameProfileEvaluator.GetExpectedFileName(catalogEntry, actualFileName, renameProfile);
-            var verificationStatus = matchedHash.IsBadDump
-                ? NoIntroVerificationStatus.BadDump
-                : NoIntroRenameProfileEvaluator.MatchesProfile(catalogEntry, actualFileName, renameProfile)
-                    ? NoIntroVerificationStatus.Verified
-                    : NoIntroVerificationStatus.NameMismatch;
-
-            return new NoIntroVerificationResult
-            {
-                SnapshotId = snapshot.Id,
-                VerificationSetId = verificationSet.Id,
-                CatalogEntryId = catalogEntry.Id,
-                RelativePath = GetRelativePath(verificationSet.RootPath, fullPath),
-                ArchivePath = archivePath,
-                MemberPath = memberPath,
-                ActualFileName = actualFileName,
-                ExpectedFileName = expectedFileName,
-                HashType = matchedHash.HashType,
-                HashValue = matchedHash.HashValue,
-                VerificationStatus = verificationStatus,
-                IsDuplicate = false,
-                IsMissing = false,
-                VerifiedAt = DateTime.UtcNow
-            };
-        }
-
-        private static NoIntroCatalogHash FindMatch(NoIntroHashTriplet hashes, Dictionary<string, NoIntroCatalogHash> hashMap)
-        {
-            return TryGetHash("sha1", hashes.Sha1, hashMap) ??
-                   TryGetHash("md5", hashes.Md5, hashMap) ??
-                   TryGetHash("crc32", hashes.Crc32, hashMap);
-        }
-
-        private static NoIntroCatalogHash TryGetHash(string hashType, string hashValue, Dictionary<string, NoIntroCatalogHash> hashMap)
-        {
-            if (string.IsNullOrWhiteSpace(hashValue))
-            {
-                return null;
-            }
-
-            hashMap.TryGetValue($"{hashType}:{hashValue}".ToLowerInvariant(), out var matchedHash);
-            return matchedHash;
-        }
-
-        private static void MarkDuplicates(List<NoIntroVerificationResult> results)
-        {
-            var duplicates = results.Where(x => x.CatalogEntryId.HasValue).GroupBy(x => x.CatalogEntryId.Value).Where(x => x.Count() > 1);
-
-            foreach (var duplicateGroup in duplicates)
-            {
-                foreach (var result in duplicateGroup)
-                {
-                    result.IsDuplicate = true;
+                    result.GameId = gameId;
+                    results.Add(result);
                 }
             }
-        }
 
-        private static List<NoIntroVerificationResult> BuildMissingResults(
-            NoIntroVerificationSnapshot snapshot,
-            NoIntroVerificationSet verificationSet,
-            List<NoIntroCatalogEntry> entries,
-            List<NoIntroVerificationResult> results)
-        {
-            var matchedEntryIds = results.Where(x => x.CatalogEntryId.HasValue).Select(x => x.CatalogEntryId.Value).ToHashSet();
-
-            return entries.Where(entry => !matchedEntryIds.Contains(entry.Id)).Select(entry => new NoIntroVerificationResult
+            return new NoIntroVerificationReport
             {
-                SnapshotId = snapshot.Id,
-                VerificationSetId = verificationSet.Id,
-                CatalogEntryId = entry.Id,
-                RelativePath = string.Empty,
-                ArchivePath = null,
-                MemberPath = null,
-                ActualFileName = string.Empty,
-                ExpectedFileName = entry.CanonicalFileName,
-                HashType = null,
-                HashValue = null,
-                VerificationStatus = NoIntroVerificationStatus.Unknown,
-                IsDuplicate = false,
-                IsMissing = true,
-                VerifiedAt = DateTime.UtcNow
-            }).ToList();
-        }
-
-        private static string GetRelativePath(string rootPath, string fullPath)
-        {
-            return fullPath.StartsWith(rootPath, StringComparison.OrdinalIgnoreCase)
-                ? fullPath.Substring(rootPath.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-                : fullPath;
-        }
-
-        private static NoIntroVerificationResult BuildUnknownResult(
-            NoIntroVerificationSnapshot snapshot,
-            NoIntroVerificationSet verificationSet,
-            string fullPath,
-            string actualFileName,
-            string archivePath,
-            string memberPath,
-            NoIntroHashTriplet hashes)
-        {
-            return new NoIntroVerificationResult
-            {
-                SnapshotId = snapshot.Id,
-                VerificationSetId = verificationSet.Id,
-                RelativePath = GetRelativePath(verificationSet.RootPath, fullPath),
-                ArchivePath = archivePath,
-                MemberPath = memberPath,
-                ActualFileName = actualFileName,
-                ExpectedFileName = null,
-                HashType = hashes?.PreferredHashType,
-                HashValue = hashes?.PreferredHashValue,
-                VerificationStatus = NoIntroVerificationStatus.Unknown,
-                IsDuplicate = false,
-                IsMissing = false,
-                VerifiedAt = DateTime.UtcNow
+                HasCatalogs = platforms.Count > 0,
+                FileCount = gameIdByFileId.Count,
+                Results = results
             };
         }
 
-        private static NoIntroHashTriplet ComputeHashes(Stream stream)
+        public void Execute(CheckRomsCommand message)
         {
-            return NoIntroRomHasher.Compute(stream);
+            var coverage = new NoIntroCatalogCoverage(_entryRepository.All(), _catalogHashRepository.All());
+            var games = GetGames(coverage.Covers);
+            var files = _mediaFileService.GetFilesByGames(games.Keys);
+            var storedHashes = _fileHashRepository.GetByGameFileIds(files.Select(x => x.Id).ToList())
+                .ToDictionary(x => x.GameFileId);
+            var renameProfile = _namingConfigService.GetConfig().RenameProfile;
+            var checks = new List<FileCheck>();
+
+            foreach (var file in files)
+            {
+                _logger.ProgressInfo("Checking ROM {0} of {1}", checks.Count + 1, files.Count);
+
+                storedHashes.TryGetValue(file.Id, out var stored);
+                checks.Add(Check(file, games[file.GameId], stored, coverage, renameProfile));
+            }
+
+            foreach (var duplicates in checks.Where(x => x.EntryId.HasValue).GroupBy(x => x.EntryId).Where(x => x.Count() > 1))
+            {
+                foreach (var check in duplicates)
+                {
+                    check.Result.IsDuplicate = true;
+                }
+            }
+
+            var results = checks.Select(x => x.Result).ToList();
+
+            // An unmounted share looks like every file having gone. Keep what
+            // the last run found rather than replacing it with that.
+            if (results.Count > 0 &&
+                results.All(x => x.Reason == NoIntroVerificationReason.Missing) &&
+                _resultRepository.HasItems())
+            {
+                _logger.Warn("ROM check found none of the {0} files on disk. Is the storage mounted? The previous results were kept.", results.Count);
+                _commandResultReporter.Report(CommandResult.Unsuccessful);
+
+                return;
+            }
+
+            _resultRepository.ReplaceAll(results);
+
+            _logger.ProgressInfo("ROM check complete, {0} files", results.Count);
         }
+
+        private Dictionary<int, Game> GetGames(Func<PlatformFamily, bool> isCovered)
+        {
+            return _gameService.GetAllGames()
+                .Where(x => isCovered(x.Platform))
+                .ToDictionary(x => x.Id);
+        }
+
+        private FileCheck Check(GameFile file, Game game, GameFileHash stored, NoIntroCatalogCoverage coverage, RenameProfile renameProfile)
+        {
+            var result = new NoIntroVerificationResult
+            {
+                GameFileId = file.Id,
+                RelativePath = file.RelativePath ?? string.Empty,
+                CheckedAt = DateTime.UtcNow
+            };
+
+            var path = string.Empty;
+
+            try
+            {
+                path = file.GetPath(game);
+
+                if (file.IsFolder(game))
+                {
+                    result.RelativePath = game.GetFolderRelativePath();
+
+                    return NotChecked(result, NoIntroVerificationReason.Folder);
+                }
+
+                if (_diskProvider.FolderExists(path))
+                {
+                    return NotChecked(result, NoIntroVerificationReason.Folder);
+                }
+
+                if (!_diskProvider.FileExists(path))
+                {
+                    return NotChecked(result, NoIntroVerificationReason.Missing);
+                }
+
+                if (GameArchiveFiles.IsArchiveFile(path) && !RomPayload.IsZip(path))
+                {
+                    return NotChecked(result, NoIntroVerificationReason.UnsupportedArchive);
+                }
+
+                using var payload = RomPayload.Open(_diskProvider, path);
+                var notComparable = coverage.WhyNotComparable(game.Platform, payload.FileName);
+
+                if (notComparable != NoIntroVerificationReason.None)
+                {
+                    return NotChecked(result, notComparable);
+                }
+
+                var dump = _fileHashService.GetHash(file.Id, path, payload, stored);
+
+                return Compare(result, game, Path.GetFileName(path), dump, coverage, renameProfile);
+            }
+            catch (RomPayloadException ex)
+            {
+                _logger.Debug(ex, "Unable to check ROM {0}", path);
+
+                return NotChecked(result, ex.Reason);
+            }
+            catch (Exception ex) when (ex is not DbException)
+            {
+                // One locked or broken file never ends the run. A database
+                // failure does, and leaves the previous results in place.
+                _logger.Warn(ex, "Unable to read ROM {0}", path);
+
+                return NotChecked(result, NoIntroVerificationReason.Unreadable);
+            }
+        }
+
+        private static FileCheck Compare(NoIntroVerificationResult result,
+                                         Game game,
+                                         string fileName,
+                                         GameFileHash dump,
+                                         NoIntroCatalogCoverage coverage,
+                                         RenameProfile renameProfile)
+        {
+            var matches = coverage.FindMatches(dump);
+
+            if (matches.Count == 0)
+            {
+                result.Status = NoIntroVerificationStatus.Unknown;
+                result.Reason = coverage.HasEntryNamed(game.Platform, fileName)
+                    ? NoIntroVerificationReason.ContentsDiffer
+                    : NoIntroVerificationReason.None;
+
+                return new FileCheck(result, null);
+            }
+
+            // The same dump can be listed by several catalogs. Prefer the entry
+            // that goes by the file's name, then one of the game's platform.
+            var entry = matches.Select(x => coverage.GetEntry(x.CatalogEntryId))
+                .OrderByDescending(x => NoIntroRenameProfileEvaluator.MatchesProfile(x, fileName, renameProfile))
+                .ThenByDescending(x => x.PlatformFamily == game.Platform)
+                .ThenBy(x => x.SystemKey, StringComparer.Ordinal)
+                .ThenBy(x => x.CanonicalName, StringComparer.Ordinal)
+                .First();
+
+            if (matches.Any(x => x.IsBadDump))
+            {
+                result.Status = NoIntroVerificationStatus.BadDump;
+            }
+            else
+            {
+                result.Status = NoIntroRenameProfileEvaluator.MatchesProfile(entry, fileName, renameProfile)
+                    ? NoIntroVerificationStatus.Verified
+                    : NoIntroVerificationStatus.NameMismatch;
+            }
+
+            result.ExpectedFileName = NoIntroRenameProfileEvaluator.GetExpectedFileName(entry, fileName, renameProfile);
+
+            return new FileCheck(result, entry.Id);
+        }
+
+        private static FileCheck NotChecked(NoIntroVerificationResult result, NoIntroVerificationReason reason)
+        {
+            result.Status = NoIntroVerificationStatus.NotChecked;
+            result.Reason = reason;
+
+            return new FileCheck(result, null);
+        }
+
+        private sealed record FileCheck(NoIntroVerificationResult Result, int? EntryId);
     }
 }

@@ -72,22 +72,23 @@ namespace Gamarr.Api.V3.RomCatalog
         public NoIntroRomComponentType ComponentType { get; set; }
     }
 
+    public class NoIntroVerificationReportResource
+    {
+        public bool HasCatalogs { get; set; }
+        public int FileCount { get; set; }
+        public List<NoIntroVerificationResultResource> Results { get; set; } = new List<NoIntroVerificationResultResource>();
+    }
+
     public class NoIntroVerificationResultResource : RestResource
     {
-        public int SnapshotId { get; set; }
-        public int VerificationSetId { get; set; }
-        public int? CatalogEntryId { get; set; }
+        public int GameId { get; set; }
+        public int GameFileId { get; set; }
         public string RelativePath { get; set; }
-        public string ArchivePath { get; set; }
-        public string MemberPath { get; set; }
-        public string ActualFileName { get; set; }
+        public NoIntroVerificationStatus Status { get; set; }
+        public NoIntroVerificationReason Reason { get; set; }
         public string ExpectedFileName { get; set; }
-        public string HashType { get; set; }
-        public string HashValue { get; set; }
-        public NoIntroVerificationStatus VerificationStatus { get; set; }
         public bool IsDuplicate { get; set; }
-        public bool IsMissing { get; set; }
-        public DateTime VerifiedAt { get; set; }
+        public DateTime CheckedAt { get; set; }
     }
 
     public static class NoIntroCatalogResourceMapper
@@ -133,6 +134,21 @@ namespace Gamarr.Api.V3.RomCatalog
             };
         }
 
+        public static NoIntroVerificationReportResource ToResource(this NoIntroVerificationReport model)
+        {
+            if (model == null)
+            {
+                return null;
+            }
+
+            return new NoIntroVerificationReportResource
+            {
+                HasCatalogs = model.HasCatalogs,
+                FileCount = model.FileCount,
+                Results = model.Results.Select(ToResource).ToList()
+            };
+        }
+
         public static NoIntroVerificationResultResource ToResource(this NoIntroVerificationResult model)
         {
             if (model == null)
@@ -143,20 +159,14 @@ namespace Gamarr.Api.V3.RomCatalog
             return new NoIntroVerificationResultResource
             {
                 Id = model.Id,
-                SnapshotId = model.SnapshotId,
-                VerificationSetId = model.VerificationSetId,
-                CatalogEntryId = model.CatalogEntryId,
+                GameId = model.GameId,
+                GameFileId = model.GameFileId,
                 RelativePath = model.RelativePath,
-                ArchivePath = model.ArchivePath,
-                MemberPath = model.MemberPath,
-                ActualFileName = model.ActualFileName,
+                Status = model.Status,
+                Reason = model.Reason,
                 ExpectedFileName = model.ExpectedFileName,
-                HashType = model.HashType,
-                HashValue = model.HashValue,
-                VerificationStatus = model.VerificationStatus,
                 IsDuplicate = model.IsDuplicate,
-                IsMissing = model.IsMissing,
-                VerifiedAt = model.VerifiedAt
+                CheckedAt = model.CheckedAt
             };
         }
 

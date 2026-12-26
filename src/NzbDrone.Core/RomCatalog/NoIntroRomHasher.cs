@@ -30,9 +30,7 @@ namespace NzbDrone.Core.RomCatalog
             {
                 Md5 = ToHex(md5.Hash),
                 Sha1 = ToHex(sha1.Hash),
-                Crc32 = crc.Value.ToString("X8"),
-                PreferredHashType = "sha1",
-                PreferredHashValue = ToHex(sha1.Hash)
+                Crc32 = crc.Value.ToString("X8")
             };
         }
 
@@ -47,7 +45,5 @@ namespace NzbDrone.Core.RomCatalog
         public string Md5 { get; set; }
         public string Sha1 { get; set; }
         public string Crc32 { get; set; }
-        public string PreferredHashType { get; set; }
-        public string PreferredHashValue { get; set; }
     }
 }

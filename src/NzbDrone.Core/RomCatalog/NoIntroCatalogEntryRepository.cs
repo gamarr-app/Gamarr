@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Dapper;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Messaging.Events;
@@ -10,6 +11,7 @@ namespace NzbDrone.Core.RomCatalog
     {
         List<NoIntroCatalogEntry> GetBySourceId(int catalogSourceId);
         List<NoIntroCatalogEntry> GetByPlatformFamily(PlatformFamily platformFamily);
+        List<PlatformFamily> GetPlatformFamilies();
         void DeleteBySourceId(int catalogSourceId);
     }
 
@@ -29,6 +31,15 @@ namespace NzbDrone.Core.RomCatalog
         {
             var relevantFamilies = NoIntroCatalogDefaults.GetRelevantPlatformFamilies(platformFamily).ToHashSet();
             return Query(x => relevantFamilies.Contains(x.PlatformFamily));
+        }
+
+        public List<PlatformFamily> GetPlatformFamilies()
+        {
+            using var conn = _database.OpenConnection();
+
+            return conn.Query<int>($"SELECT DISTINCT \"PlatformFamily\" FROM \"{_table}\"")
+                .Select(x => (PlatformFamily)x)
+                .ToList();
         }
 
         public void DeleteBySourceId(int catalogSourceId)

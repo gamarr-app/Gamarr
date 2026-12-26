@@ -34,24 +34,18 @@ namespace NzbDrone.Core.Test.RomCatalog
 
             var result = resultRepository.Insert(new NoIntroVerificationResult
             {
-                SnapshotId = 1,
-                VerificationSetId = 1,
-                CatalogEntryId = entry.Id,
-                RelativePath = "GBA (by-id)/0001 - F-Zero for Game Boy Advance (Japan).zip",
-                ActualFileName = "0001 - F-Zero for Game Boy Advance (Japan).zip",
+                GameFileId = 2,
+                RelativePath = "0001 - F-Zero for Game Boy Advance (Japan).zip",
+                Status = NoIntroVerificationStatus.Verified,
+                Reason = NoIntroVerificationReason.None,
                 ExpectedFileName = "0001 - F-Zero for Game Boy Advance (Japan).zip",
-                HashType = "sha1",
-                HashValue = "abc123",
-                VerificationStatus = NoIntroVerificationStatus.Verified,
-                IsDuplicate = false,
-                IsMissing = false,
-                VerifiedAt = DateTime.UtcNow
+                CheckedAt = DateTime.UtcNow
             });
 
             source.Id.Should().BeGreaterThan(0);
             entry.Id.Should().BeGreaterThan(0);
             result.Id.Should().BeGreaterThan(0);
-            result.CatalogEntryId.Should().Be(entry.Id);
+            resultRepository.Get(result.Id).GameFileId.Should().Be(2);
         }
     }
 }

@@ -11,18 +11,18 @@ namespace Gamarr.Api.V3.RomCatalog
     {
         private readonly INoIntroCatalogSourceRepository _sourceRepository;
         private readonly INoIntroCatalogEntryRepository _entryRepository;
-        private readonly INoIntroVerificationResultRepository _resultRepository;
+        private readonly INoIntroVerificationService _verificationService;
         private readonly INoIntroComponentClassifier _componentClassifier;
 
         public NoIntroCatalogController(
             INoIntroCatalogSourceRepository sourceRepository,
             INoIntroCatalogEntryRepository entryRepository,
-            INoIntroVerificationResultRepository resultRepository,
+            INoIntroVerificationService verificationService,
             INoIntroComponentClassifier componentClassifier)
         {
             _sourceRepository = sourceRepository;
             _entryRepository = entryRepository;
-            _resultRepository = resultRepository;
+            _verificationService = verificationService;
             _componentClassifier = componentClassifier;
         }
 
@@ -69,9 +69,9 @@ namespace Gamarr.Api.V3.RomCatalog
 
         [HttpGet("verification")]
         [Produces("application/json")]
-        public List<NoIntroVerificationResultResource> GetVerificationResults()
+        public NoIntroVerificationReportResource GetVerificationReport()
         {
-            return _resultRepository.All().Select(x => x.ToResource()).ToList();
+            return _verificationService.GetReport().ToResource();
         }
 
         [HttpGet("componentplan")]
