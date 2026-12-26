@@ -10,7 +10,6 @@ using NzbDrone.Common.Disk;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.MediaFiles.Archives;
-using NzbDrone.Core.MediaFiles.GameImport;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Test.Framework;
 using NzbDrone.Test.Common;
@@ -172,7 +171,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
 
         private static bool WholeArchiveAllowedFor(PlatformFamily platform)
         {
-            return ImportDecisionMaker.AllowsWholeArchiveExtraction(new Game { Platform = platform });
+            return ArchiveImportRules.AllowsWholeArchiveExtraction(new Game { Platform = platform });
         }
 
         // Each entry holds its own name.
@@ -542,7 +541,7 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
         public void should_not_report_a_whole_archive_inspection_unless_the_caller_allows_it()
         {
             // A console release keeps the original reject-unless-one-ROM rule;
-            // the platform gate that decides this lives in ImportDecisionMaker.
+            // the platform gate that decides this lives in ArchiveImportRules.
             Subject.InspectImportUnit(GetTestPath(PcArchive)).Should().BeNull();
         }
 

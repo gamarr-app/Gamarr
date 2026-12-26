@@ -289,7 +289,7 @@ namespace NzbDrone.Core.MediaFiles
         /// </summary>
         private List<string> GetImportUnits(string folderPath, Game game)
         {
-            if (!ImportDecisionMaker.ArchivesAreGameContent(game))
+            if (!ArchiveImportRules.ArchivesAreGameContent(game))
             {
                 // The first volume of a multi-volume set stands for the set, the
                 // other volumes are not units. Hidden folders and extras are the

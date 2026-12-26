@@ -5,7 +5,6 @@ using System.Linq;
 using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
-using NzbDrone.Core.MediaFiles.GameImport;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.MediaFiles.Archives
@@ -165,7 +164,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
                     : null;
             }
 
-            if (ImportDecisionMaker.ArchivesAreGameContent(localGame.Game))
+            if (ArchiveImportRules.ArchivesAreGameContent(localGame.Game))
             {
                 return null;
             }

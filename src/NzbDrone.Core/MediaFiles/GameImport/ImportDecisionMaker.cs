@@ -107,91 +107,11 @@ namespace NzbDrone.Core.MediaFiles.GameImport
             return decisions;
         }
 
-        /// <summary>
-        /// Phase one of archive-wrapped import: a cheap header-only peek. When the
-        /// release is nothing but an archive around a single game file, Path is
-        /// pointed at the archive — which makes the import unit one file instead of
-        /// an opaque folder, so release junk (filler .pad dirs, html, metadata) is
-        /// left behind — and Size is replaced with the uncompressed entry size.
-        ///
-        /// It has to happen here rather than in a spec: specs can only accept or
-        /// reject, and FreeSpaceSpecification, the custom format calculator and the
-        /// file namer all need the corrected size and extension before they run.
-        /// Nothing is decompressed; extraction happens in the mover, on approval.
-        /// </summary>
+        // Has to run before Augment and the specifications, which read the path
+        // and size it corrects.
         public void InspectArchive(LocalGame localGame)
         {
-            var allowWholeArchive = AllowsWholeArchiveExtraction(localGame.Game);
-
-            GameArchiveInspection inspection;
-
-            try
-            {
-                inspection = _archiveService.InspectImportUnit(localGame.Path, allowWholeArchive);
-            }
-            catch (GameArchiveExtractionException ex)
-            {
-                // The release is an archive that cannot be imported. Importing
-                // what is left of it would put fragments in the library, so say
-                // which file and why, and let NotArchiveSpecification reject it.
-                _logger.Warn(ex, "Unable to import archive release {0}: {1}", localGame.Path, ex.Message);
-
-                localGame.ArchiveProblem = ex.Message;
-
-                return;
-            }
-
-            if (inspection == null)
-            {
-                return;
-            }
-
-            if (inspection.ExtractWholeArchive)
-            {
-                _logger.Debug("Import unit {0} is an archive with no single extractable game file; extracting all of it ({1} bytes) into the game folder",
-                    localGame.Path,
-                    inspection.EntrySize);
-            }
-            else
-            {
-                _logger.Debug("Import unit {0} is an archive-wrapped release; importing {1} ({2} bytes) instead",
-                    localGame.Path,
-                    inspection.EntryName,
-                    inspection.EntrySize);
-            }
-
-            localGame.ArchiveInspection = inspection;
-            localGame.Path = inspection.ArchivePath;
-            localGame.Size = inspection.EntrySize;
-        }
-
-        /// <summary>
-        /// Whether an archive holding no single extractable ROM entry may be
-        /// extracted wholesale into the game folder.
-        ///
-        /// This gate lives here and not in <see cref="IGameArchiveService"/>
-        /// because it depends on the game, which that service does not see. A
-        /// release for a platform whose games are sets of files
-        /// (<see cref="GamePlatform.ShipsAsFileSet"/>) cannot be represented by a
-        /// single-file extract, so the whole tree is the right unit. A cartridge
-        /// platform keeps the exactly-one-ROM-entry rule, where collapsing a
-        /// release into one file is both possible and what the library scanner
-        /// wants.
-        /// </summary>
-        public static bool AllowsWholeArchiveExtraction(Game game)
-        {
-            return game == null || GamePlatform.ShipsAsFileSet(game.Platform);
-        }
-
-        /// <summary>
-        /// Whether archives inside a release folder are part of the game, so the
-        /// folder is imported as one unit, archives and all. True of PC only: an
-        /// installer tree keeps its archives, while a console plays no .rar, so a
-        /// console folder holding one must have it extracted or be refused.
-        /// </summary>
-        public static bool ArchivesAreGameContent(Game game)
-        {
-            return game == null || game.IsPcEntry();
+            ArchiveImportRules.Inspect(_archiveService, localGame, _logger);
         }
 
         public ImportDecision GetDecision(LocalGame localGame, DownloadClientItem downloadClientItem)
