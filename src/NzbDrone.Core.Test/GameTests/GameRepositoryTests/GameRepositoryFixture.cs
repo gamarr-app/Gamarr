@@ -6,6 +6,7 @@ using NUnit.Framework;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Games;
+using NzbDrone.Core.ImportLists.ImportExclusions;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Profiles.Qualities;
 using NzbDrone.Core.Qualities;
@@ -68,6 +69,30 @@ namespace NzbDrone.Core.Test.GameTests.GameRepositoryTests
             };
 
             return _profileRepository.Insert(profile);
+        }
+
+        [Test]
+        public void should_recommend_only_ids_that_are_not_known()
+        {
+            var profile = CreateTestProfile();
+            var metadata = _metadataRepository.Insert(new GameMetadata
+            {
+                Title = "Owned Game",
+                IgdbId = 1000,
+                RawgId = 10,
+                IgdbRecommendations = new List<int> { 1000, 2000, 3000 },
+                RawgRecommendations = new List<int> { 10, 20 }
+            });
+
+            var game = Builder<Game>.CreateNew().BuildNew();
+            game.QualityProfileId = profile.Id;
+            game.GameMetadataId = metadata.Id;
+            Subject.Insert(game);
+
+            Db.Insert(new ImportListExclusion { IgdbId = 3000, GameTitle = "Excluded Game" });
+
+            Subject.GetIgdbRecommendations().Should().BeEquivalentTo(new[] { 2000 });
+            Subject.GetRawgRecommendations().Should().BeEquivalentTo(new[] { 20 });
         }
 
         [Test]

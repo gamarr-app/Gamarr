@@ -69,56 +69,40 @@ namespace NzbDrone.Core.Games
 
         public List<int> GetRawgRecommendations()
         {
-            var recommendations = new List<int>();
+            // Import list exclusions carry no RAWG id, so only the library's are known
+            return GetRecommendations("RawgRecommendations", "SELECT \"RawgId\" FROM \"GameMetadata\" WHERE \"RawgId\" > 0");
+        }
 
+        // Ids the library's games recommend, leaving out knownIds: a few as they
+        // come, then the most often named
+        private List<int> GetRecommendations(string recommendationsColumn, string knownIds)
+        {
             if (_database.DatabaseType == DatabaseType.SQLite && _database.Version < new Version("3.9.0"))
             {
-                return recommendations;
+                return new List<int>();
             }
+
+            var isPostgres = _database.DatabaseType == DatabaseType.PostgreSQL;
+            var recommendation = isPostgres ? "CAST(\"value\" AS INT)" : "CAST(\"j\".\"value\" AS INT)";
+            var eachRecommendation = isPostgres
+                ? $", json_array_elements_text((\"GameMetadata\".\"{recommendationsColumn}\")::json)"
+                : $" CROSS JOIN json_each(\"GameMetadata\".\"{recommendationsColumn}\") AS \"j\"";
+
+            var rows = $@"{recommendation} AS ""Rec"" FROM ""GameMetadata""
+                          JOIN ""Games"" ON ""Games"".""GameMetadataId"" = ""GameMetadata"".""Id""{eachRecommendation}
+                          WHERE {recommendation} NOT IN ({knownIds})";
+
+            var sql = $@"SELECT DISTINCT ""Rec"" FROM (
+                             SELECT ""Rec"" FROM (SELECT DISTINCT {rows} LIMIT 10) AS ""sample""
+                             UNION
+                             SELECT ""Rec"" FROM (SELECT {rows} GROUP BY {recommendation} ORDER BY count(*) DESC LIMIT 120) AS ""popular""
+                         ) AS ""recommended""
+                         LIMIT 100";
 
             using (var conn = _database.OpenConnection())
             {
-                if (_database.DatabaseType == DatabaseType.PostgreSQL)
-                {
-                    recommendations = conn.Query<int>(@"SELECT DISTINCT ""Rec"" FROM (
-                                                    SELECT DISTINCT ""Rec"" FROM
-                                                    (
-                                                    SELECT DISTINCT CAST(""value"" AS INT) AS ""Rec"" FROM ""GameMetadata"" JOIN ""Games"" ON ""Games"".""GameMetadataId"" = ""GameMetadata"".""Id"", json_array_elements_text((""GameMetadata"".""RawgRecommendations"")::json)
-                                                    WHERE CAST(""value"" AS INT) NOT IN (SELECT ""RawgId"" FROM ""GameMetadata"" WHERE ""RawgId"" > 0 union SELECT ""RawgId"" from ""ImportExclusions"" WHERE ""RawgId"" > 0 as sub1) LIMIT 10
-                                                    ) as sub2
-                                                    UNION
-                                                    SELECT ""Rec"" FROM
-                                                    (
-                                                    SELECT CAST(""value"" AS INT) AS ""Rec"" FROM ""GameMetadata"" JOIN ""Games"" ON ""Games"".""GameMetadataId"" = ""GameMetadata"".""Id"", json_array_elements_text((""GameMetadata"".""RawgRecommendations"")::json)
-                                                    WHERE CAST(""value"" AS INT) NOT IN (SELECT ""RawgId"" FROM ""GameMetadata"" WHERE ""RawgId"" > 0 union SELECT ""RawgId"" from ""ImportExclusions"" WHERE ""RawgId"" > 0 as sub2)
-                                                    GROUP BY ""Rec"" ORDER BY count(*) DESC LIMIT 120
-                                                    ) as sub4
-                                                    ) as sub5
-                                                    LIMIT 100;").ToList();
-                }
-                else
-                {
-                    recommendations = conn.Query<int>(@"SELECT DISTINCT ""Rec"" FROM (
-                                                    SELECT DISTINCT ""Rec"" FROM
-                                                    (
-                                                    SELECT DISTINCT CAST(""j"".""value"" AS INT) AS ""Rec"" FROM ""GameMetadata"" JOIN ""Games"" ON ""Games"".""GameMetadataId"" == ""GameMetadata"".""Id""
-                                                    CROSS JOIN json_each(""GameMetadata"".""RawgRecommendations"") AS ""j""
-                                                    WHERE ""Rec"" NOT IN (SELECT ""RawgId"" FROM ""GameMetadata"" WHERE ""RawgId"" > 0 union SELECT ""RawgId"" from ""ImportExclusions"" WHERE ""RawgId"" > 0) LIMIT 10
-                                                    )
-                                                    UNION
-                                                    SELECT ""Rec"" FROM
-                                                    (
-                                                    SELECT CAST(""j"".""value"" AS INT) AS ""Rec"" FROM ""GameMetadata"" JOIN ""Games"" ON ""Games"".""GameMetadataId"" == ""GameMetadata"".""Id""
-                                                    CROSS JOIN json_each(""GameMetadata"".""RawgRecommendations"") AS ""j""
-                                                    WHERE ""Rec"" NOT IN (SELECT ""RawgId"" FROM ""GameMetadata"" WHERE ""RawgId"" > 0 union SELECT ""RawgId"" from ""ImportExclusions"" WHERE ""RawgId"" > 0)
-                                                    GROUP BY ""Rec"" ORDER BY count(*) DESC LIMIT 120
-                                                    )
-                                                    )
-                                                    LIMIT 100;").ToList();
-                }
+                return conn.Query<int>(sql).ToList();
             }
-
-            return recommendations;
         }
 
         public List<Game> GetDlcsForGame(int parentIgdbId)
