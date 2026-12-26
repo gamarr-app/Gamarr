@@ -122,13 +122,13 @@ namespace NzbDrone.Core.Parser
         // The add-on markers that may legitimately follow a game's title in a
         // release name, anchored to the start of whatever follows the title.
         // The vocabulary is the one already used above and by the title
-        // parser's DLC-component shape (Parser.ComponentWaveSuffix /
-        // Parser.ComponentDlcSuffix) — this adds only the anchor, which is the
+        // parser's DLC-component shape (GameTitlePatterns.ComponentWaveSuffix /
+        // GameTitlePatterns.ComponentDlcSuffix) — this adds only the anchor, which is the
         // part that matters: an unexplained word between the game's title and
         // the marker means a DIFFERENT game whose title starts with the same
         // words, not an add-on of that game (#206).
         private static readonly Regex AddonMarkerPrefixRegex = new (
-            @"^(?:" + Parser.ComponentWaveSuffix + @"|" + Parser.ComponentDlcSuffix +
+            @"^(?:" + GameTitlePatterns.ComponentWaveSuffix + @"|" + GameTitlePatterns.ComponentDlcSuffix +
             @"|UPDATE|PATCH|HOTFIX|ADDONS?|EXPANSION(?:[\s._-]?(?:PACK|PASS))?|SEASON[\s._-]?PASS|CONTENT[\s._-]?PACK|UNLOCKER|BUNDLE)\b",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
