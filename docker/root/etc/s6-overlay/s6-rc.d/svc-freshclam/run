@@ -1,11 +1,16 @@
 #!/usr/bin/with-contenv bash
 # shellcheck shell=bash
 
-# Update virus signatures daily. Runs as a lightweight loop rather than
-# the freshclam daemon, since clamscan loads signatures on each scan.
-# Initial database is downloaded by init-clamav-config at startup.
+# Update virus signatures at startup and then daily. Runs as a lightweight
+# loop rather than the freshclam daemon, since clamscan loads signatures on
+# each scan.
 while true; do
-    sleep 86400
+    # freshclam works in a tmp.* folder beside the definitions and leaves it
+    # behind when it is killed, as when the container stops part way through an
+    # update. This loop is the only updater running by now, so any here are stale.
+    rm -rf /var/lib/clamav/tmp.*
+
     echo "**** updating clamav signatures ****"
     s6-setuidgid abc freshclam --quiet || echo "**** freshclam update failed ****"
+    sleep 86400
 done
