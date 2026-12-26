@@ -491,6 +491,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.version }}
+          # Without this GitHub tags main's current head, which may hold commits
+          # pushed after this build started.
+          target_commitish: ${{ github.sha }}
           name: ${{ steps.version.outputs.version }}
           prerelease: ${{ steps.version.outputs.prerelease }}
           body: ${{ steps.changelog.outputs.body }}
