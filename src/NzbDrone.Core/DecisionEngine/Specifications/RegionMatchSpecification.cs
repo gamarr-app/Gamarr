@@ -46,7 +46,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
 
             // Updates, DLC, season passes and expansions all attach to a base
             // build; anything that carries its own base game does not.
-            if (!contentType.RequiresBaseGame())
+            if (!contentType.IsAddOn(subject.ParsedGameInfo?.Quality))
             {
                 return DownloadSpecDecision.Accept();
             }

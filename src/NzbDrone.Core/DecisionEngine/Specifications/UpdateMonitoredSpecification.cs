@@ -35,7 +35,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
         {
             var contentType = subject.ParsedGameInfo?.ContentType ?? ReleaseContentType.Unknown;
 
-            if (contentType != ReleaseContentType.UpdateOnly)
+            if (!contentType.OccupiesUpdateSlot(subject.ParsedGameInfo?.Quality))
             {
                 return DownloadSpecDecision.Accept();
             }

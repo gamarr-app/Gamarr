@@ -6,6 +6,7 @@ using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.IndexerSearch;
 using NzbDrone.Core.Parser.Model;
+using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Test.Framework;
 
 namespace NzbDrone.Core.Test.IndexerSearchTests
@@ -55,6 +56,20 @@ namespace NzbDrone.Core.Test.IndexerSearchTests
 
             result.Select(d => d.RemoteGame.Release.Title)
                   .Should().BeEquivalentTo("Hades.Update.v1.5-GRP");
+        }
+
+        [Test]
+        public void should_treat_a_release_of_update_only_quality_as_an_update()
+        {
+            var hotfix = Decision("Hades.Hotfix-GRP", ReleaseContentType.Unknown);
+            hotfix.RemoteGame.ParsedGameInfo.Quality = new QualityModel(Quality.UpdateOnly);
+
+            var decisions = new List<DownloadDecision> { hotfix };
+            var baseSlot = new GameComponent { ComponentType = GameComponentType.Base, Title = "Hades" };
+            var updateSlot = new GameComponent { ComponentType = GameComponentType.Update, Key = "v1.5", Title = "v1.5" };
+
+            ComponentSearchService.FilterDecisionsToComponent(decisions, baseSlot).Should().BeEmpty();
+            ComponentSearchService.FilterDecisionsToComponent(decisions, updateSlot).Should().HaveCount(1);
         }
 
         [Test]

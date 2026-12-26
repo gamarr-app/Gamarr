@@ -102,14 +102,15 @@ namespace NzbDrone.Core.IndexerSearch
             return decisions.Where(d =>
             {
                 var contentType = d.RemoteGame?.ParsedGameInfo?.ContentType ?? ReleaseContentType.Unknown;
+                var isUpdate = contentType.OccupiesUpdateSlot(d.RemoteGame?.ParsedGameInfo?.Quality);
 
                 switch (component.ComponentType)
                 {
                     case GameComponentType.Base:
-                        return contentType.IncludesBaseGame();
+                        return contentType.IncludesBaseGame() && !isUpdate;
 
                     case GameComponentType.Update:
-                        return contentType == ReleaseContentType.UpdateOnly;
+                        return isUpdate;
 
                     case GameComponentType.Dlc:
                         return contentType.OccupiesDlcSlot() && GameComponentMatcher.RemoteGameMatchesDlcSlot(d.RemoteGame, component);

@@ -45,7 +45,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
                 return ComponentDiskCheck.EvaluateDlc(subject, _mediaFileService.GetFilesByGame(subject.Game.Id));
             }
 
-            if (contentType == ReleaseContentType.UpdateOnly)
+            if (contentType.OccupiesUpdateSlot(subject.ParsedGameInfo?.Quality))
             {
                 return ComponentDiskCheck.EvaluateUpdate(subject, _componentService.GetByGame(subject.Game.Id), _mediaFileService.GetFilesByGame(subject.Game.Id), _logger);
             }
@@ -62,6 +62,10 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
 
             var customFormats = _formatService.ParseCustomFormat(file);
 
+            // Updates import beside the base, so the base's own version can be far
+            // behind what is on disk. Every version comparison here uses this one.
+            var versionOnDisk = GameFileUnit.HighestVersion(_mediaFileService.GetFilesByGame(subject.Game.Id) ?? new List<GameFile>(), file.GameVersion);
+
             _logger.Debug("Comparing file quality with report. Existing file is {0} [{1}].", file.Quality, customFormats.ConcatToString());
 
             if (!_upgradableSpecification.CutoffNotMet(qualityProfile,
@@ -69,15 +73,13 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
                     _formatService.ParseCustomFormat(file),
                     subject.ParsedGameInfo.Quality))
             {
-                var highestVersionOnDisk = GameFileUnit.HighestVersion(_mediaFileService.GetFilesByGame(subject.Game.Id) ?? new List<GameFile>(), file.GameVersion);
-
                 // Cutoff is met, but still check if it's a version upgrade
-                if (_upgradableSpecification.IsVersionUpgrade(subject.Game, highestVersionOnDisk, subject.ParsedGameInfo.GameVersion))
+                if (_upgradableSpecification.IsVersionUpgrade(subject.Game, versionOnDisk, subject.ParsedGameInfo.GameVersion))
                 {
                     _logger.Debug(
                         "Cutoff met, but new release has newer game version {0} vs {1}, accepting",
                         subject.ParsedGameInfo.GameVersion,
-                        highestVersionOnDisk);
+                        versionOnDisk);
                 }
                 else
                 {
@@ -96,87 +98,41 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
                 subject.ParsedGameInfo.Quality,
                 subject.CustomFormats);
 
+            // A newer game version is worth having whatever else the profile makes of
+            // the release, unless the profile does not allow upgrades at all.
+            if (upgradeableRejectReason != UpgradeableRejectReason.None &&
+                upgradeableRejectReason != UpgradeableRejectReason.UpgradesNotAllowed &&
+                _upgradableSpecification.IsVersionUpgrade(subject.Game, versionOnDisk, subject.ParsedGameInfo.GameVersion))
+            {
+                _logger.Debug(
+                    "New release has newer game version {0} vs {1}, accepting despite {2}",
+                    subject.ParsedGameInfo.GameVersion,
+                    versionOnDisk,
+                    upgradeableRejectReason);
+                return DownloadSpecDecision.Accept();
+            }
+
             switch (upgradeableRejectReason)
             {
                 case UpgradeableRejectReason.None:
                     return DownloadSpecDecision.Accept();
 
                 case UpgradeableRejectReason.BetterQuality:
-                    // Quality is lower, but check if it's a version upgrade
-                    if (_upgradableSpecification.IsVersionUpgrade(subject.Game, file.GameVersion, subject.ParsedGameInfo.GameVersion))
-                    {
-                        _logger.Debug(
-                            "New release has newer game version {0} vs {1}, accepting despite lower quality",
-                            subject.ParsedGameInfo.GameVersion,
-                            file.GameVersion);
-                        return DownloadSpecDecision.Accept();
-                    }
-
                     return DownloadSpecDecision.Reject(DownloadRejectionReason.DiskHigherPreference, "Existing file on disk is of equal or higher preference: {0}", file.Quality);
 
                 case UpgradeableRejectReason.BetterRevision:
-                    // Revision is lower, but check if it's a version upgrade
-                    if (_upgradableSpecification.IsVersionUpgrade(subject.Game, file.GameVersion, subject.ParsedGameInfo.GameVersion))
-                    {
-                        _logger.Debug(
-                            "New release has newer game version {0} vs {1}, accepting despite lower revision",
-                            subject.ParsedGameInfo.GameVersion,
-                            file.GameVersion);
-                        return DownloadSpecDecision.Accept();
-                    }
-
                     return DownloadSpecDecision.Reject(DownloadRejectionReason.DiskHigherRevision, "Existing file on disk is of equal or higher revision: {0}", file.Quality.Revision);
 
                 case UpgradeableRejectReason.QualityCutoff:
-                    // Quality cutoff met, but check if it's a version upgrade
-                    if (_upgradableSpecification.IsVersionUpgrade(subject.Game, file.GameVersion, subject.ParsedGameInfo.GameVersion))
-                    {
-                        _logger.Debug(
-                            "New release has newer game version {0} vs {1}, accepting despite quality cutoff met",
-                            subject.ParsedGameInfo.GameVersion,
-                            file.GameVersion);
-                        return DownloadSpecDecision.Accept();
-                    }
-
                     return DownloadSpecDecision.Reject(DownloadRejectionReason.DiskCutoffMet, "Existing file on disk meets quality cutoff: {0}", qualityProfile.Items[qualityProfile.GetIndex(qualityProfile.Cutoff).Index]);
 
                 case UpgradeableRejectReason.CustomFormatCutoff:
-                    // Custom format cutoff met, but check if it's a version upgrade
-                    if (_upgradableSpecification.IsVersionUpgrade(subject.Game, file.GameVersion, subject.ParsedGameInfo.GameVersion))
-                    {
-                        _logger.Debug(
-                            "New release has newer game version {0} vs {1}, accepting despite custom format cutoff met",
-                            subject.ParsedGameInfo.GameVersion,
-                            file.GameVersion);
-                        return DownloadSpecDecision.Accept();
-                    }
-
                     return DownloadSpecDecision.Reject(DownloadRejectionReason.DiskCustomFormatCutoffMet, "Existing file on disk meets Custom Format cutoff: {0}", qualityProfile.CutoffFormatScore);
 
                 case UpgradeableRejectReason.CustomFormatScore:
-                    // Custom format score is not better, but check if it's a version upgrade
-                    if (_upgradableSpecification.IsVersionUpgrade(subject.Game, file.GameVersion, subject.ParsedGameInfo.GameVersion))
-                    {
-                        _logger.Debug(
-                            "New release has newer game version {0} vs {1}, accepting despite same custom format score",
-                            subject.ParsedGameInfo.GameVersion,
-                            file.GameVersion);
-                        return DownloadSpecDecision.Accept();
-                    }
-
                     return DownloadSpecDecision.Reject(DownloadRejectionReason.DiskCustomFormatScore, "Existing file on disk has a equal or higher Custom Format score: {0}", qualityProfile.CalculateCustomFormatScore(customFormats));
 
                 case UpgradeableRejectReason.MinCustomFormatScore:
-                    // Min custom format score not met, but check if it's a version upgrade
-                    if (_upgradableSpecification.IsVersionUpgrade(subject.Game, file.GameVersion, subject.ParsedGameInfo.GameVersion))
-                    {
-                        _logger.Debug(
-                            "New release has newer game version {0} vs {1}, accepting despite custom format score increment",
-                            subject.ParsedGameInfo.GameVersion,
-                            file.GameVersion);
-                        return DownloadSpecDecision.Accept();
-                    }
-
                     return DownloadSpecDecision.Reject(DownloadRejectionReason.DiskCustomFormatScoreIncrement, "Existing file on disk has Custom Format score within Custom Format score increment: {0}", qualityProfile.MinUpgradeFormatScore);
 
                 case UpgradeableRejectReason.UpgradesNotAllowed:

@@ -28,7 +28,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
 
             var contentType = subject.ParsedGameInfo.ContentType;
 
-            if (!contentType.RequiresBaseGame())
+            if (!contentType.IsAddOn(subject.ParsedGameInfo.Quality))
             {
                 // Full releases, complete editions and demos
                 return DownloadSpecDecision.Accept();

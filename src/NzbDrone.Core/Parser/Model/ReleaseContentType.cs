@@ -1,3 +1,5 @@
+using NzbDrone.Core.Qualities;
+
 namespace NzbDrone.Core.Parser.Model
 {
     /// <summary>
@@ -131,6 +133,26 @@ namespace NzbDrone.Core.Parser.Model
         public static bool OccupiesDlcSlot(this ReleaseContentType type)
         {
             return type.IncludesDlc() && !type.IncludesBaseGame();
+        }
+
+        /// <summary>
+        /// Returns true if this release fills an update slot of its game. The
+        /// quality can say so where the content type does not (a "hotfix" name),
+        /// and the import puts either into Updates/.
+        /// </summary>
+        public static bool OccupiesUpdateSlot(this ReleaseContentType type, QualityModel quality)
+        {
+            return type == ReleaseContentType.UpdateOnly ||
+                   (!type.OccupiesDlcSlot() && quality?.Quality?.Modifier == Modifier.UPDATE_ONLY);
+        }
+
+        /// <summary>
+        /// Returns true if this release is applied on top of a base game: what
+        /// <see cref="RequiresBaseGame"/> says, or an update by its quality.
+        /// </summary>
+        public static bool IsAddOn(this ReleaseContentType type, QualityModel quality)
+        {
+            return type.RequiresBaseGame() || type.OccupiesUpdateSlot(quality);
         }
     }
 }

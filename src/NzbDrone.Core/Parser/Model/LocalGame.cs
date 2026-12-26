@@ -150,8 +150,7 @@ namespace NzbDrone.Core.Parser.Model
         // (UpgradeMediaFileService) MUST agree on this: the mover imported the
         // release next to the base while the decision compared it against the
         // base file, so a DLC download was rejected forever (#204).
-        public bool IsComponentRelease => ContentType.RequiresBaseGame() ||
-                                          Quality?.Quality?.Modifier == Modifier.UPDATE_ONLY;
+        public bool IsComponentRelease => ContentType.IsAddOn(Quality);
 
         // Best parsed game version across the available sources. A parsed info
         // always carries a GameVersion object (never null), so pick the first

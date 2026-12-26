@@ -112,6 +112,28 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
             _upgradeDisk.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation()).Accepted.Should().BeTrue();
         }
 
+        // The base stays at 1.0 while updates are imported beside it, so a lower
+        // quality release at 2.0 is older than what is on disk
+        [Test]
+        public void should_reject_a_lower_quality_release_older_than_an_installed_update()
+        {
+            _existingFile.Quality = new QualityModel(Quality.SceneCracked, new Revision(version: 2));
+            _existingFile.GameVersion = new GameVersion(1, 0, 0);
+
+            _remoteGame.ParsedGameInfo.Quality = new QualityModel(Quality.Scene, new Revision(version: 2));
+            _remoteGame.ParsedGameInfo.GameVersion = new GameVersion(2, 0, 0);
+
+            Mocker.GetMock<IMediaFileService>()
+                .Setup(s => s.GetFilesByGame(It.IsAny<int>()))
+                .Returns(new List<GameFile>
+                {
+                    _existingFile,
+                    new GameFile { RelativePath = "Updates/v3.0.0", GameVersion = new GameVersion(3, 0, 0) }
+                });
+
+            _upgradeDisk.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation()).Accepted.Should().BeFalse();
+        }
+
         [Test]
         public void should_accept_when_no_existing_file()
         {

@@ -109,7 +109,7 @@ namespace NzbDrone.Core.DecisionEngine
         {
             var contentType = remoteGame.ParsedGameInfo?.ContentType ?? ReleaseContentType.Unknown;
 
-            if (!contentType.RequiresBaseGame())
+            if (!contentType.IsAddOn(remoteGame.ParsedGameInfo?.Quality))
             {
                 return 0;
             }

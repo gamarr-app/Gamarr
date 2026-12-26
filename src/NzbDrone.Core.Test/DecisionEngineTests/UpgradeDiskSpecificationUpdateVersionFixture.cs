@@ -131,6 +131,22 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
             _upgradeDisk.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation()).Accepted.Should().BeFalse();
         }
 
+        // A "hotfix" name parses as Update Only quality without an update content
+        // type, and imports into Updates/ all the same
+        [Test]
+        public void should_judge_an_update_only_quality_release_against_the_installed_update()
+        {
+            GivenInstalledUpdate("v4.0.1", new GameVersion(4, 0, 1));
+
+            _remoteGame.ParsedGameInfo.ContentType = ReleaseContentType.Unknown;
+            _remoteGame.ParsedGameInfo.GameVersion = new GameVersion(1, 7, 0);
+
+            var result = _upgradeDisk.IsSatisfiedBy(_remoteGame, new ReleaseDecisionInformation());
+
+            result.Accepted.Should().BeFalse();
+            result.Reason.Should().Be(DownloadRejectionReason.DiskHigherVersion);
+        }
+
         [Test]
         public void should_reject_older_update_release_when_newer_update_is_installed()
         {

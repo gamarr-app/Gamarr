@@ -235,7 +235,7 @@ namespace NzbDrone.Core.IndexerSearch
                 // base releases back to the processor would do nothing useful
                 // and could re-grab the file we just imported.
                 var updates = decisions
-                    .Where(d => (d.RemoteGame?.ParsedGameInfo?.ContentType ?? ReleaseContentType.Unknown) == ReleaseContentType.UpdateOnly)
+                    .Where(d => (d.RemoteGame?.ParsedGameInfo?.ContentType ?? ReleaseContentType.Unknown).OccupiesUpdateSlot(d.RemoteGame?.ParsedGameInfo?.Quality))
                     .ToList();
 
                 _logger.ProgressInfo("Update search for {0} returned {1} reports, {2} of them updates", game.Title, decisions.Count, updates.Count);
