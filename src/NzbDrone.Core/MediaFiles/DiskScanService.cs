@@ -38,7 +38,6 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IImportApprovedGame _importApprovedGames;
         private readonly IConfigService _configService;
         private readonly IGameService _gameService;
-        private readonly IMediaFileService _mediaFileService;
         private readonly IMediaFileTableCleanupService _mediaFileTableCleanupService;
         private readonly IRootFolderService _rootFolderService;
         private readonly IEventAggregator _eventAggregator;
@@ -56,7 +55,6 @@ namespace NzbDrone.Core.MediaFiles
                                IImportApprovedGame importApprovedGames,
                                IConfigService configService,
                                IGameService gameService,
-                               IMediaFileService mediaFileService,
                                IMediaFileTableCleanupService mediaFileTableCleanupService,
                                IRootFolderService rootFolderService,
                                IEventAggregator eventAggregator,
@@ -69,7 +67,6 @@ namespace NzbDrone.Core.MediaFiles
             _importApprovedGames = importApprovedGames;
             _configService = configService;
             _gameService = gameService;
-            _mediaFileService = mediaFileService;
             _mediaFileTableCleanupService = mediaFileTableCleanupService;
             _rootFolderService = rootFolderService;
             _eventAggregator = eventAggregator;

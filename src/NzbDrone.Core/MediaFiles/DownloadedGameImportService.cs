@@ -6,7 +6,6 @@ using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Common.Extensions;
-using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.History;
 using NzbDrone.Core.MediaFiles.Archives;
@@ -34,7 +33,6 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IImportApprovedGame _importApprovedGame;
         private readonly IReleaseSafetyCheck _releaseSafetyCheck;
         private readonly IRuntimeInfo _runtimeInfo;
-        private readonly IConfigService _config;
         private readonly IHistoryService _historyService;
         private readonly Logger _logger;
 
@@ -46,7 +44,6 @@ namespace NzbDrone.Core.MediaFiles
                                                IImportApprovedGame importApprovedGame,
                                                IReleaseSafetyCheck releaseSafetyCheck,
                                                IRuntimeInfo runtimeInfo,
-                                               IConfigService config,
                                                IHistoryService historyService,
                                                Logger logger)
         {
@@ -58,7 +55,6 @@ namespace NzbDrone.Core.MediaFiles
             _importApprovedGame = importApprovedGame;
             _releaseSafetyCheck = releaseSafetyCheck;
             _runtimeInfo = runtimeInfo;
-            _config = config;
             _historyService = historyService;
             _logger = logger;
         }
