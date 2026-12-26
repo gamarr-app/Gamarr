@@ -58,6 +58,8 @@ function DownloadClientOptions({
     hasSettings,
     hasPendingChanges,
     isSaving,
+    validationErrors,
+    validationWarnings,
   } = useSelector(useMemo(() => createMapStateSelector(), []));
 
   const prevIsSaving = useRef(isSaving);
@@ -101,7 +103,10 @@ function DownloadClientOptions({
       ) : null}
 
       {hasSettings && !isFetching && !error ? (
-        <div>
+        <Form
+          validationErrors={validationErrors}
+          validationWarnings={validationWarnings}
+        >
           <FieldSet legend={translate('CompletedDownloadHandling')}>
             <Form>
               <FormGroup size={sizes.MEDIUM}>
@@ -174,7 +179,7 @@ function DownloadClientOptions({
               ) : null}
             </Form>
           </FieldSet>
-        </div>
+        </Form>
       ) : null}
     </div>
   );

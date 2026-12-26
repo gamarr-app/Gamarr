@@ -18,7 +18,11 @@ import ModalHeader from 'Components/Modal/ModalHeader';
 import { icons, inputTypes, kinds } from 'Helpers/Props';
 import CustomFormat from 'typings/CustomFormat';
 import { InputChanged } from 'typings/inputs';
-import { PendingSection } from 'typings/pending';
+import {
+  PendingSection,
+  ValidationError,
+  ValidationWarning,
+} from 'typings/pending';
 import translate from 'Utilities/String/translate';
 import ImportCustomFormatModal from './ImportCustomFormatModal';
 import AddSpecificationModal from './Specifications/AddSpecificationModal';
@@ -42,6 +46,8 @@ interface EditCustomFormatModalContentProps {
   error?: Error | null;
   isSaving: boolean;
   saveError?: Error | string;
+  validationErrors?: ValidationError[];
+  validationWarnings?: ValidationWarning[];
   item: PendingSection<CustomFormat>;
   specificationsPopulated: boolean;
   specifications: SpecificationItem[];
@@ -61,6 +67,8 @@ function EditCustomFormatModalContent({
   error,
   isSaving,
   saveError,
+  validationErrors,
+  validationWarnings,
   item,
   specificationsPopulated,
   specifications,
@@ -122,7 +130,10 @@ function EditCustomFormatModalContent({
 
           {!isFetching && !error && specificationsPopulated && (
             <div>
-              <Form>
+              <Form
+                validationErrors={validationErrors}
+                validationWarnings={validationWarnings}
+              >
                 <FormGroup>
                   <FormLabel>{translate('Name')}</FormLabel>
 

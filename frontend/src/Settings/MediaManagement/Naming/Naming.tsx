@@ -66,6 +66,8 @@ function Naming() {
     hasSettings,
     examples,
     examplesPopulated,
+    validationErrors,
+    validationWarnings,
   } = useSelector(useMemo(() => createNamingSelector(), []));
 
   const dispatch = useDispatch();
@@ -184,7 +186,10 @@ function Naming() {
       ) : null}
 
       {hasSettings && !isFetching && !error ? (
-        <Form>
+        <Form
+          validationErrors={validationErrors}
+          validationWarnings={validationWarnings}
+        >
           <FormGroup size={sizes.MEDIUM}>
             <FormLabel>{translate('RenameGames')}</FormLabel>
 

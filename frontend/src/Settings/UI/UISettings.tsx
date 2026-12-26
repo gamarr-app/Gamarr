@@ -115,6 +115,8 @@ function UISettings() {
     settings,
     hasSettings,
     hasPendingChanges,
+    validationErrors,
+    validationWarnings,
   } = useSelector(useMemo(() => createSettingsSectionSelector(SECTION), []));
 
   const languagesData = useSelector(filteredLanguagesSelector);
@@ -166,7 +168,11 @@ function UISettings() {
         ) : null}
 
         {hasSettings && !isFetching && !error ? (
-          <Form id="uiSettings">
+          <Form
+            id="uiSettings"
+            validationErrors={validationErrors}
+            validationWarnings={validationWarnings}
+          >
             <FieldSet legend={translate('Calendar')}>
               <FormGroup>
                 <FormLabel>{translate('FirstDayOfWeek')}</FormLabel>

@@ -72,6 +72,8 @@ function ImportListOptions({
     error,
     settings,
     hasSettings,
+    validationErrors,
+    validationWarnings,
   } = useSelector(useMemo(() => createSettingsSectionSelector(SECTION), []));
 
   const { listSyncLevel } = settings;
@@ -112,7 +114,10 @@ function ImportListOptions({
       ) : null}
 
       {hasSettings && !isFetching && !error ? (
-        <Form>
+        <Form
+          validationErrors={validationErrors}
+          validationWarnings={validationWarnings}
+        >
           <FormGroup advancedSettings={showAdvancedSettings} isAdvanced={true}>
             <FormLabel>{translate('CleanLibraryLevel')}</FormLabel>
             <FormInputGroup

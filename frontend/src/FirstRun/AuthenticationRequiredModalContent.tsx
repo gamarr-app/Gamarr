@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import Alert from 'Components/Alert';
+import Form from 'Components/Form/Form';
 import FormGroup from 'Components/Form/FormGroup';
 import FormInputGroup from 'Components/Form/FormInputGroup';
 import FormLabel from 'Components/Form/FormLabel';
@@ -37,8 +38,15 @@ function onModalClose() {
 }
 
 export default function AuthenticationRequiredModalContent() {
-  const { isPopulated, error, isSaving, saveError, settings } =
-    useSelector(selector);
+  const {
+    isPopulated,
+    error,
+    isSaving,
+    saveError,
+    settings,
+    validationErrors,
+    validationWarnings,
+  } = useSelector(selector);
   const dispatch = useDispatch();
 
   const {
@@ -92,7 +100,10 @@ export default function AuthenticationRequiredModalContent() {
         </Alert>
 
         {isPopulated && !error ? (
-          <div>
+          <Form
+            validationErrors={validationErrors}
+            validationWarnings={validationWarnings}
+          >
             <FormGroup>
               <FormLabel>{translate('AuthenticationMethod')}</FormLabel>
 
@@ -188,7 +199,7 @@ export default function AuthenticationRequiredModalContent() {
                 {...allowedHosts}
               />
             </FormGroup>
-          </div>
+          </Form>
         ) : null}
 
         {!isPopulated && !error ? <LoadingIndicator /> : null}

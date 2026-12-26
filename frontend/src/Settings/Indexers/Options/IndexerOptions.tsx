@@ -43,6 +43,8 @@ function IndexerOptions({
     settings,
     hasSettings,
     hasPendingChanges,
+    validationErrors,
+    validationWarnings,
   } = useSelector(useMemo(() => createSettingsSectionSelector(SECTION), []));
 
   const showAdvancedSettings = useShowAdvancedSettings();
@@ -90,7 +92,10 @@ function IndexerOptions({
       ) : null}
 
       {hasSettings && isPopulated && !error ? (
-        <Form>
+        <Form
+          validationErrors={validationErrors}
+          validationWarnings={validationWarnings}
+        >
           <FormGroup>
             <FormLabel>{translate('MinimumAge')}</FormLabel>
 

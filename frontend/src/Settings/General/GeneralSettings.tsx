@@ -63,6 +63,8 @@ function GeneralSettings() {
     settings,
     hasSettings,
     hasPendingChanges,
+    validationErrors,
+    validationWarnings,
   } = useSelector(useMemo(() => createSettingsSectionSelector(SECTION), []));
 
   const [isRestartRequiredModalOpen, setIsRestartRequiredModalOpen] =
@@ -154,7 +156,11 @@ function GeneralSettings() {
         ) : null}
 
         {hasSettings && isPopulated && !error ? (
-          <Form id="generalSettings">
+          <Form
+            id="generalSettings"
+            validationErrors={validationErrors}
+            validationWarnings={validationWarnings}
+          >
             <HostSettings
               bindAddress={settings.bindAddress}
               port={settings.port}

@@ -85,6 +85,8 @@ function MetadataOptions({
     settings,
     hasSettings,
     hasPendingChanges,
+    validationErrors,
+    validationWarnings,
   } = useSelector(useMemo(() => createSettingsSectionSelector(SECTION), []));
 
   const handleInputChange = useCallback(
@@ -136,7 +138,10 @@ function MetadataOptions({
       ) : null}
 
       {hasSettings && isPopulated && !error ? (
-        <Form>
+        <Form
+          validationErrors={validationErrors}
+          validationWarnings={validationWarnings}
+        >
           <FormGroup>
             <FormLabel>{translate('CertificationCountry')}</FormLabel>
 
