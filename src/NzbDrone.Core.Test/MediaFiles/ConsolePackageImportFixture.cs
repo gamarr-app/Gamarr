@@ -26,6 +26,7 @@ using NzbDrone.Core.Qualities;
 using NzbDrone.Core.RootFolders;
 using NzbDrone.Core.Test.Framework;
 using NzbDrone.Core.Test.Qualities;
+using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.MediaFiles
 {
@@ -135,6 +136,9 @@ namespace NzbDrone.Core.Test.MediaFiles
             File.Exists(archive).Should().BeTrue();
 
             ShouldSurviveARescan();
+
+            // The archive stays in the download, so the folder is not cleaned up.
+            ExceptionVerification.ExpectedWarns(1);
         }
 
         [Test]
