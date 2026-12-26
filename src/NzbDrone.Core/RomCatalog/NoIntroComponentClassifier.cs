@@ -6,71 +6,11 @@ namespace NzbDrone.Core.RomCatalog
 {
     public interface INoIntroComponentClassifier
     {
-        NoIntroComponentClassification Classify(string relativePath, string fileName);
         NoIntroCatalogPlan BuildCatalogPlan(IEnumerable<NoIntroCatalogEntry> entries);
     }
 
     public class NoIntroComponentClassifier : INoIntroComponentClassifier
     {
-        public NoIntroComponentClassification Classify(string relativePath, string fileName)
-        {
-            var path = relativePath ?? string.Empty;
-            var name = fileName ?? string.Empty;
-            var combined = $"{path}/{name}";
-
-            if (Contains(combined, "[BIOS]") || Contains(combined, "/BIOS/") || EndsWithFolder(path, "BIOS"))
-            {
-                return Exact(NoIntroRomComponentType.Bios);
-            }
-
-            if (Contains(combined, "Romhack") || Contains(combined, "/Romhacks/"))
-            {
-                return Exact(NoIntroRomComponentType.RomhackOrUnverified);
-            }
-
-            if (Contains(path, "GBA (e-Reader)"))
-            {
-                return Exact(NoIntroRomComponentType.EReaderCards);
-            }
-
-            if (Contains(path, "GBA (Multiboot)") || Contains(path, "Download Play"))
-            {
-                return Exact(NoIntroRomComponentType.Multiboot);
-            }
-
-            if (Contains(path, "GBA (Video)") || Contains(path, "GBA (Play-Yan)") || Contains(path, "DSvision SD cards"))
-            {
-                return Exact(NoIntroRomComponentType.Video);
-            }
-
-            if (Contains(path, "GBA") ||
-                Contains(path, "GBA (by-id)") ||
-                Contains(path, "3DS") ||
-                Contains(path, "PSP") ||
-                Contains(path, "PlayStation Portable") ||
-                Contains(path, "PlayStation Vita") ||
-                Contains(path, "PlayStation 3") ||
-                Contains(path, "/zip/") ||
-                Contains(path, "/nds/") ||
-                Contains(path, "/3ds/") ||
-                Contains(path, "/cia/") ||
-                Contains(path, "/iso/") ||
-                Contains(path, "/pkg/") ||
-                Contains(path, "/vpk/") ||
-                EndsWithFolder(path, "zip") ||
-                EndsWithFolder(path, "nds") ||
-                EndsWithFolder(path, "3ds") ||
-                EndsWithFolder(path, "cia") ||
-                EndsWithFolder(path, "iso") ||
-                EndsWithFolder(path, "pkg") ||
-                EndsWithFolder(path, "vpk"))
-            {
-                return Exact(NoIntroRomComponentType.RetailRom);
-            }
-
-            return Fallback(NoIntroRomComponentType.RomhackOrUnverified);
-        }
-
         public NoIntroCatalogPlan BuildCatalogPlan(IEnumerable<NoIntroCatalogEntry> entries)
         {
             var plan = new NoIntroCatalogPlan();
@@ -317,34 +257,9 @@ namespace NzbDrone.Core.RomCatalog
             return NoIntroRomComponentType.RomhackOrUnverified;
         }
 
-        private static NoIntroComponentClassification Exact(NoIntroRomComponentType componentType)
-        {
-            return new NoIntroComponentClassification
-            {
-                ComponentType = componentType,
-                IsFallback = false
-            };
-        }
-
-        private static NoIntroComponentClassification Fallback(NoIntroRomComponentType componentType)
-        {
-            return new NoIntroComponentClassification
-            {
-                ComponentType = componentType,
-                IsFallback = true
-            };
-        }
-
         private static bool Contains(string value, string pattern)
         {
             return value.Contains(pattern, StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static bool EndsWithFolder(string path, string folderName)
-        {
-            return path.EndsWith($"/{folderName}", StringComparison.OrdinalIgnoreCase) ||
-                   path.EndsWith($"\\{folderName}", StringComparison.OrdinalIgnoreCase) ||
-                   path.Equals(folderName, StringComparison.OrdinalIgnoreCase);
         }
 
         private class RegionRelease
