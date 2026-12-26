@@ -14,7 +14,6 @@ using NzbDrone.Core.MediaFiles.GameImport;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
-using NzbDrone.Core.MediaFiles.VirusScanning;
 
 namespace NzbDrone.Core.MediaFiles
 {
@@ -28,42 +27,36 @@ namespace NzbDrone.Core.MediaFiles
     public class DownloadedGameImportService : IDownloadedGameImportService
     {
         private readonly IDiskProvider _diskProvider;
-        private readonly IDiskTransferService _diskTransferService;
         private readonly IDiskScanService _diskScanService;
         private readonly IGameService _gameService;
         private readonly IParsingService _parsingService;
         private readonly IMakeImportDecision _importDecisionMaker;
         private readonly IImportApprovedGame _importApprovedGame;
-        private readonly IReleaseStructureValidator _releaseStructureValidator;
-        private readonly IVirusScannerService _virusScanner;
+        private readonly IReleaseSafetyCheck _releaseSafetyCheck;
         private readonly IRuntimeInfo _runtimeInfo;
         private readonly IConfigService _config;
         private readonly IHistoryService _historyService;
         private readonly Logger _logger;
 
         public DownloadedGameImportService(IDiskProvider diskProvider,
-                                               IDiskTransferService diskTransferService,
                                                IDiskScanService diskScanService,
                                                IGameService gameService,
                                                IParsingService parsingService,
                                                IMakeImportDecision importDecisionMaker,
                                                IImportApprovedGame importApprovedGame,
-                                               IReleaseStructureValidator releaseStructureValidator,
-                                               IVirusScannerService virusScanner,
+                                               IReleaseSafetyCheck releaseSafetyCheck,
                                                IRuntimeInfo runtimeInfo,
                                                IConfigService config,
                                                IHistoryService historyService,
                                                Logger logger)
         {
             _diskProvider = diskProvider;
-            _diskTransferService = diskTransferService;
             _diskScanService = diskScanService;
             _gameService = gameService;
             _parsingService = parsingService;
             _importDecisionMaker = importDecisionMaker;
             _importApprovedGame = importApprovedGame;
-            _releaseStructureValidator = releaseStructureValidator;
-            _virusScanner = virusScanner;
+            _releaseSafetyCheck = releaseSafetyCheck;
             _runtimeInfo = runtimeInfo;
             _config = config;
             _historyService = historyService;
@@ -219,43 +212,14 @@ namespace NzbDrone.Core.MediaFiles
                 _logger.Debug("{0} folder quality: {1}", cleanedUpName, folderInfo.Quality);
             }
 
-            // Validate release structure to detect potentially malicious releases
-            var releaseGroup = folderInfo?.ReleaseGroup;
-            var structureValidation = _releaseStructureValidator.ValidateReleaseStructure(directoryInfo.FullName, releaseGroup, cleanedUpName);
+            var structureRejection = _releaseSafetyCheck.CheckStructure(directoryInfo.FullName, folderInfo?.ReleaseGroup, cleanedUpName);
 
-            if (structureValidation.SuspiciousFiles.Any())
+            if (structureRejection != null)
             {
-                _logger.Warn("Suspicious files found in release '{0}': {1}", cleanedUpName, string.Join(", ", structureValidation.SuspiciousFiles));
                 return new List<ImportResult>
                 {
-                    RejectionResult(ImportRejectionReason.SuspiciousReleaseStructure,
-                        $"Caution: Found suspicious files that may be malware: {string.Join(", ", structureValidation.SuspiciousFiles.Take(3))}")
+                    RejectionResult(structureRejection.Reason, structureRejection.Message)
                 };
-            }
-
-            if (structureValidation.IsInstallerOnlyPayload)
-            {
-                _logger.Warn("Installer-only payload for release '{0}': {1}", cleanedUpName, structureValidation.Message);
-                return new List<ImportResult>
-                {
-                    RejectionResult(ImportRejectionReason.InstallerOnlyPayload,
-                        $"Caution: {structureValidation.Message}")
-                };
-            }
-
-            if (!structureValidation.IsValid && structureValidation.Confidence == ReleaseStructureConfidence.High)
-            {
-                _logger.Warn("Release structure mismatch for '{0}': {1}", cleanedUpName, structureValidation.Message);
-                return new List<ImportResult>
-                {
-                    RejectionResult(ImportRejectionReason.ReleaseGroupMismatch,
-                        $"Caution: {structureValidation.Message}")
-                };
-            }
-
-            if (structureValidation.DetectedGroup != null)
-            {
-                _logger.Debug("Release structure validated as {0}", structureValidation.DetectedGroup);
             }
 
             var importUnits = GetImportUnits(directoryInfo.FullName, game);
@@ -263,39 +227,15 @@ namespace NzbDrone.Core.MediaFiles
             var decisions = _importDecisionMaker.GetImportDecisions(importUnits, game, downloadClientItem, folderInfo, true, false);
 
             // Only run virus scan if there are approved imports (avoid scanning on every check for rejected items)
-            if (decisions.Any(d => d.Approved) && _virusScanner.IsAvailable)
+            if (decisions.Any(d => d.Approved))
             {
-                var scanResult = _virusScanner.ScanPath(directoryInfo.FullName);
+                var virusRejection = _releaseSafetyCheck.ScanForViruses(directoryInfo.FullName, cleanedUpName);
 
-                // Fail closed: scanning is enabled and the scanner is present, so
-                // an errored scan (missing virus DB, I/O failure) must not import
-                // as if it were clean. The import retries on the next processing
-                // pass once scanning works again.
-                if (!scanResult.ScanCompleted)
+                if (virusRejection != null)
                 {
-                    _logger.Warn("Virus scan did not complete for release '{0}': {1}", cleanedUpName, scanResult.ErrorMessage ?? "unknown error");
-
                     return new List<ImportResult>
                     {
-                        RejectionResult(ImportRejectionReason.VirusScanFailed,
-                            $"Virus scan could not be completed: {scanResult.ErrorMessage ?? "unknown error"}")
-                    };
-                }
-
-                if (scanResult.ScanCompleted && !scanResult.IsClean)
-                {
-                    var infectedFiles = string.Join(", ", scanResult.InfectedFiles.Select(f => $"{Path.GetFileName(f.FilePath)} ({f.ThreatName})").Take(3));
-                    _logger.Error("Virus detected in release '{0}': {1}", cleanedUpName, infectedFiles);
-
-                    if (_config.QuarantineInfectedFiles && _config.QuarantineFolder.IsNotNullOrWhiteSpace())
-                    {
-                        QuarantineFolder(directoryInfo.FullName, cleanedUpName);
-                    }
-
-                    return new List<ImportResult>
-                    {
-                        RejectionResult(ImportRejectionReason.VirusDetected,
-                            $"Virus detected: {infectedFiles}")
+                        RejectionResult(virusRejection.Reason, virusRejection.Message)
                     };
                 }
             }
@@ -541,36 +481,6 @@ namespace NzbDrone.Core.MediaFiles
             }
 
             _logger.Error("Import failed, path does not exist or is not accessible by Gamarr: {0}. Ensure the path exists and the user running Gamarr has the correct permissions to access this file/folder", path);
-        }
-
-        private void QuarantineFolder(string sourcePath, string releaseName)
-        {
-            try
-            {
-                var quarantineFolder = _config.QuarantineFolder;
-                var timestamp = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss");
-                var quarantinePath = Path.Combine(quarantineFolder, $"{releaseName}_{timestamp}");
-
-                _logger.Info("Quarantining infected folder from {0} to {1}", sourcePath, quarantinePath);
-
-                if (!_diskProvider.FolderExists(quarantineFolder))
-                {
-                    _diskProvider.CreateFolder(quarantineFolder);
-                }
-
-                // The download folder and the quarantine folder are routinely on
-                // different mounts — in the Docker image they are two separate
-                // volumes — and a plain MoveFolder is a rename, which fails there
-                // with "Cross-device link" and leaves the infected release sitting
-                // in the download folder. TransferFolder compares the mounts and
-                // falls back to copy-then-delete when they differ.
-                _diskTransferService.TransferFolder(sourcePath, quarantinePath, TransferMode.Move);
-                _logger.Info("Successfully quarantined infected folder to {0}", quarantinePath);
-            }
-            catch (Exception ex)
-            {
-                _logger.Error(ex, "Failed to quarantine infected folder {0}", sourcePath);
-            }
         }
     }
 }

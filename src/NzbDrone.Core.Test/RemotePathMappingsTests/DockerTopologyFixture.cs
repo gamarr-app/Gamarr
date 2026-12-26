@@ -498,6 +498,7 @@ namespace NzbDrone.Core.Test.RemotePathMappingsTests
                   .Returns<List<ImportDecision>, bool, DownloadClientItem, ImportMode>((d, n, i, m) => d.Select(x => new ImportResult(x)).ToList());
 
             // Real service chain: CompletedDownloadService -> DownloadedGameImportService.
+            Mocker.SetConstant<IReleaseSafetyCheck>(Mocker.Resolve<ReleaseSafetyCheck>());
             Mocker.SetConstant<IDownloadedGameImportService>(Mocker.Resolve<DownloadedGameImportService>());
         }
 

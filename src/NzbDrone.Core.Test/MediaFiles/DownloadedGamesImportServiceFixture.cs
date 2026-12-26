@@ -85,6 +85,8 @@ namespace NzbDrone.Core.Test.MediaFiles
                 RemoteGame = remoteGame,
                 State = TrackedDownloadState.Downloading
             };
+
+            Mocker.SetConstant<IReleaseSafetyCheck>(Mocker.Resolve<ReleaseSafetyCheck>());
         }
 
         private void GivenValidGame()

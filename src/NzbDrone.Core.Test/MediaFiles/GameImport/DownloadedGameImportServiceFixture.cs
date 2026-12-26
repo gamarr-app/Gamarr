@@ -82,6 +82,8 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport
             Mocker.GetMock<IMakeImportDecision>()
                   .Setup(s => s.GetImportDecisions(It.IsAny<List<string>>(), It.IsAny<Game>(), It.IsAny<DownloadClientItem>(), It.IsAny<ParsedGameInfo>(), It.IsAny<bool>(), It.IsAny<bool>()))
                   .Returns(new List<ImportDecision>());
+
+            Mocker.SetConstant<IReleaseSafetyCheck>(Mocker.Resolve<ReleaseSafetyCheck>());
         }
 
         private void GivenGameParsedFromFolder()
