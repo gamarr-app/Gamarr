@@ -1,8 +1,6 @@
-using System.IO;
 using System.Linq;
 using NLog;
 using NzbDrone.Common.Disk;
-using NzbDrone.Common.Extensions;
 using NzbDrone.Core.MediaFiles.Archives;
 using NzbDrone.Core.MediaFiles.GameImport;
 using NzbDrone.Core.Parser.Model;
@@ -121,16 +119,7 @@ namespace NzbDrone.Core.MediaFiles
 
             if (existingFile != null)
             {
-                // Recycling the existing file or folder must not take the incoming
-                // one with it. Reached through another path (a share vs its mapped
-                // drive, a bind mount) the import can BE the existing file, or sit
-                // inside the game folder, without any string saying so.
-                var replaced = existingFile.IsFolder(localGame.Game) ? localGame.Game.Path : existingFile.GetPath(localGame.Game);
-
-                if (IsSameOrInside(localGame.Path, replaced))
-                {
-                    throw new SameFileOnDiskException($"Import source '{localGame.Path}' is the existing game file '{replaced}' (or inside it) reached through a different path, for example a network share and the drive mapped to it. Not replacing it, as that would delete the file being imported. Import it from its library path instead, or rescan the game.");
-                }
+                BaseGameReplacement.EnsureImportSurvives(_diskProvider, localGame, existingFile);
 
                 string recycleBinPath = null;
 
@@ -141,7 +130,7 @@ namespace NzbDrone.Core.MediaFiles
                         _diskProvider.GetFiles(localGame.Game.Path, true).Any())
                     {
                         _logger.Debug("Removing existing game folder contents: {0}", localGame.Game.Path);
-                        RecycleBaseContent(localGame.Game.Path);
+                        BaseGameReplacement.RecycleBaseContent(_diskProvider, _recycleBinProvider, localGame.Game.Path, _logger);
                     }
                     else
                     {
@@ -180,59 +169,6 @@ namespace NzbDrone.Core.MediaFiles
             }
 
             return moveFileResult;
-        }
-
-        // The game folder holds the base AND, by layout, every imported update
-        // and DLC unit under Updates/ and DLC/, each its own record. Replacing
-        // the base must recycle only the base content, so those two subtrees
-        // are left where they are (#275).
-        private void RecycleBaseContent(string gamePath)
-        {
-            var componentFolders = new[] { GameFileUnit.UpdatesFolder, GameFileUnit.DlcFolder }
-                .Select(f => Path.Combine(gamePath, f))
-                .Where(f => _diskProvider.FolderExists(f))
-                .ToList();
-
-            if (componentFolders.Empty())
-            {
-                _recycleBinProvider.DeleteFolder(gamePath);
-                return;
-            }
-
-            _logger.Debug("Keeping component folders while replacing the base: {0}", string.Join(", ", componentFolders));
-
-            var binSubfolder = Path.GetFileName(gamePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-
-            foreach (var dir in _diskProvider.GetDirectories(gamePath).ToList())
-            {
-                if (!componentFolders.Contains(dir))
-                {
-                    _recycleBinProvider.DeleteFolder(dir);
-                }
-            }
-
-            foreach (var file in _diskProvider.GetFiles(gamePath, false).ToList())
-            {
-                _recycleBinProvider.DeleteFile(file, binSubfolder);
-            }
-        }
-
-        private bool IsSameOrInside(string path, string folder)
-        {
-            if (path.IsNullOrWhiteSpace() || folder.IsNullOrWhiteSpace())
-            {
-                return false;
-            }
-
-            for (var current = path; current.IsNotNullOrWhiteSpace(); current = Path.GetDirectoryName(current))
-            {
-                if (_diskProvider.IsSameFile(current, folder))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
     }
 }
