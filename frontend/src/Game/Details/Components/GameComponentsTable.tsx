@@ -13,6 +13,7 @@ import TableRowCell from 'Components/Table/Cells/TableRowCell';
 import Table from 'Components/Table/Table';
 import TableBody from 'Components/Table/TableBody';
 import TableRow from 'Components/Table/TableRow';
+import ComponentTypeLabel from 'Game/ComponentTypeLabel';
 import { icons, kinds } from 'Helpers/Props';
 import { executeCommand } from 'Store/Actions/commandActions';
 import createCommandExecutingSelector from 'Store/Selectors/createCommandExecutingSelector';
@@ -64,47 +65,6 @@ const columns = [
   { name: 'monitored', label: '', isVisible: true },
   { name: 'actions', label: '', isVisible: true },
 ];
-
-const typeKinds: Record<
-  string,
-  'info' | 'success' | 'primary' | 'warning' | 'danger'
-> = {
-  base: 'info',
-  update: 'success',
-  dlc: 'primary',
-  noIntroRetailRom: 'info',
-  noIntroMultiboot: 'success',
-  noIntroVideo: 'primary',
-  noIntroBios: 'warning',
-  noIntroRomhackOrUnverified: 'danger',
-};
-
-const typeLabels: Record<string, string> = {
-  base: 'BASE',
-  update: 'UPDATE',
-  dlc: 'DLC',
-  noIntroRetailRom: 'REGIONAL VARIANT',
-  noIntroMultiboot: 'RELEASE VARIANT',
-  noIntroVideo: 'VIDEO',
-  noIntroBios: 'BIOS',
-  noIntroRomhackOrUnverified: 'UNVERIFIED',
-};
-
-const fallbackTypeLabels: Record<string, string> = {
-  nointroretailrom: 'REGIONAL VARIANT',
-  nointromultiboot: 'RELEASE VARIANT',
-  nointrovideo: 'VIDEO',
-  nointrobios: 'BIOS',
-  nointroromhackorunverified: 'UNVERIFIED',
-};
-
-function getTypeLabel(componentType: string) {
-  return (
-    typeLabels[componentType] ??
-    fallbackTypeLabels[componentType.toLowerCase()] ??
-    componentType
-  );
-}
 
 function getComponentMeta(component: GameComponent) {
   const parts = [component.version, component.releaseGroup].filter(
@@ -279,9 +239,10 @@ function GameComponentRow({
   return (
     <TableRow>
       <TableRowCell>
-        <Label kind={typeKinds[component.componentType] ?? 'info'}>
-          {getTypeLabel(component.componentType)}
-        </Label>
+        <ComponentTypeLabel
+          componentType={component.componentType}
+          unknownKind={kinds.INFO}
+        />
       </TableRowCell>
 
       <TableRowCell>

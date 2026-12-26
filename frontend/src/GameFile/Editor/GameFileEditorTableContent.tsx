@@ -88,7 +88,7 @@ function GameFileEditorTableContent(props: GameFileEditorTableContentProps) {
                   key={item.id}
                   columns={columns}
                   {...item}
-                  onDeletePress={onDeletePress}
+                  onDeleteGameFile={onDeletePress}
                 />
               );
             })}

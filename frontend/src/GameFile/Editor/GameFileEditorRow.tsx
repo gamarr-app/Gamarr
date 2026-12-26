@@ -1,5 +1,4 @@
-import { useCallback, useState } from 'react';
-import Label from 'Components/Label';
+import { useCallback } from 'react';
 import IconButton from 'Components/Link/IconButton';
 import ConfirmModal from 'Components/Modal/ConfirmModal';
 import RelativeDateCell from 'Components/Table/Cells/RelativeDateCell';
@@ -8,23 +7,15 @@ import Column from 'Components/Table/Column';
 import TableRow from 'Components/Table/TableRow';
 import GameLanguages from 'Game/GameLanguages';
 import FileEditModal from 'GameFile/Edit/FileEditModal';
+import useModalOpenState from 'Helpers/Hooks/useModalOpenState';
 import { icons, kinds } from 'Helpers/Props';
 import Language from 'Language/Language';
 import formatBytes from 'Utilities/Number/formatBytes';
 import translate from 'Utilities/String/translate';
 import FileDetailsModal from '../FileDetailsModal';
+import GameFileComponentCell from './GameFileComponentCell';
+import GameFilePathCell from './GameFilePathCell';
 import styles from './GameFileEditorRow.css';
-
-type ComponentLabelKind =
-  | 'warning'
-  | 'danger'
-  | 'default'
-  | 'disabled'
-  | 'info'
-  | 'inverse'
-  | 'primary'
-  | 'success'
-  | 'queue';
 
 interface GameFileEditorRowProps {
   id: number;
@@ -39,7 +30,7 @@ interface GameFileEditorRowProps {
   languages?: Language[];
   dateAdded?: string;
   columns: Column[];
-  onDeletePress: (id: number) => void;
+  onDeleteGameFile: (gameFileId: number) => void;
 }
 
 function GameFileEditorRow(props: GameFileEditorRowProps) {
@@ -56,79 +47,30 @@ function GameFileEditorRow(props: GameFileEditorRowProps) {
     languages = [],
     dateAdded,
     columns,
-    onDeletePress,
+    onDeleteGameFile,
   } = props;
 
-  const [isConfirmDeleteModalOpen, setIsConfirmDeleteModalOpen] =
-    useState(false);
-  const [isFileDetailsModalOpen, setIsFileDetailsModalOpen] = useState(false);
-  const [isFileEditModalOpen, setIsFileEditModalOpen] = useState(false);
+  const [
+    isGameFileDetailsModalOpen,
+    onGameFileDetailsModalPress,
+    onGameFileDetailsModalClose,
+  ] = useModalOpenState(false);
+  const [
+    isGameFileEditModalOpen,
+    onGameFileEditModalPress,
+    onGameFileEditModalClose,
+  ] = useModalOpenState(false);
+  const [
+    isRemoveGameFileModalOpen,
+    setRemoveGameFileModalOpen,
+    setRemoveGameFileModalClosed,
+  ] = useModalOpenState(false);
 
-  const onDeletePressHandler = useCallback(() => {
-    setIsConfirmDeleteModalOpen(true);
-  }, []);
+  const handleRemoveGameFilePress = useCallback(() => {
+    onDeleteGameFile(id);
 
-  const onConfirmDelete = useCallback(() => {
-    setIsConfirmDeleteModalOpen(false);
-    onDeletePress(id);
-  }, [id, onDeletePress]);
-
-  const onConfirmDeleteModalClose = useCallback(() => {
-    setIsConfirmDeleteModalOpen(false);
-  }, []);
-
-  const onFileDetailsPress = useCallback(() => {
-    setIsFileDetailsModalOpen(true);
-  }, []);
-
-  const onFileDetailsModalClose = useCallback(() => {
-    setIsFileDetailsModalOpen(false);
-  }, []);
-
-  const onFileEditPress = useCallback(() => {
-    setIsFileEditModalOpen(true);
-  }, []);
-
-  const onFileEditModalClose = useCallback(() => {
-    setIsFileEditModalOpen(false);
-  }, []);
-
-  const fallbackPath =
-    sceneName ||
-    path?.split(/[/\\]/).filter(Boolean).pop() ||
-    translate('GameFolder');
-
-  const componentKinds: Record<string, ComponentLabelKind> = {
-    base: kinds.INFO,
-    update: kinds.SUCCESS,
-    dlc: kinds.PRIMARY,
-    noIntroRetailRom: kinds.INFO,
-    noIntroMultiboot: kinds.SUCCESS,
-    noIntroVideo: kinds.PRIMARY,
-    noIntroBios: kinds.WARNING,
-    noIntroRomhackOrUnverified: kinds.DANGER,
-    file: kinds.DEFAULT,
-  };
-
-  const componentLabels: Record<string, string> = {
-    base: 'BASE',
-    update: 'UPDATE',
-    dlc: 'DLC',
-    noIntroRetailRom: 'REGIONAL VARIANT',
-    noIntroMultiboot: 'RELEASE VARIANT',
-    noIntroVideo: 'VIDEO',
-    noIntroBios: 'BIOS',
-    noIntroRomhackOrUnverified: 'UNVERIFIED',
-    file: 'FILE',
-  };
-
-  const fallbackComponentLabels: Record<string, string> = {
-    nointroretailrom: 'REGIONAL VARIANT',
-    nointromultiboot: 'RELEASE VARIANT',
-    nointrovideo: 'VIDEO',
-    nointrobios: 'BIOS',
-    nointroromhackorunverified: 'UNVERIFIED',
-  };
+    setRemoveGameFileModalClosed();
+  }, [id, onDeleteGameFile, setRemoveGameFileModalClosed]);
 
   return (
     <TableRow>
@@ -140,54 +82,24 @@ function GameFileEditorRow(props: GameFileEditorRowProps) {
         }
 
         if (name === 'relativePath') {
-          // Empty relativePath means this is a folder-based GameFile
-          const displayPath = relativePath || fallbackPath;
-          const isFolder = !relativePath;
-
           return (
-            <TableRowCell
+            <GameFilePathCell
               key={name}
               className={styles.relativePath}
-              title={
-                isFolder
-                  ? path || sceneName || translate('GameFolderTooltip')
-                  : relativePath
-              }
-            >
-              {displayPath}
-            </TableRowCell>
-          );
-        }
-
-        if (name === 'size') {
-          return (
-            <TableRowCell
-              key={name}
-              className={styles.size}
-              title={String(size)}
-            >
-              {formatBytes(size)}
-            </TableRowCell>
+              relativePath={relativePath}
+              path={path}
+              sceneName={sceneName}
+            />
           );
         }
 
         if (name === 'componentTitle') {
-          if (!componentTitle) {
-            return <TableRowCell key={name}>-</TableRowCell>;
-          }
-
           return (
-            <TableRowCell key={name} className={styles.component}>
-              <div className={styles.componentContent}>
-                <Label kind={componentKinds[componentType] ?? kinds.DEFAULT}>
-                  {componentLabels[componentType] ??
-                    fallbackComponentLabels[componentType.toLowerCase()] ??
-                    componentType}
-                </Label>
-
-                <span className={styles.componentTitle}>{componentTitle}</span>
-              </div>
-            </TableRowCell>
+            <GameFileComponentCell
+              key={name}
+              componentType={componentType}
+              componentTitle={componentTitle}
+            />
           );
         }
 
@@ -197,6 +109,18 @@ function GameFileEditorRow(props: GameFileEditorRowProps) {
               {languages && languages.length > 0 ? (
                 <GameLanguages languages={languages} />
               ) : null}
+            </TableRowCell>
+          );
+        }
+
+        if (name === 'size') {
+          return (
+            <TableRowCell
+              key={name}
+              className={styles.size}
+              title={size.toString()}
+            >
+              {formatBytes(size)}
             </TableRowCell>
           );
         }
@@ -233,19 +157,19 @@ function GameFileEditorRow(props: GameFileEditorRowProps) {
               <IconButton
                 title={translate('EditGameFile')}
                 name={icons.EDIT}
-                onPress={onFileEditPress}
+                onPress={onGameFileEditModalPress}
               />
 
               <IconButton
                 title={translate('Details')}
                 name={icons.MEDIA_INFO}
-                onPress={onFileDetailsPress}
+                onPress={onGameFileDetailsModalPress}
               />
 
               <IconButton
                 title={translate('DeleteFile')}
                 name={icons.REMOVE}
-                onPress={onDeletePressHandler}
+                onPress={setRemoveGameFileModalOpen}
               />
             </TableRowCell>
           );
@@ -255,29 +179,29 @@ function GameFileEditorRow(props: GameFileEditorRowProps) {
       })}
 
       <FileDetailsModal
-        isOpen={isFileDetailsModalOpen}
+        isOpen={isGameFileDetailsModalOpen}
         path={path}
         size={size}
         dateAdded={dateAdded}
         sceneName={sceneName}
         releaseGroup={releaseGroup}
-        onModalClose={onFileDetailsModalClose}
+        onModalClose={onGameFileDetailsModalClose}
       />
 
       <FileEditModal
+        isOpen={isGameFileEditModalOpen}
         gameFileId={id}
-        isOpen={isFileEditModalOpen}
-        onModalClose={onFileEditModalClose}
+        onModalClose={onGameFileEditModalClose}
       />
 
       <ConfirmModal
-        isOpen={isConfirmDeleteModalOpen}
+        isOpen={isRemoveGameFileModalOpen}
         kind={kinds.DANGER}
         title={translate('DeleteSelectedGameFiles')}
         message={translate('DeleteSelectedGameFilesHelpText')}
         confirmLabel={translate('Delete')}
-        onConfirm={onConfirmDelete}
-        onCancel={onConfirmDeleteModalClose}
+        onConfirm={handleRemoveGameFilePress}
+        onCancel={setRemoveGameFileModalClosed}
       />
     </TableRow>
   );
