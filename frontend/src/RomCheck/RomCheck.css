@@ -1,0 +1,11 @@
+.summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 15px;
+  gap: 5px;
+}
+
+.checkedAt {
+  margin-left: auto;
+}

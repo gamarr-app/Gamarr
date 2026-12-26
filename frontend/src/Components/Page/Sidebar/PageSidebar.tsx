@@ -66,6 +66,10 @@ const LINKS: SidebarItem[] = [
         title: () => translate('Discover'),
         to: '/add/discover',
       },
+      {
+        title: () => translate('RomCheck'),
+        to: '/romcheck',
+      },
     ],
   },
 

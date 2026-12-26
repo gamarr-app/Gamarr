@@ -12,6 +12,7 @@ import Page from 'Components/Page/Page';
 import DiscoverGameConnector from 'DiscoverGame/DiscoverGameConnector';
 import GameDetailsPage from 'Game/Details/GameDetailsPage';
 import GameIndex from 'Game/Index/GameIndex';
+import RomCheck from 'RomCheck/RomCheck';
 import CustomFormatSettingsPage from 'Settings/CustomFormats/CustomFormatSettingsPage';
 import DownloadClientSettings from 'Settings/DownloadClients/DownloadClientSettings';
 import GeneralSettings from 'Settings/General/GeneralSettings';
@@ -55,6 +56,7 @@ export const router = createBrowserRouter(
         { path: '/add/import', element: <ImportGameSelectFolderConnector /> },
         { path: '/add/import/:rootFolderId', element: <ImportGameConnector /> },
         { path: '/add/discover', element: <DiscoverGameConnector /> },
+        { path: '/romcheck', element: <RomCheck /> },
         { path: '/game/:titleSlug', element: <GameDetailsPage /> },
 
         // Calendar
