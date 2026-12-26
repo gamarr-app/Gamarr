@@ -877,18 +877,6 @@ namespace NzbDrone.Core.Test.MetadataSource
             result.Should().BeEmpty();
         }
 
-        [Test]
-        public void get_bulk_game_info_by_steam_app_ids_should_not_throw()
-        {
-            var ids = new List<int> { 100, 200 };
-
-            Action act = () => _subject.GetBulkGameInfoBySteamAppIds(ids);
-
-            act.Should().NotThrow();
-
-            ExceptionVerification.IgnoreWarns();
-        }
-
         // ============================================================
         // GetChangedGames Tests
         // ============================================================

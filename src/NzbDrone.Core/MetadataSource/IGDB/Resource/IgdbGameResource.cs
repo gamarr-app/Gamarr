@@ -513,37 +513,6 @@ namespace NzbDrone.Core.MetadataSource.IGDB.Resource
 
         [JsonProperty("trusted")]
         public bool? Trusted { get; set; }
-
-        /// <summary>
-        /// Website category:
-        /// 1=official, 2=wikia, 3=wikipedia, 4=facebook, 5=twitter, 6=twitch,
-        /// 8=instagram, 9=youtube, 10=iphone, 11=ipad, 12=android, 13=steam,
-        /// 14=reddit, 15=itch, 16=epicgames, 17=gog, 18=discord
-        /// </summary>
-        public string GetWebsiteType()
-        {
-            return Category switch
-            {
-                1 => "official",
-                2 => "wikia",
-                3 => "wikipedia",
-                4 => "facebook",
-                5 => "twitter",
-                6 => "twitch",
-                8 => "instagram",
-                9 => "youtube",
-                10 => "iphone",
-                11 => "ipad",
-                12 => "android",
-                13 => "steam",
-                14 => "reddit",
-                15 => "itch",
-                16 => "epicgames",
-                17 => "gog",
-                18 => "discord",
-                _ => "unknown"
-            };
-        }
     }
 
     /// <summary>
@@ -575,35 +544,6 @@ namespace NzbDrone.Core.MetadataSource.IGDB.Resource
 
         [JsonProperty("url")]
         public string Url { get; set; }
-
-        /// <summary>
-        /// External game category:
-        /// 1=steam, 5=gog, 10=youtube, 11=microsoft, 13=apple, 14=twitch,
-        /// 15=android, 20=amazon_game, 22=amazon_luna, 23=amazon_asin,
-        /// 26=epicgames, 28=oculus, 29=utomik, 30=itch, 31=xbox, 32=ps5, etc.
-        /// </summary>
-        public string GetPlatformName()
-        {
-            return Category switch
-            {
-                1 => "Steam",
-                5 => "GOG",
-                10 => "YouTube",
-                11 => "Microsoft",
-                13 => "Apple",
-                14 => "Twitch",
-                15 => "Android",
-                20 => "Amazon Games",
-                22 => "Amazon Luna",
-                26 => "Epic Games",
-                28 => "Oculus",
-                29 => "Utomik",
-                30 => "itch.io",
-                31 => "Xbox Marketplace",
-                32 => "PlayStation Store",
-                _ => "Unknown"
-            };
-        }
 
         /// <summary>
         /// Gets Steam App ID if this is a Steam external game

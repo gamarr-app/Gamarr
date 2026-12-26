@@ -178,41 +178,6 @@ namespace NzbDrone.Core.Games
         [MemberwiseEqualityIgnore]
         public bool IsDlc => GameType.IsDlc();
 
-        /// <summary>
-        /// Returns true if this game is available on PC (Windows/Linux/Mac)
-        /// </summary>
-        [MemberwiseEqualityIgnore]
-        public bool IsOnPc => Platforms?.Any(p =>
-            p.Family == PlatformFamily.PC ||
-            p.Family == PlatformFamily.Linux ||
-            p.Family == PlatformFamily.Mac ||
-            p.IgdbId == GamePlatform.CommonPlatforms.Windows ||
-            p.IgdbId == GamePlatform.CommonPlatforms.Linux ||
-            p.IgdbId == GamePlatform.CommonPlatforms.Mac) ?? false;
-
-        /// <summary>
-        /// Gets the primary platform family (PC prioritized)
-        /// </summary>
-        [MemberwiseEqualityIgnore]
-        public PlatformFamily PrimaryPlatformFamily
-        {
-            get
-            {
-                if (Platforms == null || !Platforms.Any())
-                {
-                    return PlatformFamily.Unknown;
-                }
-
-                // Prioritize PC
-                if (IsOnPc)
-                {
-                    return PlatformFamily.PC;
-                }
-
-                return Platforms.FirstOrDefault()?.Family ?? PlatformFamily.Unknown;
-            }
-        }
-
         [MemberwiseEqualityIgnore]
         public bool IsRecentGame
         {

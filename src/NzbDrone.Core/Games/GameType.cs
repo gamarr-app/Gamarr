@@ -46,23 +46,6 @@ namespace NzbDrone.Core.Games
         }
 
         /// <summary>
-        /// Returns true if this is a main/standalone game
-        /// </summary>
-        public static bool IsMainGame(this GameType type)
-        {
-            return type switch
-            {
-                GameType.MainGame => true,
-                GameType.StandaloneExpansion => true,
-                GameType.Remake => true,
-                GameType.Remaster => true,
-                GameType.ExpandedGame => true,
-                GameType.Port => true,
-                _ => false
-            };
-        }
-
-        /// <summary>
         /// Gets a user-friendly display name for the game type
         /// </summary>
         public static string GetDisplayName(this GameType type)

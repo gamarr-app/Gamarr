@@ -207,13 +207,6 @@ namespace NzbDrone.Core.MetadataSource.RAWG
             return new List<GameMetadata>();
         }
 
-        public List<GameMetadata> GetBulkGameInfoBySteamAppIds(List<int> steamAppIds)
-        {
-            // RAWG doesn't support bulk lookup by Steam App IDs directly
-            // Use AggregateGameInfoProxy for Steam-based lookups
-            return new List<GameMetadata>();
-        }
-
         public List<GameMetadata> GetTrendingGames()
         {
             // Get recently released games sorted by popularity/additions
@@ -238,18 +231,6 @@ namespace NzbDrone.Core.MetadataSource.RAWG
             // RAWG doesn't have a changes endpoint
             // Return empty set - games will be refreshed through normal means
             return new HashSet<int>();
-        }
-
-        public List<int> GetSimilarGames(string title, int igdbId)
-        {
-            // For RAWG, get suggested games based on title search
-            var slug = FindGameSlug(title);
-            if (string.IsNullOrEmpty(slug))
-            {
-                return new List<int>();
-            }
-
-            return GetSuggestedGames(slug, 10);
         }
 
         public List<Game> SearchForNewGame(string title)
@@ -700,40 +681,6 @@ namespace NzbDrone.Core.MetadataSource.RAWG
             {
                 _logger.Debug(ex, "Failed to get suggested games from RAWG for '{0}'", gameSlugOrId);
                 return new List<int>();
-            }
-        }
-
-        /// <summary>
-        /// Search RAWG for a game by title and return its slug for use with other endpoints.
-        /// </summary>
-        public string FindGameSlug(string title)
-        {
-            var apiKey = _configService.RawgApiKey;
-
-            if (string.IsNullOrEmpty(apiKey))
-            {
-                return null;
-            }
-
-            var request = new HttpRequestBuilder($"{RawgApiBaseUrl}games")
-                .AddQueryParam("key", apiKey)
-                .AddQueryParam("search", title)
-                .AddQueryParam("search_precise", "true")
-                .AddQueryParam("page_size", 1)
-                .Accept(HttpAccept.Json)
-                .Build();
-
-            try
-            {
-                EnforceRateLimit();
-                var response = _httpClient.Get<RawgSearchResult>(request);
-                var game = response.Resource?.Results?.FirstOrDefault();
-                return game?.Slug;
-            }
-            catch (Exception ex)
-            {
-                _logger.Debug(ex, "Failed to find RAWG slug for '{0}'", title);
-                return null;
             }
         }
 

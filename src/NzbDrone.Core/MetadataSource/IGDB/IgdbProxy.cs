@@ -232,13 +232,6 @@ namespace NzbDrone.Core.MetadataSource.IGDB
             return GetBulkGameInfo(igdbIds);
         }
 
-        public List<GameMetadata> GetBulkGameInfoBySteamAppIds(List<int> steamAppIds)
-        {
-            // IGDB doesn't support bulk lookup by Steam App IDs directly
-            // Use AggregateGameInfoProxy for Steam-based lookups
-            return new List<GameMetadata>();
-        }
-
         public List<GameMetadata> GetBulkGameInfoByRawgIds(List<int> rawgIds)
         {
             // IGDB doesn't know RAWG IDs
@@ -304,18 +297,6 @@ namespace NzbDrone.Core.MetadataSource.IGDB
 
             var games = ExecuteQuery<IgdbGameResource>("games", query);
             return games?.Select(MapGame).ToList() ?? new List<GameMetadata>();
-        }
-
-        public List<int> GetSimilarGames(string title, int igdbId)
-        {
-            // Get similar games from IGDB's built-in similar_games field
-            if (igdbId <= 0)
-            {
-                return new List<int>();
-            }
-
-            var gameInfo = GetGameInfoByIgdbId(igdbId);
-            return gameInfo?.IgdbRecommendations ?? new List<int>();
         }
 
         public List<Game> SearchForNewGame(string title)

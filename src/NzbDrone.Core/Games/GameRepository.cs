@@ -19,7 +19,6 @@ namespace NzbDrone.Core.Games
 
         // Primary identifier - Steam App ID
         Game FindBySteamAppId(int steamAppId);
-        List<Game> FindBySteamAppId(List<int> steamAppIds);
         List<int> AllGameSteamAppIds();
 
         // Secondary identifiers
@@ -269,11 +268,6 @@ namespace NzbDrone.Core.Games
         public Game FindBySteamAppId(int steamAppId)
         {
             return Query(x => x.GameMetadata.Value.SteamAppId == steamAppId).FirstOrDefault();
-        }
-
-        public List<Game> FindBySteamAppId(List<int> steamAppIds)
-        {
-            return Query(x => steamAppIds.Contains(x.SteamAppId));
         }
 
         public List<int> AllGameSteamAppIds()
