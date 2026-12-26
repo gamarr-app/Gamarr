@@ -121,6 +121,7 @@ namespace NzbDrone.Common.Test.InstrumentationTests
 
         [Test]
         [TestCaseSource(typeof(SentryTarget), "FilteredExceptionMessages")]
+        [TestCaseSource(typeof(SentryExceptionFilter), "FilteredExceptionMessages")]
         public void should_filter_event_for_filtered_exception_messages(string message)
         {
             var log = GivenLogEvent(LogLevel.Error, new Exception("aaaaaaa" + message + "bbbbbbb"), "test");
@@ -136,6 +137,7 @@ namespace NzbDrone.Common.Test.InstrumentationTests
         }
 
         [TestCaseSource(typeof(SentryTarget), "FilteredExceptionMessages")]
+        [TestCaseSource(typeof(SentryExceptionFilter), "FilteredExceptionMessages")]
         public void should_filter_event_for_filtered_exception_messages_on_inner_exception(string message)
         {
             var log = GivenLogEvent(LogLevel.Error, new Exception("outer", new Exception("aaaaaaa" + message + "bbbbbbb")), "test");
@@ -503,13 +505,13 @@ namespace NzbDrone.Common.Test.InstrumentationTests
                 "If this is a self-built package, build with -p:Platform=Windows.",
                 "Gamarr.Windows.dll");
 
-            SentryTarget.IsSelfBuiltMissingAssembly(ex, branch).Should().Be(!reported);
+            SentryExceptionFilter.IsSelfBuiltMissingAssembly(ex, branch).Should().Be(!reported);
         }
 
         [Test]
         public void should_not_treat_other_missing_files_as_self_built_assembly()
         {
-            SentryTarget.IsSelfBuiltMissingAssembly(new FileNotFoundException("Could not find file 'config.xml'"), "Release-dev").Should().BeFalse();
+            SentryExceptionFilter.IsSelfBuiltMissingAssembly(new FileNotFoundException("Could not find file 'config.xml'"), "Release-dev").Should().BeFalse();
         }
 
         [Test]
@@ -517,7 +519,7 @@ namespace NzbDrone.Common.Test.InstrumentationTests
         {
             var ex = new FileNotFoundException("Required assembly 'Gamarr.Windows.dll' is missing");
 
-            SentryTarget.IsSelfBuiltMissingAssembly(ex, "Release-dev").Should().BeFalse();
+            SentryExceptionFilter.IsSelfBuiltMissingAssembly(ex, "Release-dev").Should().BeFalse();
         }
 
         [Test]
