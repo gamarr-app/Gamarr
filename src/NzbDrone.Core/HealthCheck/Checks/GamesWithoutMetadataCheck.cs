@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using NLog;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Localization;
 
@@ -11,13 +10,11 @@ namespace NzbDrone.Core.HealthCheck.Checks
     public class GamesWithoutMetadataCheck : HealthCheckBase
     {
         private readonly IGameService _gameService;
-        private readonly Logger _logger;
 
-        public GamesWithoutMetadataCheck(IGameService gameService, ILocalizationService localizationService, Logger logger)
+        public GamesWithoutMetadataCheck(IGameService gameService, ILocalizationService localizationService)
             : base(localizationService)
         {
             _gameService = gameService;
-            _logger = logger;
         }
 
         public override HealthCheck Check()

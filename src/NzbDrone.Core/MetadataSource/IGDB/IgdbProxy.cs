@@ -7,7 +7,6 @@ using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Http;
 using NzbDrone.Common.TPL;
-using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Games.Collections;
@@ -68,7 +67,6 @@ namespace NzbDrone.Core.MetadataSource.IGDB
 
         private readonly IHttpClient _httpClient;
         private readonly IIgdbAuthService _authService;
-        private readonly IConfigService _configService;
         private readonly IGameService _gameService;
         private readonly IGameMetadataService _gameMetadataService;
         private readonly IGameTranslationService _gameTranslationService;
@@ -79,7 +77,6 @@ namespace NzbDrone.Core.MetadataSource.IGDB
         public IgdbProxy(
             IHttpClient httpClient,
             IIgdbAuthService authService,
-            IConfigService configService,
             IGameService gameService,
             IGameMetadataService gameMetadataService,
             IGameTranslationService gameTranslationService,
@@ -88,7 +85,6 @@ namespace NzbDrone.Core.MetadataSource.IGDB
         {
             _httpClient = httpClient;
             _authService = authService;
-            _configService = configService;
             _gameService = gameService;
             _gameMetadataService = gameMetadataService;
             _gameTranslationService = gameTranslationService;

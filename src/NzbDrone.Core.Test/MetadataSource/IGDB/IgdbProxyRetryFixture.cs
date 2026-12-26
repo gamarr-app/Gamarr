@@ -9,7 +9,6 @@ using NUnit.Framework;
 using NLog;
 using NzbDrone.Common.Http;
 using NzbDrone.Common.TPL;
-using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Games.Translations;
@@ -27,13 +26,12 @@ namespace NzbDrone.Core.Test.MetadataSource.IGDB
         public TestableIgdbProxy(
             IHttpClient httpClient,
             IIgdbAuthService authService,
-            IConfigService configService,
             IGameService gameService,
             IGameMetadataService gameMetadataService,
             IGameTranslationService gameTranslationService,
             IRateLimitService rateLimitService,
             Logger logger)
-            : base(httpClient, authService, configService, gameService, gameMetadataService, gameTranslationService, rateLimitService, logger)
+            : base(httpClient, authService, gameService, gameMetadataService, gameTranslationService, rateLimitService, logger)
         {
         }
     }
