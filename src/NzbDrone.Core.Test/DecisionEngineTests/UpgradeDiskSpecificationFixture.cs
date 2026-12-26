@@ -135,6 +135,26 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
             _upgradeDisk.IsSatisfiedBy(_parseResultSingle, new ReleaseDecisionInformation()).Accepted.Should().BeFalse();
         }
 
+        // A season pass parses to just the game's name, which every DLC folder carries
+        [TestCase("Hades.Season.Pass-GRP", true)]
+        [TestCase("Hades.The.Blood.Price.DLC-GRP", false)]
+        public void should_reject_a_dlc_release_named_after_the_game_only_when_it_is_on_disk(string releaseTitle, bool accepted)
+        {
+            _parseResultSingle.ParsedGameInfo.ContentType = ReleaseContentType.DlcOnly;
+            _parseResultSingle.ParsedGameInfo.GameTitles = new List<string> { "Hades" };
+            _parseResultSingle.Game.Title = "Hades";
+            _parseResultSingle.Release = new ReleaseInfo { Title = releaseTitle };
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Setup(m => m.GetFilesByGame(It.IsAny<int>()))
+                  .Returns(new List<GameFile>
+                  {
+                      new GameFile { RelativePath = "DLC/Hades.The.Blood.Price.DLC-GRP" }
+                  });
+
+            _upgradeDisk.IsSatisfiedBy(_parseResultSingle, new ReleaseDecisionInformation()).Accepted.Should().Be(accepted);
+        }
+
         // The primary pointer can sit on a DLC imported before the base
         [TestCase("base.nsp", false)]
         [TestCase(null, true)]

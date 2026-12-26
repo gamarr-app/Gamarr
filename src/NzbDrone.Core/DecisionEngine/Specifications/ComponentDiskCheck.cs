@@ -1,9 +1,12 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using NLog;
 using NzbDrone.Common.Extensions;
+using NzbDrone.Core.Games;
 using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.MediaFiles;
+using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Qualities;
 
@@ -23,19 +26,52 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
         /// </summary>
         public static DownloadSpecDecision EvaluateDlc(RemoteGame subject, List<GameFile> gameFiles)
         {
-            var dlcFolders = (gameFiles ?? new List<GameFile>())
+            var parsedTitle = subject.ParsedGameInfo.PrimaryGameTitle ?? string.Empty;
+
+            // A title that is only the game's name says nothing about which DLC
+            // this is, and every DLC folder may carry that name
+            var cleanParsedTitle = IsGameName(subject.Game, parsedTitle) ? string.Empty : ComponentSlot.StripNonAlphanumeric(parsedTitle);
+            var cleanReleaseTitle = ComponentSlot.StripNonAlphanumeric(subject.Release?.Title ?? string.Empty);
+
+            var onDisk = (gameFiles ?? new List<GameFile>())
                 .Where(GameFileUnit.IsDlc)
-                .Select(f => ComponentSlot.StripNonAlphanumeric(f.RelativePath))
-                .ToList();
+                .Any(f => (cleanParsedTitle.IsNotNullOrWhiteSpace() && ComponentSlot.StripNonAlphanumeric(f.RelativePath).Contains(cleanParsedTitle)) ||
+                          IsSameRelease(f, cleanReleaseTitle));
 
-            var cleanParsedTitle = ComponentSlot.StripNonAlphanumeric(subject.ParsedGameInfo.PrimaryGameTitle);
-
-            if (cleanParsedTitle.IsNotNullOrWhiteSpace() && dlcFolders.Any(f => f.Contains(cleanParsedTitle)))
+            if (onDisk)
             {
                 return DownloadSpecDecision.Reject(DownloadRejectionReason.DiskCutoffMet, "DLC is already on disk");
             }
 
             return DownloadSpecDecision.Accept();
+        }
+
+        // One of the game's names, or part of one
+        private static bool IsGameName(Game game, string title)
+        {
+            var cleanTitle = title.CleanGameTitle();
+            var metadata = game.GameMetadata.Value;
+
+            return new[] { metadata.Title, metadata.OriginalTitle }
+                .Concat(metadata.AlternativeTitles.Select(t => t.Title))
+                .Concat(metadata.Translations.Select(t => t.Title))
+                .Any(name => name.IsNotNullOrWhiteSpace() && name.CleanGameTitle().Contains(cleanTitle));
+        }
+
+        // Whether the file was imported from a release of exactly this name
+        private static bool IsSameRelease(GameFile file, string cleanReleaseTitle)
+        {
+            var unit = GameFileUnit.GetUnitName(file.RelativePath, GameFileUnit.DlcFolder);
+            var extension = Path.GetExtension(unit);
+
+            if (MediaFileExtensions.IsGameFileExtension(extension))
+            {
+                unit = unit.Substring(0, unit.Length - extension.Length);
+            }
+
+            return cleanReleaseTitle.IsNotNullOrWhiteSpace() &&
+                   new[] { unit, file.SceneName, file.GrabTitle }
+                       .Any(name => name != null && ComponentSlot.StripNonAlphanumeric(name) == cleanReleaseTitle);
         }
 
         /// <summary>
