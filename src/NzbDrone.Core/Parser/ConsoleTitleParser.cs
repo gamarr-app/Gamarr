@@ -50,7 +50,7 @@ namespace NzbDrone.Core.Parser
         // the metadata TAIL, i.e. everything between it and the end of the name
         // must itself be metadata. "Highway Patrol NSW Australia Simulator"
         // does not qualify; "Game.Name.NSW-VENOM" does. This is the same
-        // discriminator QualityParser's trailing demo tier already uses for the
+        // discriminator ContentTypeParser's trailing demo tier already uses for the
         // bare words DEMO/TRIAL/PREVIEW.
         //
         // The scene tags PROPER, REPACK and the like anchor too, but only in
@@ -83,7 +83,7 @@ namespace NzbDrone.Core.Parser
         // One token of release metadata: an all-caps scene/console token
         // (upper case only, so a lower-case title word does not qualify), a
         // known mixed-case scene tag, a store/container name, or a version.
-        // Shared with QualityParser's trailing demo tier, which needs the same
+        // Shared with ContentTypeParser's trailing demo tier, which needs the same
         // "everything after this point is metadata" test (#207).
         internal const string MetadataTailToken =
             @"(?:(?-i:[A-Z][A-Z0-9]*)|" + MixedCaseSceneTag + @"|nsp|nsz|xci|nup|wux|wud|cia|rar|zip|7z|v?\d[\w.]*)";

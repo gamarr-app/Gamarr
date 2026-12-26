@@ -156,7 +156,7 @@ namespace NzbDrone.Core.Parser
 
         // The add-on vocabulary a component release carries after the game's own
         // title, as used by the DLC-component shape below. Shared with
-        // QualityParser's add-on marker check so the title parser and the
+        // ContentTypeParser's add-on marker check so the title parser and the
         // title-prefix game match agree on what may follow a game title (#206).
         internal const string ComponentWaveSuffix = @"(?:Wave|Part|Vol(?:ume)?|Pack|Chapter|Season)\s+\d+(?:\s*-\s*\d+)?";
         internal const string ComponentDlcSuffix = @"DLCs?(?:\s+(?:Unlocker|Pack|Bundle))?";

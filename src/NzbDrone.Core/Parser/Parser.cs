@@ -558,7 +558,7 @@ namespace NzbDrone.Core.Parser
         /// because <see cref="CleanGameTitle"/> drops articles ("of", "the") and
         /// so is not distributive over words.
         ///
-        /// Shared by ParsingService (which asks whether a release reads as an
+        /// Shared by ReleaseTitleRules (which asks whether a release reads as an
         /// add-on OF a game) and GameComponentMatcher (which asks which DLC slot
         /// of that game the add-on is), so the two agree on where a game's title
         /// ends and the add-on's own name begins (#212).
