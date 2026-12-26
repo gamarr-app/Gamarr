@@ -75,19 +75,6 @@ namespace NzbDrone.Core.IndexerSearch
             _logger = logger;
         }
 
-        // Shared with the rest of the fork (GameFileUnit): updates live under
-        // "Updates/", DLC under "DLC/", everything else — including a
-        // folder-granularity release, whose RelativePath is empty — is base.
-        internal static bool IsBaseUnit(GameFile file)
-        {
-            return GameFileUnit.IsBase(file);
-        }
-
-        internal static bool IsUpdateUnit(GameFile file)
-        {
-            return GameFileUnit.IsUpdate(file);
-        }
-
         /// <summary>
         /// Fires for an auto-import, a manual import and a disk-scan adoption
         /// alike: all three add the file through MediaFileService.Add.
@@ -105,7 +92,7 @@ namespace NzbDrone.Core.IndexerSearch
             // does is note the game and queue the command that does the work.
             try
             {
-                if (!IsBaseUnit(message.GameFile))
+                if (!GameFileUnit.IsBase(message.GameFile))
                 {
                     return;
                 }
@@ -221,7 +208,7 @@ namespace NzbDrone.Core.IndexerSearch
 
             var files = _mediaFileService.GetFilesByGame(gameId) ?? new List<GameFile>();
 
-            if (!files.Any(IsBaseUnit))
+            if (!files.Any(GameFileUnit.IsBase))
             {
                 _logger.Debug("{0} has no base game file, an update release could only be rejected; skipping", game.Title);
 

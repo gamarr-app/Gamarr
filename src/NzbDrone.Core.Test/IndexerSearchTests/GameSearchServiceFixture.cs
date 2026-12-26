@@ -13,7 +13,6 @@ using NzbDrone.Core.Datastore;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Games;
-using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.IndexerSearch;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Test.Framework;
@@ -254,19 +253,6 @@ namespace NzbDrone.Core.Test.IndexerSearchTests
 
             Mocker.GetMock<ISearchForReleases>()
                 .Verify(s => s.GameSearch(game.Id, true, false), Times.Once());
-        }
-
-        [Test]
-        public void should_skip_a_component_search_whose_component_was_deleted()
-        {
-            Mocker.GetMock<IGameComponentService>()
-                .Setup(s => s.Find(42))
-                .Returns((GameComponent)null);
-
-            Assert.DoesNotThrow(() => Subject.Execute(new GameComponentSearchCommand { ComponentId = 42 }));
-
-            Mocker.GetMock<ISearchForReleases>()
-                .Verify(s => s.GameComponentSearch(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<bool>()), Times.Never());
         }
 
         // The existence check cannot close the window completely — deletion can

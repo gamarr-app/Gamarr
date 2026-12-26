@@ -40,7 +40,7 @@ namespace NzbDrone.Core.Test.IndexerSearchTests
         {
             var component = new GameComponent { ComponentType = GameComponentType.Base, Title = "Hades" };
 
-            var result = GameSearchService.FilterDecisionsToComponent(AllKinds(), component);
+            var result = ComponentSearchService.FilterDecisionsToComponent(AllKinds(), component);
 
             result.Select(d => d.RemoteGame.Release.Title)
                   .Should().BeEquivalentTo("Hades-RAZOR", "Hades.GOTY-GRP", "Hades.Unknown-GRP");
@@ -51,7 +51,7 @@ namespace NzbDrone.Core.Test.IndexerSearchTests
         {
             var component = new GameComponent { ComponentType = GameComponentType.Update, Key = "v1.5", Title = "v1.5" };
 
-            var result = GameSearchService.FilterDecisionsToComponent(AllKinds(), component);
+            var result = ComponentSearchService.FilterDecisionsToComponent(AllKinds(), component);
 
             result.Select(d => d.RemoteGame.Release.Title)
                   .Should().BeEquivalentTo("Hades.Update.v1.5-GRP");
@@ -62,7 +62,7 @@ namespace NzbDrone.Core.Test.IndexerSearchTests
         {
             var component = new GameComponent { ComponentType = GameComponentType.Dlc, Key = "igdb:111", Title = "The Blood Price" };
 
-            var result = GameSearchService.FilterDecisionsToComponent(AllKinds(), component);
+            var result = ComponentSearchService.FilterDecisionsToComponent(AllKinds(), component);
 
             result.Select(d => d.RemoteGame.Release.Title)
                   .Should().BeEquivalentTo("Hades.The.Blood.Price.DLC-GRP");
@@ -73,7 +73,7 @@ namespace NzbDrone.Core.Test.IndexerSearchTests
         {
             var component = new GameComponent { ComponentType = GameComponentType.Dlc, Key = "igdb:111", Title = "" };
 
-            var result = GameSearchService.FilterDecisionsToComponent(AllKinds(), component);
+            var result = ComponentSearchService.FilterDecisionsToComponent(AllKinds(), component);
 
             result.Should().BeEmpty();
         }
@@ -95,7 +95,7 @@ namespace NzbDrone.Core.Test.IndexerSearchTests
 
             var component = new GameComponent { ComponentType = GameComponentType.Dlc, Key = "igdb:111", Title = "The Blood Price" };
 
-            GameSearchService.FilterDecisionsToComponent(new List<DownloadDecision> { decision }, component)
+            ComponentSearchService.FilterDecisionsToComponent(new List<DownloadDecision> { decision }, component)
                              .Should().ContainSingle();
         }
     }

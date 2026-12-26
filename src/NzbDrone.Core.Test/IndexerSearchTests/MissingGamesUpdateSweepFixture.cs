@@ -74,6 +74,9 @@ namespace NzbDrone.Core.Test.IndexerSearchTests
                 .Returns(Task.FromResult(new ProcessedDecisions(new List<DownloadDecision>(),
                                                                 new List<DownloadDecision>(),
                                                                 new List<DownloadDecision>())));
+
+            // The sweep itself lives here; run the real one behind the command.
+            Mocker.SetConstant<IComponentSearchService>(Mocker.Resolve<ComponentSearchService>());
         }
 
         private void ExecuteSearch()
