@@ -140,32 +140,11 @@ namespace NzbDrone.Core.Http
             if (searchMatch.Success)
             {
                 var rawSearchTerm = searchMatch.Groups[1].Value;
-                var searchTerm = rawSearchTerm.ToLowerInvariant()
-                    .Replace(" ", "")
-                    .Replace("-", "");
+                var searchTerm = NormalizeSearchTerm(rawSearchTerm);
 
                 _logger.Debug("MockHttpDispatcher: IGDB search: raw='{0}', normalized='{1}'", rawSearchTerm, searchTerm);
 
-                var data = LoadMockFile($"igdb_search_{searchTerm}.json");
-
-                if (data == null)
-                {
-                    // Try partial matches
-                    var files = Directory.GetFiles(_mockDataPath, "igdb_search_*.json");
-                    foreach (var file in files)
-                    {
-                        var fileName = Path.GetFileNameWithoutExtension(file);
-                        var fileTerm = fileName.Replace("igdb_search_", "").ToLowerInvariant();
-                        if (searchTerm.Contains(fileTerm) || fileTerm.Contains(searchTerm))
-                        {
-                            _logger.Debug("MockHttpDispatcher: Found partial match: {0}", file);
-                            data = LoadMockFile(Path.GetFileName(file));
-                            break;
-                        }
-                    }
-                }
-
-                return data;
+                return LoadSearchMockFile("igdb_search_", searchTerm);
             }
 
             _logger.Debug("MockHttpDispatcher: Could not parse IGDB request");
@@ -202,33 +181,11 @@ namespace NzbDrone.Core.Http
                 if (termMatch.Success)
                 {
                     var rawTerm = termMatch.Groups[1].Value;
-                    var searchTerm = Uri.UnescapeDataString(rawTerm)
-                        .ToLowerInvariant()
-                        .Replace(" ", "")
-                        .Replace("-", "");
+                    var searchTerm = NormalizeSearchTerm(Uri.UnescapeDataString(rawTerm));
 
                     _logger.Debug("MockHttpDispatcher: Steam search: raw='{0}', normalized='{1}'", rawTerm, searchTerm);
 
-                    var data = LoadMockFile($"steam_search_{searchTerm}.json");
-
-                    if (data == null)
-                    {
-                        // Try partial matches
-                        var files = Directory.GetFiles(_mockDataPath, "steam_search_*.json");
-                        foreach (var file in files)
-                        {
-                            var fileName = Path.GetFileNameWithoutExtension(file);
-                            var fileTerm = fileName.Replace("steam_search_", "").ToLowerInvariant();
-                            if (searchTerm.Contains(fileTerm) || fileTerm.Contains(searchTerm))
-                            {
-                                _logger.Debug("MockHttpDispatcher: Found partial match: {0}", file);
-                                data = LoadMockFile(Path.GetFileName(file));
-                                break;
-                            }
-                        }
-                    }
-
-                    return data;
+                    return LoadSearchMockFile("steam_search_", searchTerm);
                 }
             }
 
@@ -241,6 +198,37 @@ namespace NzbDrone.Core.Http
             var match = Regex.Match(request.Url.ToString(), @"reports/summaries/(\d+)\.json", RegexOptions.IgnoreCase);
 
             return match.Success ? LoadMockFile($"protondb_{match.Groups[1].Value}.json") : null;
+        }
+
+        private static string NormalizeSearchTerm(string term)
+        {
+            return term.ToLowerInvariant()
+                .Replace(" ", "")
+                .Replace("-", "");
+        }
+
+        // The file named for this search, else one whose term contains it or is contained by it
+        private string LoadSearchMockFile(string prefix, string searchTerm)
+        {
+            var data = LoadMockFile($"{prefix}{searchTerm}.json");
+
+            if (data != null)
+            {
+                return data;
+            }
+
+            foreach (var file in Directory.GetFiles(_mockDataPath, $"{prefix}*.json"))
+            {
+                var fileTerm = Path.GetFileNameWithoutExtension(file).Replace(prefix, "").ToLowerInvariant();
+
+                if (searchTerm.Contains(fileTerm) || fileTerm.Contains(searchTerm))
+                {
+                    _logger.Debug("MockHttpDispatcher: Found partial match: {0}", file);
+                    return LoadMockFile(Path.GetFileName(file));
+                }
+            }
+
+            return null;
         }
 
         private string LoadMockFile(string fileName)
