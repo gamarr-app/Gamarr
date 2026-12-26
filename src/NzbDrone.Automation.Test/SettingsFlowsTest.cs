@@ -142,8 +142,10 @@ namespace NzbDrone.Automation.Test
             await format.GetByRole(AriaRole.Button, new () { Name = "?", Exact = true }).ClickAsync();
 
             var modal = Page.Locator("div[class*='modalContainer']");
-            await modal.GetByText("{DLC Title}", new () { Exact = true }).First.ClickAsync();
-            await Expect(modal.Locator("input[name='dlcFileFormat']")).ToHaveValueAsync("{Game Title} {DLC Title}");
+
+            // The File Names choices replace the whole format; this one is a single token, which is added to it.
+            await modal.GetByText("{DLC CleanTitle}", new () { Exact = true }).ClickAsync();
+            await Expect(modal.Locator("input[name='dlcFileFormat']")).ToHaveValueAsync("{Game Title} {DLC CleanTitle}");
 
             await TakeScreenshotAsync("naming_dlc_tokens");
 
@@ -159,7 +161,7 @@ namespace NzbDrone.Automation.Test
 
             var saved = await Api.GetAsync("config/naming");
             Assert.That(saved["renameGames"].GetValue<bool>(), Is.True);
-            Assert.That(saved["dlcFileFormat"].GetValue<string>(), Is.EqualTo("{Game Title} {DLC Title}"));
+            Assert.That(saved["dlcFileFormat"].GetValue<string>(), Is.EqualTo("{Game Title} {DLC CleanTitle}"));
         }
 
         [Test]
