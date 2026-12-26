@@ -66,6 +66,8 @@ namespace NzbDrone.Core.Test.MediaFiles
             Mocker.GetMock<IDiskProvider>()
                   .Setup(s => s.FolderExists(rootFolder))
                   .Returns(true);
+
+            Mocker.SetConstant<IImportGameFolders>(Mocker.Resolve<GameFolderImporter>());
         }
 
         [Test]

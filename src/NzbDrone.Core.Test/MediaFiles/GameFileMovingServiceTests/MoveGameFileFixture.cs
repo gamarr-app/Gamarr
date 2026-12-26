@@ -300,6 +300,8 @@ namespace NzbDrone.Core.Test.MediaFiles.GameFileMovingServiceTests
             Mocker.GetMock<IDiskProvider>()
                 .Setup(s => s.FolderExists(_sourceFolderPath))
                 .Returns(true);
+
+            Mocker.SetConstant<IImportGameFolders>(Mocker.Resolve<GameFolderImporter>());
         }
 
         [Test]

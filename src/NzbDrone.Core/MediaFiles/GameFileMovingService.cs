@@ -32,7 +32,7 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IMediaFileAttributeService _mediaFileAttributeService;
         private readonly IImportScript _scriptImportDecider;
         private readonly IGameArchiveExtractor _gameArchiveExtractor;
-        private readonly IIgnoredExtensionService _ignoredExtensionService;
+        private readonly IImportGameFolders _gameFolderImporter;
         private readonly IRootFolderService _rootFolderService;
         private readonly IMediaFileService _mediaFileService;
         private readonly IEventAggregator _eventAggregator;
@@ -46,7 +46,7 @@ namespace NzbDrone.Core.MediaFiles
                                 IMediaFileAttributeService mediaFileAttributeService,
                                 IImportScript scriptImportDecider,
                                 IGameArchiveExtractor gameArchiveExtractor,
-                                IIgnoredExtensionService ignoredExtensionService,
+                                IImportGameFolders gameFolderImporter,
                                 IRootFolderService rootFolderService,
                                 IMediaFileService mediaFileService,
                                 IEventAggregator eventAggregator,
@@ -60,7 +60,7 @@ namespace NzbDrone.Core.MediaFiles
             _mediaFileAttributeService = mediaFileAttributeService;
             _scriptImportDecider = scriptImportDecider;
             _gameArchiveExtractor = gameArchiveExtractor;
-            _ignoredExtensionService = ignoredExtensionService;
+            _gameFolderImporter = gameFolderImporter;
             _rootFolderService = rootFolderService;
             _mediaFileService = mediaFileService;
             _eventAggregator = eventAggregator;
@@ -127,51 +127,16 @@ namespace NzbDrone.Core.MediaFiles
             return TransferGamePath(gameFile, localGame.Game, sourcePath, destinationPath, TransferMode.Copy, isFolder, localGame);
         }
 
-        // Where an import lands, whether it is moved or copied. For a folder, the
-        // contents go into game.Path, or, when an import subfolder is set
-        // (update-alongside imports), into that subfolder of the game folder. A file
-        // is named by the naming format. Either way the game folder is guarded
-        // against being recreated on the local OS disk when the root folder
-        // (NAS/external mount) is missing, and GameFolderCreatedEvent is published
-        // for new folders.
+        // Where an import lands. The game folder is guarded against being recreated
+        // on the local OS disk when the root folder (NAS/external mount) is
+        // missing, and GameFolderCreatedEvent is published for new folders.
         private string ResolveImportDestination(GameFile gameFile, LocalGame localGame, bool isFolderDestination)
         {
-            string destinationPath;
-
-            if (isFolderDestination)
-            {
-                destinationPath = localGame.ImportSubfolder.IsNotNullOrWhiteSpace()
-                    ? Path.Combine(localGame.Game.Path, localGame.ImportSubfolder)
-                    : localGame.Game.Path;
-            }
-            else if (localGame.SetRole != ImportSetRole.None)
-            {
-                // A part of a multi-file release keeps its own name: the naming
-                // format renders every part the same, so formatting would make
-                // each part replace the one before it.
-                destinationPath = Path.Combine(localGame.Game.Path, Path.GetFileName(localGame.Path));
-            }
-            else
-            {
-                var newFileName = BuildImportFileName(gameFile, localGame);
-                destinationPath = _buildFileNames.BuildFilePath(localGame.Game, newFileName, GetDestinationExtension(localGame));
-            }
+            var destinationPath = GameImportDestination.Resolve(_buildFileNames, gameFile, localGame, isFolderDestination);
 
             EnsureGameFolder(gameFile, localGame, destinationPath);
 
             return destinationPath;
-        }
-
-        // A release that imports alongside the base game (update, DLC) can have
-        // its own file name format; anything else is named like the base game.
-        private string BuildImportFileName(GameFile gameFile, LocalGame localGame)
-        {
-            if (localGame.ImportSubfolder.IsNotNullOrWhiteSpace())
-            {
-                return _buildFileNames.BuildImportFileName(localGame.Game, gameFile, localGame, localGame.CustomFormats);
-            }
-
-            return _buildFileNames.BuildFileName(localGame.Game, gameFile, null, localGame.CustomFormats);
         }
 
         private GameFile TransferGamePath(GameFile gameFile, Game game, string sourcePath, string destinationPath, TransferMode mode, bool isFolder, LocalGame localGame = null)
@@ -184,42 +149,12 @@ namespace NzbDrone.Core.MediaFiles
             // tree inside it, so neither TransferFolder nor TransferFile applies.
             if (IsWholeArchiveExtraction(localGame))
             {
-                return ExtractArchiveToGameFolder(gameFile, game, destinationPath, localGame);
+                return _gameFolderImporter.ExtractArchive(gameFile, game, destinationPath, localGame, CreateFolder);
             }
 
             if (isFolder)
             {
-                if (!_diskProvider.FolderExists(sourcePath))
-                {
-                    throw new DirectoryNotFoundException($"Game folder path does not exist: {sourcePath}");
-                }
-
-                // EnsureGameFolder (called by every TransferGamePath caller) has
-                // already root-checked and created the game folder; subfolder
-                // destinations (update-alongside imports) still need their leaf.
-                var importSubfolder = localGame?.ImportSubfolder;
-
-                if (importSubfolder.IsNotNullOrWhiteSpace() && !_diskProvider.FolderExists(destinationPath))
-                {
-                    CreateFolder(destinationPath);
-                }
-
-                // Move or copy the folder contents using DiskTransferService
-                _diskTransferService.TransferFolder(sourcePath, destinationPath, mode, _ignoredExtensionService.IsIgnored);
-
-                // The game folder itself IS the file, so the record names that
-                // folder; update-alongside imports keep their Updates/<version>
-                // subfolder.
-                gameFile.RelativePath = importSubfolder.IsNotNullOrWhiteSpace() ? importSubfolder : game.GetFolderRelativePath();
-
-                if (localGame is not null)
-                {
-                    localGame.FileNameBeforeRename = gameFile.RelativePath;
-                }
-
-                _updateGameFileService.ChangeFileDateForFile(gameFile, game);
-
-                return gameFile;
+                return _gameFolderImporter.TransferFolder(gameFile, game, sourcePath, destinationPath, mode, localGame, CreateFolder);
             }
 
             // Original file-based logic
@@ -324,55 +259,6 @@ namespace NzbDrone.Core.MediaFiles
         private static bool IsWholeArchiveExtraction(LocalGame localGame)
         {
             return localGame?.ArchiveInspection?.ExtractWholeArchive == true;
-        }
-
-        /// <summary>
-        /// Phase two of a whole-archive import: unpack the archive into the game
-        /// folder and record the folder itself as the game file, which is the
-        /// exact shape a plain folder release already produces. The custom
-        /// import script is bypassed for the same reason as the single-entry
-        /// path — a script handed the archive path cannot do the right thing
-        /// with it.
-        /// </summary>
-        private GameFile ExtractArchiveToGameFolder(GameFile gameFile, Game game, string destinationPath, LocalGame localGame)
-        {
-            var importSubfolder = localGame.ImportSubfolder;
-
-            // EnsureGameFolder created the game folder; a subfolder destination
-            // (update-alongside imports) still needs its leaf.
-            if (importSubfolder.IsNotNullOrWhiteSpace() && !_diskProvider.FolderExists(destinationPath))
-            {
-                CreateFolder(destinationPath);
-            }
-
-            _gameArchiveExtractor.ExtractArchive(localGame.ArchiveInspection, destinationPath);
-
-            // The game folder itself IS the file, so the record names that
-            // folder; update-alongside imports keep their Updates/<version>
-            // subfolder.
-            gameFile.RelativePath = importSubfolder.IsNotNullOrWhiteSpace() ? importSubfolder : game.GetFolderRelativePath();
-            localGame.FileNameBeforeRename = gameFile.RelativePath;
-
-            _updateGameFileService.ChangeFileDateForFile(gameFile, game);
-
-            return gameFile;
-        }
-
-        /// <summary>
-        /// The extension the destination must carry. For a single-entry
-        /// archive-wrapped release that is the inner entry's — naming XCI bytes
-        /// "...[Base].7z" would leave the game just as invisible to a library
-        /// scanner, in a new and more confusing way. Whole-archive mode has no
-        /// inner entry and never reaches here: its destination is a folder.
-        /// </summary>
-        private string GetDestinationExtension(LocalGame localGame)
-        {
-            if (localGame.ArchiveInspection != null && !localGame.ArchiveInspection.ExtractWholeArchive)
-            {
-                return Path.GetExtension(localGame.ArchiveInspection.EntryName);
-            }
-
-            return Path.GetExtension(localGame.Path);
         }
 
         private void EnsureGameFolder(GameFile gameFile, LocalGame localGame, string filePath)
