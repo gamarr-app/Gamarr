@@ -1,15 +1,14 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import ProgressBar from 'Components/ProgressBar';
 import Column from 'Components/Table/Column';
 import Table from 'Components/Table/Table';
 import TableBody from 'Components/Table/TableBody';
 import { GameFile } from 'GameFile/GameFile';
-import { kinds } from 'Helpers/Props';
 import { SortDirection } from 'Helpers/Props/sortDirections';
 import { createQueueItemSelectorForHook } from 'Store/Selectors/createQueueItemSelector';
 import { TableOptionsChangePayload } from 'typings/Table';
 import translate from 'Utilities/String/translate';
+import GameFileDownloadStatus from './GameFileDownloadStatus';
 import GameFileEditorRow from './GameFileEditorRow';
 import styles from './GameFileEditorTableContent.css';
 
@@ -41,30 +40,13 @@ function GameFileEditorTableContent(props: GameFileEditorTableContentProps) {
     useMemo(() => createQueueItemSelectorForHook(gameId ?? 0), [gameId])
   );
 
-  // A grab in flight is the usual reason this table is empty, so say so here
-  // rather than floating a bare icon above it.
-  const progress = queueItem?.size
-    ? 100 - (queueItem.sizeLeft / queueItem.size) * 100
-    : 0;
-
   return (
     <div>
       {queueItem ? (
-        <div className={styles.downloading}>
-          <div className={styles.downloadingTitle}>
-            {items.length
-              ? translate('DownloadingRelease', { title: queueItem.title })
-              : translate('NoGameFilesDownloading', { title: queueItem.title })}
-          </div>
-
-          <ProgressBar
-            progress={progress}
-            kind={kinds.PURPLE}
-            showText={true}
-            width={150}
-            title={queueItem.title}
-          />
-        </div>
+        <GameFileDownloadStatus
+          queueItem={queueItem}
+          hasFiles={!!items.length}
+        />
       ) : null}
 
       {!items.length && !queueItem && (
