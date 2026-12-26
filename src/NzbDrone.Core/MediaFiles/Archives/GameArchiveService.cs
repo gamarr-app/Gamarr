@@ -24,8 +24,9 @@ namespace NzbDrone.Core.MediaFiles.Archives
         /// </summary>
         /// <param name="path">The import unit: a loose file or a release folder.</param>
         /// <param name="allowWholeArchive">
-        /// When true, an archive that holds no single extractable ROM entry is
-        /// still reported — in whole-archive mode — instead of being refused.
+        /// When true, an archive that holds no single extractable ROM entry, or
+        /// is a dumped game or disc set, is reported in whole-archive mode
+        /// instead of being refused.
         /// The caller owns that decision because it depends on the game's
         /// platform, which this service deliberately knows nothing about.
         /// </param>
@@ -58,10 +59,11 @@ namespace NzbDrone.Core.MediaFiles.Archives
     /// library scanner can read.
     ///
     /// Two modes. Single-entry: exactly one ROM/disc image inside, extracted to
-    /// a file. Whole-archive: no ROM entry at all, which is the ordinary shape of
-    /// a PC release (exe, data files, subfolders) — the entire tree is unpacked
-    /// into the game folder. The caller decides which is allowed, because the
-    /// choice depends on the game's platform and this service never sees it.
+    /// a file. Whole-archive: no ROM entry at all, or a set of files that is one
+    /// game (<see cref="GameFileSet"/>), which is the ordinary shape of a PC,
+    /// PlayStation or Xbox release — the entire tree is unpacked into the game
+    /// folder. The caller decides which is allowed, because the choice depends on
+    /// the game's platform and this service never sees it.
     ///
     /// An archive may arrive as a multi-volume set (name.part01.rar, name.rar +
     /// name.r00, name.7z.001, name.zip.001, name.z01 + name.zip). The set is one
@@ -273,7 +275,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
                     : null;
             }
 
-            if (ImportDecisionMaker.AllowsWholeArchiveExtraction(localGame.Game))
+            if (ImportDecisionMaker.ArchivesAreGameContent(localGame.Game))
             {
                 return null;
             }
@@ -1052,6 +1054,13 @@ namespace NzbDrone.Core.MediaFiles.Archives
                 .Where(f => !IsInReleaseExtraFolder(folder, f))
                 .ToList();
 
+            // A folder that is itself a dumped game or a disc set is not a wrapper:
+            // an archive in it is one of its assets.
+            if (GameFileSet.IsOneGame(files.Select(f => folder.GetRelativePath(f))))
+            {
+                return null;
+            }
+
             // A volume is part of its archive, not a file of the release in its
             // own right, so the ignored list does not apply to volumes one by
             // one (a user who ignores r?? to keep fragments out of the library
@@ -1100,7 +1109,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
             return null;
         }
 
-        private static bool IsInReleaseExtraFolder(string folder, string file)
+        public static bool IsInReleaseExtraFolder(string folder, string file)
         {
             var root = folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             var directory = Path.GetDirectoryName(file);
@@ -1165,15 +1174,19 @@ namespace NzbDrone.Core.MediaFiles.Archives
                         .Where(e => ExtractableEntryExtensions.Contains(Path.GetExtension(e.Key)))
                         .ToList();
 
-                    if (candidates.Count != 1)
+                    // A dumped game or a disc set is one game whatever its files are
+                    // called: a readme.md in it is not a Mega Drive ROM.
+                    var isFileSet = allowWholeArchive && GameFileSet.IsOneGame(files.Select(e => e.Key));
+
+                    if (isFileSet || candidates.Count != 1)
                     {
-                        // Zero ROM entries is the ordinary shape of a PC release: an
-                        // exe, data files and subfolders, none of which can be
-                        // collapsed into a single game file. Those games import at
-                        // folder granularity anyway, so extract the whole tree.
-                        // Several ROM entries stays refused — picking one would be a
-                        // guess, and merging them is not a folder import.
-                        if (candidates.Count == 0 && allowWholeArchive && files.Count > 0)
+                        // Zero ROM entries is the ordinary shape of a PC release or
+                        // a console dump: executables, data files and subfolders,
+                        // none of which can be collapsed into a single game file, so
+                        // extract the whole tree. Several ROM entries in anything
+                        // else stays refused — picking one would be a guess, and
+                        // merging them is not a folder import.
+                        if (allowWholeArchive && files.Count > 0 && (isFileSet || candidates.Count == 0))
                         {
                             // Whole-archive extraction copies the tree verbatim into
                             // the game folder with no further per-file checks
@@ -1195,7 +1208,7 @@ namespace NzbDrone.Core.MediaFiles.Archives
 
                             var totalSize = assessed.Sum(a => a.Size.Size);
 
-                            _logger.Debug("{0} holds no single extractable game file; extracting all {1} entries ({2} bytes uncompressed) as a game folder",
+                            _logger.Debug("{0} is not a single game file; extracting all {1} entries ({2} bytes uncompressed) as a game folder",
                                 unit.FirstVolume,
                                 files.Count,
                                 totalSize);
@@ -1207,7 +1220,8 @@ namespace NzbDrone.Core.MediaFiles.Archives
                                 EntryName = null,
                                 EntrySize = totalSize,
                                 IsSizeEstimate = sizeIsEstimate,
-                                ExtractWholeArchive = true
+                                ExtractWholeArchive = true,
+                                EntryNames = files.Select(e => e.Key).ToList()
                             };
                         }
 

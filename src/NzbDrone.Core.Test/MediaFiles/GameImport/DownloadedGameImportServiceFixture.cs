@@ -465,6 +465,21 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport
                       It.IsAny<bool>()), Times.Once());
         }
 
+        [TestCase(PlatformFamily.SonyPS5)]
+        [TestCase(PlatformFamily.Xbox)]
+        public void should_import_the_archive_of_a_release_folder_for_a_console_that_takes_whole_archives(PlatformFamily platform)
+        {
+            _game.Platform = platform;
+            GivenGameParsedFromFolder();
+            GivenSuccessfulFolderImport();
+            GivenReleaseFolderHolding("Game.part001.rar", Path.Combine("Proof", "proof.rar"));
+
+            Subject.ProcessPath(_folderPath, ImportMode.Copy, _game, _downloadClientItem);
+
+            // The archive, not the folder around it, and never the proof.
+            VerifyImportedAs("Game.part001.rar");
+        }
+
         [TestCase(PlatformFamily.Unknown)]
         [TestCase(PlatformFamily.PC)]
         [TestCase(PlatformFamily.Linux)]

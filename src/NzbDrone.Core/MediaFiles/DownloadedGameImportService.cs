@@ -335,8 +335,8 @@ namespace NzbDrone.Core.MediaFiles
         /// one unit, the folder path standing for the game, and that stays so for
         /// PC releases (an installer tree, archives included, is the game).
         ///
-        /// A console release has no such tree: a console plays one file, and a
-        /// folder holding archives (a BlueRoms torrent is .7z files next to a
+        /// A console plays no archive, and a console release folder holding
+        /// archives (a BlueRoms torrent is .7z files next to a
         /// .pad filler folder, an html page, metadata.json and imgs/) is a
         /// wrapper around game files. Imported whole, the .7z files and that
         /// litter would land in the game folder. So it is imported the way a
@@ -349,12 +349,15 @@ namespace NzbDrone.Core.MediaFiles
         /// </summary>
         private List<string> GetImportUnits(string folderPath, Game game)
         {
-            if (!ImportDecisionMaker.AllowsWholeArchiveExtraction(game))
+            if (!ImportDecisionMaker.ArchivesAreGameContent(game))
             {
                 // The first volume of a multi-volume set stands for the set, the
                 // other volumes are not units. Hidden folders and extras are the
-                // scan's own litter filter.
-                var units = _diskScanService.FilterPaths(folderPath, _diskScanService.GetVideoFiles(folderPath));
+                // scan's own litter filter, and a proof or sample archive is never
+                // the game.
+                var units = _diskScanService.FilterPaths(folderPath, _diskScanService.GetVideoFiles(folderPath))
+                    .Where(f => !GameArchiveService.IsInReleaseExtraFolder(folderPath, f))
+                    .ToList();
 
                 if (units.Any(GameArchiveService.IsArchiveFile))
                 {

@@ -170,21 +170,26 @@ namespace NzbDrone.Core.MediaFiles.GameImport
         /// extracted wholesale into the game folder.
         ///
         /// This gate lives here and not in <see cref="IGameArchiveService"/>
-        /// because it depends on the game, which that service does not see. PC
-        /// (and Linux/Mac) releases are an installer tree — exe, data files,
-        /// subfolders — that no single-file extract can represent, and those
-        /// games already import at folder granularity, so the whole tree is the
-        /// right unit. <see cref="PlatformFamily.Unknown"/> is eligible too and
-        /// that is load-bearing: a per-entry platform is optional and most PC
-        /// entries in a real library never set one. A console platform keeps the
-        /// original exactly-one-ROM-entry rule, where collapsing a release into
-        /// one file is both possible and what the library scanner wants.
-        ///
-        /// Public because it is also the line between the two ways a release
-        /// folder is imported: a PC folder as one unit, a console folder holding
-        /// archives as one unit per game file and archive.
+        /// because it depends on the game, which that service does not see. A
+        /// release for a platform whose games are sets of files
+        /// (<see cref="GamePlatform.ShipsAsFileSet"/>) cannot be represented by a
+        /// single-file extract, so the whole tree is the right unit. A cartridge
+        /// platform keeps the exactly-one-ROM-entry rule, where collapsing a
+        /// release into one file is both possible and what the library scanner
+        /// wants.
         /// </summary>
         public static bool AllowsWholeArchiveExtraction(Game game)
+        {
+            return game == null || GamePlatform.ShipsAsFileSet(game.Platform);
+        }
+
+        /// <summary>
+        /// Whether archives inside a release folder are part of the game, so the
+        /// folder is imported as one unit, archives and all. True of PC only: an
+        /// installer tree keeps its archives, while a console plays no .rar, so a
+        /// console folder holding one must have it extracted or be refused.
+        /// </summary>
+        public static bool ArchivesAreGameContent(Game game)
         {
             return game == null || game.IsPcEntry();
         }

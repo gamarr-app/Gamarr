@@ -236,11 +236,12 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Manual
             ExceptionVerification.ExpectedWarns(1);
         }
 
-        [Test]
-        public void should_inspect_archive_before_importing()
+        [TestCase(PlatformFamily.PC, "Disco.Elysium.The.Final.Cut-GRP.zip")]
+        [TestCase(PlatformFamily.SonyPS5, "Ghost.of.Yotei.Complete.Edition.incl.DLC.PS5-DUPLEX.part001.rar")]
+        public void should_inspect_archive_before_importing(PlatformFamily platform, string fileName)
         {
-            var path = @"C:\DropFolder\Disco.Elysium.The.Final.Cut-GRP.zip".AsOsAgnostic();
-            var game = new Game { Id = 1, Path = @"C:\Games\Disco".AsOsAgnostic(), Platform = PlatformFamily.PC };
+            var path = (@"C:\DropFolder\" + fileName).AsOsAgnostic();
+            var game = new Game { Id = 1, Path = @"C:\Games\Disco".AsOsAgnostic(), Platform = platform };
 
             GivenImportResult(path, game);
 

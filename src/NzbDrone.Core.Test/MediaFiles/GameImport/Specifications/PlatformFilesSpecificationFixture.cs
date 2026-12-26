@@ -156,6 +156,21 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Specifications
             Mocker.GetMock<IDiskProvider>().Verify(v => v.GetFiles(It.IsAny<string>(), It.IsAny<bool>()), Times.Never());
         }
 
+        [TestCase("setup.exe", false)]
+        [TestCase("code/game.rpx", true)]
+        public void should_judge_a_whole_archive_by_the_files_inside_it(string entry, bool accepted)
+        {
+            var localGame = GivenFile(PlatformFamily.NintendoWiiU, "Unrailed.7z");
+            localGame.ArchiveInspection = new GameArchiveInspection
+            {
+                ArchivePath = localGame.Path,
+                ExtractWholeArchive = true,
+                EntryNames = new List<string> { entry, "readme.txt" }
+            };
+
+            Subject.IsSatisfiedBy(localGame, null).Accepted.Should().Be(accepted);
+        }
+
         [Test]
         public void should_leave_an_archive_that_could_not_be_inspected_to_the_archive_checks()
         {

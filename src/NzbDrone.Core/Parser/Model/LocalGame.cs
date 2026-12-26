@@ -60,8 +60,8 @@ namespace NzbDrone.Core.Parser.Model
         public ImportSetRole SetRole { get; set; }
 
         // Transient: set by the import decision peek when this release is just
-        // an archive — either wrapping a single game file, or (PC/unknown
-        // platform, ExtractWholeArchive) holding a payload tree that imports at
+        // an archive — either wrapping a single game file, or
+        // (ExtractWholeArchive) holding a payload tree that imports at
         // folder granularity. When it is set, Path points at the archive, Size
         // is the UNCOMPRESSED size, and the mover extracts instead of
         // transferring.

@@ -195,12 +195,20 @@ namespace NzbDrone.Core.MediaFiles
                     .Except(vanishedSubfolderUnits)
                     .ToList();
 
+                var holdsFileSet = ShouldTrackPerFile(game) && HoldsFileSet(game, filesInFolder, subfolderUnits);
+
+                if (holdsFileSet)
+                {
+                    existingGameFiles = CollapseIntoFolderRecord(game, existingGameFiles);
+                }
+
                 // Console titles ship as one packaged file per unit, so the
                 // folder-level collapse below has to be skipped for them —
                 // see ShouldTrackPerFile. Fall back to the folder record when
                 // nothing on disk looks like a game file, so a console folder
-                // holding only unrecognised content keeps a record at all.
-                var perFileCandidates = ShouldTrackPerFile(game)
+                // holding only unrecognised content keeps a record at all, and
+                // for a dumped game or disc set, which is one game in many files.
+                var perFileCandidates = ShouldTrackPerFile(game) && !holdsFileSet
                     ? FilterPaths(game.Path, GetVideoFiles(game.Path))
                         .Where(file => !IsUnderSubfolderUnit(subfolderUnits, game.Path.GetRelativePath(file)))
                         .ToList()
@@ -337,6 +345,49 @@ namespace NzbDrone.Core.MediaFiles
             return GamePlatform.IsNintendoFamily(platform) ||
                    GamePlatform.IsPlayStationFamily(platform) ||
                    platform is PlatformFamily.Xbox or PlatformFamily.Sega or PlatformFamily.Atari;
+        }
+
+        // A dumped console folder (an archive extracted whole, or a release that
+        // came as a folder) or a disc set in tracks. Tracked per file, its
+        // eboot.bin would stand for the whole game, and replacing or deleting the
+        // game would touch that one file.
+        private bool HoldsFileSet(Game game, IEnumerable<string> files, List<GameFile> subfolderUnits)
+        {
+            return GamePlatform.ShipsAsFileSet(game.Platform) &&
+                   GameFileSet.IsOneGame(FilterPaths(game.Path, files)
+                       .Select(f => game.Path.GetRelativePath(f))
+                       .Where(f => !IsUnderSubfolderUnit(subfolderUnits, f)));
+        }
+
+        // Records naming single files of a dumped game (an earlier per-file scan)
+        // become the one folder record. The primary one is kept, and the rest are
+        // removed from the database only: their files are parts of the game, so
+        // nothing may be recycled along with them.
+        private List<GameFile> CollapseIntoFolderRecord(Game game, List<GameFile> records)
+        {
+            var kept = records.OrderByDescending(f => f.Id == game.GameFileId)
+                .ThenByDescending(f => f.IsFolder(game))
+                .FirstOrDefault();
+
+            if (kept == null)
+            {
+                return records;
+            }
+
+            foreach (var other in records.Where(f => f != kept))
+            {
+                _logger.Debug("Removing record of a single file of {0}: {1}", game.Title, other.RelativePath);
+                _mediaFileService.Delete(other, DeleteMediaFileReason.NoLinkedEpisodes);
+            }
+
+            if (!kept.IsFolder(game))
+            {
+                kept.RelativePath = game.GetFolderRelativePath();
+                kept.Size = _diskProvider.GetFolderSize(game.Path);
+                _mediaFileService.Update(kept);
+            }
+
+            return new List<GameFile> { kept };
         }
 
         // Files inside a tracked component folder (Updates/<version>,

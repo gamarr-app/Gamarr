@@ -230,6 +230,27 @@ namespace NzbDrone.Core.Games
                 PlatformFamily.SonyPSVita;
         }
 
+        /// <summary>
+        /// Whether a release for this platform is normally a set of files (an
+        /// installer tree, a dumped game folder) or a disc image or package set,
+        /// rather than one ROM file: such an archive is extracted whole, and such
+        /// a folder can be one game. PC, every PlayStation and Xbox, Sega (its
+        /// one family covers Saturn and Dreamcast discs), Wii and Wii U. Unknown
+        /// counts too: a per-entry platform is optional and most PC entries never
+        /// set one. The cartridge and card platforms do not, and neither do the
+        /// generic Nintendo family (it accepts Switch releases), Atari and Mobile.
+        /// </summary>
+        public static bool ShipsAsFileSet(PlatformFamily platform)
+        {
+            return platform == PlatformFamily.Unknown ||
+                IsPcFamily(platform) ||
+                IsPlayStationFamily(platform) ||
+                platform is PlatformFamily.Xbox or
+                    PlatformFamily.Sega or
+                    PlatformFamily.NintendoWii or
+                    PlatformFamily.NintendoWiiU;
+        }
+
         public static bool PlatformMatches(PlatformFamily wanted, PlatformFamily actual)
         {
             if (wanted == actual)

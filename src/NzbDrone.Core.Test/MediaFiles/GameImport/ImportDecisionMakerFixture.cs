@@ -183,7 +183,17 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport
         [TestCase(PlatformFamily.PC)]
         [TestCase(PlatformFamily.Linux)]
         [TestCase(PlatformFamily.Mac)]
-        public void should_allow_whole_archive_extraction_for_pc_and_unknown_platforms(PlatformFamily platform)
+        [TestCase(PlatformFamily.PlayStation)]
+        [TestCase(PlatformFamily.SonyPS3)]
+        [TestCase(PlatformFamily.SonyPS4)]
+        [TestCase(PlatformFamily.SonyPS5)]
+        [TestCase(PlatformFamily.SonyPSP)]
+        [TestCase(PlatformFamily.SonyPSVita)]
+        [TestCase(PlatformFamily.Xbox)]
+        [TestCase(PlatformFamily.Sega)]
+        [TestCase(PlatformFamily.NintendoWii)]
+        [TestCase(PlatformFamily.NintendoWiiU)]
+        public void should_allow_whole_archive_extraction_where_games_are_sets_of_files(PlatformFamily platform)
         {
             // Unknown is load-bearing: the per-entry platform is optional and
             // most PC entries in a real library never set one, so refusing
@@ -201,12 +211,25 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport
         }
 
         [TestCase(PlatformFamily.NintendoSwitch)]
-        [TestCase(PlatformFamily.PlayStation)]
-        [TestCase(PlatformFamily.Xbox)]
+        [TestCase(PlatformFamily.NintendoSwitch2)]
         [TestCase(PlatformFamily.Nintendo)]
-        public void should_not_allow_whole_archive_extraction_for_a_console_platform(PlatformFamily platform)
+        [TestCase(PlatformFamily.Nintendo3DS)]
+        [TestCase(PlatformFamily.NintendoDS)]
+        [TestCase(PlatformFamily.NintendoDSi)]
+        [TestCase(PlatformFamily.NintendoGBA)]
+        [TestCase(PlatformFamily.NintendoGB)]
+        [TestCase(PlatformFamily.NintendoGBC)]
+        [TestCase(PlatformFamily.NintendoNES)]
+        [TestCase(PlatformFamily.NintendoSNES)]
+        [TestCase(PlatformFamily.NintendoN64)]
+        [TestCase(PlatformFamily.NintendoFDS)]
+        [TestCase(PlatformFamily.NintendoVirtualBoy)]
+        [TestCase(PlatformFamily.NintendoPokemonMini)]
+        [TestCase(PlatformFamily.Atari)]
+        [TestCase(PlatformFamily.Mobile)]
+        public void should_not_allow_whole_archive_extraction_for_a_cartridge_platform(PlatformFamily platform)
         {
-            // A console release can and should be collapsed into one ROM file,
+            // A cartridge release can and should be collapsed into one ROM file,
             // so it keeps the original reject-unless-exactly-one rule.
             var archive = @"C:\Test\Unsorted\Kirby (BlueRoms)\Kirby.7z".AsOsAgnostic();
 

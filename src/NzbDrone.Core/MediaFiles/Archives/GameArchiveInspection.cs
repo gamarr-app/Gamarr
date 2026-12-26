@@ -58,9 +58,9 @@ namespace NzbDrone.Core.MediaFiles.Archives
         public long ExtractedSize { get; set; }
 
         /// <summary>
-        /// Whole-archive mode: the archive holds no single extractable ROM entry
-        /// but the game imports at folder granularity anyway (PC / unknown
-        /// platform), so every entry is extracted into the game folder and the
+        /// Whole-archive mode: the archive is not one ROM file and the game's
+        /// platform ships as a set of files (a PC installer tree, a console dump,
+        /// a disc set), so every entry is extracted into the game folder and the
         /// folder itself becomes the game file — exactly the shape a plain
         /// folder-release import already produces.
         ///
@@ -68,6 +68,12 @@ namespace NzbDrone.Core.MediaFiles.Archives
         /// one ROM/disc image to pull out, and that file is the game file.
         /// </summary>
         public bool ExtractWholeArchive { get; set; }
+
+        /// <summary>
+        /// The keys of the files a whole-archive extraction unpacks. Empty for a
+        /// single entry, which <see cref="EntryName"/> names.
+        /// </summary>
+        public List<string> EntryNames { get; set; } = new List<string>();
 
         /// <summary>
         /// The files to open: <see cref="Volumes"/>, or the archive alone.

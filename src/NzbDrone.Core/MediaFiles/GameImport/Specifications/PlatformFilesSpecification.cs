@@ -26,9 +26,10 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
     /// an iso too) are never judged here.
     ///
     /// An archive has already been looked into by the time this runs
-    /// (ImportDecisionMaker.InspectArchive): a console entry only accepts an
-    /// archive that holds one console ROM, and one that cannot be looked into
-    /// is NotArchiveSpecification's to reject. Neither is this spec's business.
+    /// (ImportDecisionMaker.InspectArchive). One that is extracted whole (Wii U
+    /// has both a format of its own and folder releases) is judged by the files
+    /// inside it, like a folder. A single extracted ROM is fine as it is, and
+    /// one that cannot be looked into is NotArchiveSpecification's to reject.
     /// </summary>
     public class PlatformFilesSpecification : IImportDecisionEngineSpecification
     {
@@ -45,8 +46,10 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
         {
             var gamePlatform = localGame.Game?.Platform ?? PlatformFamily.Unknown;
 
+            var inspection = localGame.ArchiveInspection;
+
             if (!PlatformParser.HasConsoleExtensions(gamePlatform) ||
-                localGame.ArchiveInspection != null ||
+                inspection is { ExtractWholeArchive: false } ||
                 string.IsNullOrWhiteSpace(localGame.Path))
             {
                 return ImportSpecDecision.Accept();
@@ -54,9 +57,10 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
 
             // A release folder is the import unit for most games, a loose file
             // the exception.
-            var files = _diskProvider.FolderExists(localGame.Path)
-                ? (_diskProvider.GetFiles(localGame.Path, true) ?? Enumerable.Empty<string>()).ToList()
-                : new List<string> { localGame.Path };
+            var files = inspection?.EntryNames ??
+                        (_diskProvider.FolderExists(localGame.Path)
+                            ? (_diskProvider.GetFiles(localGame.Path, true) ?? Enumerable.Empty<string>()).ToList()
+                            : new List<string> { localGame.Path });
 
             if (files.Any(f => PlatformParser.ParseFileExtensionPlatform(f) != PlatformFamily.Unknown))
             {

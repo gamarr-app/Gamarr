@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using FluentAssertions;
@@ -9,6 +10,7 @@ using NzbDrone.Common.Disk;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.MediaFiles.Archives;
+using NzbDrone.Core.MediaFiles.GameImport;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Test.Framework;
 using NzbDrone.Test.Common;
@@ -82,6 +84,14 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
         private const long StoredReadmeSize = 65;
         private const long StoredIsoSize = 25000;
         private const long StoredRomSize = 3000;
+
+        private static readonly string[] Ps5Dump =
+        {
+            "PPSA01234-app0/eboot.bin",
+            "PPSA01234-app0/sce_sys/param.json",
+            "PPSA01234-app0/data/notes.md",
+            "duplex.nfo"
+        };
 
         private string _archivePath;
 
@@ -157,6 +167,111 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             return folder;
         }
 
+        private static bool WholeArchiveAllowedFor(PlatformFamily platform)
+        {
+            return ImportDecisionMaker.AllowsWholeArchiveExtraction(new Game { Platform = platform });
+        }
+
+        // Each entry holds its own name.
+        private string GivenZip(string name, params string[] entries)
+        {
+            var path = Path.Combine(TempFolder, name);
+
+            using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+            {
+                foreach (var entry in entries)
+                {
+                    using (var writer = new StreamWriter(zip.CreateEntry(entry).Open()))
+                    {
+                        writer.Write(entry);
+                    }
+                }
+            }
+
+            return path;
+        }
+
+        // A zip cut into two raw pieces, in a release folder of its own. The cut
+        // is inside the entries' local records, so the second piece cannot be
+        // mistaken for a volume with headers of its own.
+        private string GivenSplitZipRelease(params string[] entries)
+        {
+            var folder = Path.Combine(TempFolder, "Ghost.of.Yotei.Complete.Edition.incl.DLC.PS5-DUPLEX");
+            var bytes = File.ReadAllBytes(GivenZip("whole.zip", entries));
+            const int cut = 70;
+
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(Path.Combine(folder, "game.zip.001"), bytes.Take(cut).ToArray());
+            File.WriteAllBytes(Path.Combine(folder, "game.zip.002"), bytes.Skip(cut).ToArray());
+            File.WriteAllText(Path.Combine(folder, "game.nfo"), "nfo");
+
+            return folder;
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void should_extract_a_ps5_dump_whole_from_a_volume_set(bool handedTheFolder)
+        {
+            // notes.md carries a Mega Drive ROM extension; it is not the game.
+            var folder = GivenSplitZipRelease(Ps5Dump);
+            var path = handedTheFolder ? folder : Path.Combine(folder, "game.zip.001");
+            var destination = Path.Combine(TempFolder, "Ghost of Yotei");
+
+            var inspection = Subject.InspectImportUnit(path, WholeArchiveAllowedFor(PlatformFamily.SonyPS5));
+
+            inspection.ExtractWholeArchive.Should().BeTrue();
+            inspection.EntryNames.Should().BeEquivalentTo(Ps5Dump);
+            inspection.EntrySize.Should().Be(Ps5Dump.Sum(e => e.Length));
+
+            Subject.ExtractArchive(inspection, destination);
+
+            foreach (var entry in Ps5Dump)
+            {
+                File.ReadAllText(Path.Combine(destination, entry)).Should().Be(entry);
+            }
+        }
+
+        [Test]
+        public void should_extract_a_ps4_package_archive_whole()
+        {
+            var archive = GivenZip("game.zip", "UP0000-CUSA00001_00-GAME.pkg", "game.nfo");
+
+            var inspection = Subject.InspectImportUnit(archive, WholeArchiveAllowedFor(PlatformFamily.SonyPS4));
+
+            inspection.ExtractWholeArchive.Should().BeTrue();
+            inspection.EntryNames.Should().Contain("UP0000-CUSA00001_00-GAME.pkg");
+        }
+
+        [Test]
+        public void should_refuse_a_volume_set_with_no_rom_for_a_switch_game()
+        {
+            var folder = GivenSplitZipRelease("title/eboot.bin", "title/data.dat");
+
+            var ex = Assert.Throws<GameArchiveExtractionException>(
+                () => Subject.InspectImportUnit(folder, WholeArchiveAllowedFor(PlatformFamily.NintendoSwitch)));
+
+            ex.Message.Should().Contain("holds no game file that can be extracted for this platform");
+        }
+
+        [Test]
+        public void should_refuse_an_installer_only_archive_for_a_ps5_game()
+        {
+            Subject.InspectImportUnit(GetTestPath(InstallerOnlyArchive), WholeArchiveAllowedFor(PlatformFamily.SonyPS5)).Should().BeNull();
+        }
+
+        [Test]
+        public void should_not_take_an_asset_archive_for_the_wrapper_of_a_dumped_game_folder()
+        {
+            // Extracting data.zip would import it in place of the game around it.
+            var folder = Path.Combine(TempFolder, "Game.X360");
+
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "default.xex"), "xex");
+            File.Move(GivenZip("data.zip", "asset.txt"), Path.Combine(folder, "data.zip"));
+
+            Subject.InspectImportUnit(folder, WholeArchiveAllowedFor(PlatformFamily.Xbox)).Should().BeNull();
+        }
+
         [Test]
         public void should_report_the_single_game_file_inside_an_archive()
         {
@@ -198,14 +313,16 @@ namespace NzbDrone.Core.Test.MediaFiles.Archives
             return new LocalGame { Path = path, Game = new Game { Platform = platform } };
         }
 
-        [Test]
-        public void should_call_a_console_release_folder_that_still_holds_its_archive_unplayable()
+        [TestCase(PlatformFamily.NintendoSwitch)]
+        [TestCase(PlatformFamily.SonyPS5)]
+        [TestCase(PlatformFamily.Xbox)]
+        public void should_call_a_console_release_folder_that_still_holds_its_archive_unplayable(PlatformFamily platform)
         {
-            // The folder import copies everything it is given: a .7z in a Switch
+            // The folder import copies everything it is given: a .7z in a console
             // game folder, replacing the working file the game had.
             var folder = GivenReleaseFolder(true);
 
-            var reason = Subject.FindUnplayableImportReason(GivenImportOf(folder, PlatformFamily.NintendoSwitch));
+            var reason = Subject.FindUnplayableImportReason(GivenImportOf(folder, platform));
 
             reason.Should().Contain("Kirby Return to Dream Land Deluxe.7z");
         }

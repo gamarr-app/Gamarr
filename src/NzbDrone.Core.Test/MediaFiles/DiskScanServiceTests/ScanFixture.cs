@@ -908,6 +908,56 @@ namespace NzbDrone.Core.Test.MediaFiles.DiskScanServiceTests
                   .Verify(v => v.Add(It.Is<GameFile>(gf => gf.RelativePath != "Game")), Times.Never());
         }
 
+        [TestCase(PlatformFamily.SonyPS5, "PPSA01234-app0/eboot.bin")]
+        [TestCase(PlatformFamily.PlayStation, "PPSA01234-app0/sce_sys/param.json")]
+        [TestCase(PlatformFamily.SonyPS3, "PS3_GAME/USRDIR/data.bin")]
+        [TestCase(PlatformFamily.Sega, "game.cue")]
+        public void should_keep_a_dumped_game_or_disc_set_as_one_folder_record(PlatformFamily platform, string marker)
+        {
+            GivenGameFolder();
+            GivenPlatform(platform);
+            GivenFilesWithSizes(
+                (marker, 10L),
+                ("data-1.bin", 2000L),
+                ("data-2.bin", 3000L));
+
+            Subject.Scan(_game);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.Is<GameFile>(gf => gf.RelativePath == "Game" && gf.Size == 5010L)), Times.Once());
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.Is<GameFile>(gf => gf.RelativePath != "Game")), Times.Never());
+        }
+
+        [Test]
+        public void should_turn_the_per_file_records_of_a_dumped_game_back_into_one()
+        {
+            GivenGameFolder();
+            GivenPlatform(PlatformFamily.SonyPS5);
+            GivenFilesWithSizes(
+                ("eboot.bin", 10L),
+                ("data-1.bin", 2000L));
+
+            _game.GameFileId = 2;
+
+            GivenExistingFiles(
+                new GameFile { Id = 1, GameId = _game.Id, RelativePath = "eboot.bin", Size = 10 },
+                new GameFile { Id = 2, GameId = _game.Id, RelativePath = "data-1.bin", Size = 2000 });
+
+            Subject.Scan(_game);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Update(It.Is<GameFile>(f => f.Id == 2 && f.RelativePath == "Game" && f.Size == 2010L)), Times.Once());
+
+            // Database only: the files are the game, and nothing may be recycled.
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Delete(It.Is<GameFile>(f => f.Id == 1), DeleteMediaFileReason.NoLinkedEpisodes), Times.Once());
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.IsAny<GameFile>()), Times.Never());
+        }
+
         [Test]
         public void should_not_destroy_existing_file_record_on_console_rescan()
         {
