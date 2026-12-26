@@ -2,25 +2,8 @@
 // Please do not change this file!
 interface CssExports {
   'blankpad': string;
-  'container': string;
-  'dlcBadge': string;
-  'dlcCard': string;
-  'dlcGrid': string;
-  'dlcInfo': string;
-  'dlcPoster': string;
-  'dlcStatus': string;
-  'dlcTitle': string;
-  'dlcTitleLink': string;
   'dlcToolbar': string;
-  'dlcType': string;
-  'gameTypeBadge': string;
-  'hasFile': string;
-  'monitoredIcon': string;
-  'noFile': string;
-  'parentGameInfo': string;
-  'parentLabel': string;
   'parentLink': string;
-  'unmonitoredIcon': string;
 }
 export const cssExports: CssExports;
 export default cssExports;

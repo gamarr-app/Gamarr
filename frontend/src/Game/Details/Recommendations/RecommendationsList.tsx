@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Link } from 'react-router';
 import { createSelector } from 'reselect';
 import AppState from 'App/State/AppState';
-import FieldSet from 'Components/FieldSet';
 import Icon from 'Components/Icon';
 import LoadingIndicator from 'Components/Loading/LoadingIndicator';
 import { Image } from 'Game/Game';
-import GamePoster from 'Game/GamePoster';
 import useGame from 'Game/useGame';
 import { icons } from 'Helpers/Props';
 import createAjaxRequest from 'Utilities/createAjaxRequest';
 import translate from 'Utilities/String/translate';
+import {
+  GameCard,
+  GameCardGrid,
+  GameCardSection,
+  LibraryGameCard,
+} from '../GameCards/GameCards';
 import styles from './RecommendationsList.css';
 
 interface ExternalGame {
@@ -185,96 +188,44 @@ function RecommendationsList({ gameId }: RecommendationsListProps) {
   const isLoading = isFetching || hasPendingFetches;
 
   return (
-    <FieldSet legend={translate('SimilarGames')}>
-      <div className={styles.container}>
-        {isLoading &&
-        libraryGames.length === 0 &&
-        externalGames.length === 0 ? (
-          <LoadingIndicator />
-        ) : (
-          <div className={styles.grid}>
-            {/* Games in library */}
-            {libraryGames.map((rec) => (
-              <Link
-                key={rec.id}
-                className={styles.card}
-                to={`/game/${rec.titleSlug}`}
-              >
-                <GamePoster
-                  className={styles.poster}
-                  images={rec.images}
-                  size={250}
-                />
-                <div className={styles.info}>
-                  <h4 className={styles.title}>{rec.title}</h4>
-                  <div className={styles.status}>
-                    <Icon
-                      name={rec.monitored ? icons.MONITORED : icons.UNMONITORED}
-                      className={
-                        rec.monitored
-                          ? styles.monitoredIcon
-                          : styles.unmonitoredIcon
-                      }
-                      title={
-                        rec.monitored
-                          ? translate('Monitored')
-                          : translate('Unmonitored')
-                      }
-                    />
-                    <Icon
-                      name={rec.hasFile ? icons.CHECK : icons.MISSING}
-                      className={rec.hasFile ? styles.hasFile : styles.noFile}
-                      title={
-                        rec.hasFile
-                          ? translate('Downloaded')
-                          : translate('Missing')
-                      }
-                    />
-                  </div>
-                </div>
-              </Link>
-            ))}
+    <GameCardSection legend={translate('SimilarGames')}>
+      {isLoading && libraryGames.length === 0 && externalGames.length === 0 ? (
+        <LoadingIndicator />
+      ) : (
+        <GameCardGrid>
+          {/* Games in library */}
+          {libraryGames.map((rec) => (
+            <LibraryGameCard key={rec.id} game={rec} />
+          ))}
 
-            {/* Games NOT in library - with Add link */}
-            {externalGames.map((ext) => (
-              <Link
-                key={`${ext.source}-${
-                  ext.source === 'rawg' ? ext.rawgId : ext.igdbId
-                }`}
-                className={styles.card}
-                to={
-                  ext.source === 'rawg' && ext.rawgId
-                    ? `/add/new?term=rawg:${ext.rawgId}`
-                    : `/add/new?term=igdb:${ext.igdbId}`
-                }
-              >
-                <GamePoster
-                  className={styles.poster}
-                  images={ext.images}
-                  size={250}
-                />
-                <div className={styles.info}>
-                  <h4 className={styles.title}>{ext.title}</h4>
-                  {ext.year > 0 && (
-                    <span className={styles.year}>{ext.year}</span>
-                  )}
-                  <div className={styles.status}>
-                    <Icon
-                      name={icons.ADD}
-                      className={styles.addIcon}
-                      title={translate('AddToLibrary')}
-                    />
-                    <span className={styles.addText}>
-                      {translate('NotInLibrary')}
-                    </span>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
-    </FieldSet>
+          {/* Games NOT in library - with Add link */}
+          {externalGames.map((ext) => (
+            <GameCard
+              key={`${ext.source}-${
+                ext.source === 'rawg' ? ext.rawgId : ext.igdbId
+              }`}
+              to={
+                ext.source === 'rawg' && ext.rawgId
+                  ? `/add/new?term=rawg:${ext.rawgId}`
+                  : `/add/new?term=igdb:${ext.igdbId}`
+              }
+              images={ext.images}
+              title={ext.title}
+              subtitle={ext.year > 0 ? ext.year : null}
+            >
+              <Icon
+                name={icons.ADD}
+                className={styles.addIcon}
+                title={translate('AddToLibrary')}
+              />
+              <span className={styles.addText}>
+                {translate('NotInLibrary')}
+              </span>
+            </GameCard>
+          ))}
+        </GameCardGrid>
+      )}
+    </GameCardSection>
   );
 }
 

@@ -3,19 +3,6 @@
 interface CssExports {
   'addIcon': string;
   'addText': string;
-  'blankpad': string;
-  'card': string;
-  'container': string;
-  'grid': string;
-  'hasFile': string;
-  'info': string;
-  'monitoredIcon': string;
-  'noFile': string;
-  'poster': string;
-  'status': string;
-  'title': string;
-  'unmonitoredIcon': string;
-  'year': string;
 }
 export const cssExports: CssExports;
 export default cssExports;

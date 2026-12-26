@@ -3,15 +3,17 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router';
 import { createSelector } from 'reselect';
 import AppState from 'App/State/AppState';
-import FieldSet from 'Components/FieldSet';
-import Icon from 'Components/Icon';
 import IconButton from 'Components/Link/IconButton';
 import LoadingIndicator from 'Components/Loading/LoadingIndicator';
-import GamePoster from 'Game/GamePoster';
 import useGame from 'Game/useGame';
 import { icons } from 'Helpers/Props';
 import { toggleGameMonitored } from 'Store/Actions/gameActions';
 import translate from 'Utilities/String/translate';
+import {
+  GameCardGrid,
+  GameCardSection,
+  LibraryGameCard,
+} from '../GameCards/GameCards';
 import styles from './DlcList.css';
 
 function createDlcsSelector(parentIgdbId: number) {
@@ -97,13 +99,11 @@ function DlcList({ gameId }: DlcListProps) {
       // Parent not in library
       if (parentGameIgdbId) {
         return (
-          <FieldSet legend={translate('ParentGame')}>
-            <div className={styles.container}>
-              <div className={styles.blankpad}>
-                {translate('ParentGameNotInLibrary')}
-              </div>
+          <GameCardSection legend={translate('ParentGame')}>
+            <div className={styles.blankpad}>
+              {translate('ParentGameNotInLibrary')}
             </div>
-          </FieldSet>
+          </GameCardSection>
         );
       }
       return null;
@@ -111,63 +111,19 @@ function DlcList({ gameId }: DlcListProps) {
 
     // Show parent game in same card style as DLCs
     return (
-      <FieldSet legend={translate('ParentGame')}>
-        <div className={styles.container}>
-          <div className={styles.dlcGrid}>
-            <Link
-              className={styles.dlcCard}
-              to={`/game/${parentGame.titleSlug}`}
-            >
-              <GamePoster
-                className={styles.dlcPoster}
-                images={parentGame.images}
-                size={250}
-              />
-              <div className={styles.dlcInfo}>
-                <h4 className={styles.dlcTitle}>{parentGame.title}</h4>
-                <div className={styles.dlcStatus}>
-                  <Icon
-                    name={
-                      parentGame.monitored ? icons.MONITORED : icons.UNMONITORED
-                    }
-                    className={
-                      parentGame.monitored
-                        ? styles.monitoredIcon
-                        : styles.unmonitoredIcon
-                    }
-                    title={
-                      parentGame.monitored
-                        ? translate('Monitored')
-                        : translate('Unmonitored')
-                    }
-                  />
-                  <Icon
-                    name={parentGame.hasFile ? icons.CHECK : icons.MISSING}
-                    className={
-                      parentGame.hasFile ? styles.hasFile : styles.noFile
-                    }
-                    title={
-                      parentGame.hasFile
-                        ? translate('Downloaded')
-                        : translate('Missing')
-                    }
-                  />
-                </div>
-              </div>
-            </Link>
-          </div>
-        </div>
-      </FieldSet>
+      <GameCardSection legend={translate('ParentGame')}>
+        <GameCardGrid>
+          <LibraryGameCard game={parentGame} />
+        </GameCardGrid>
+      </GameCardSection>
     );
   }
 
   if (isFetching) {
     return (
-      <FieldSet legend={translate('DlcAndExpansions')}>
-        <div className={styles.container}>
-          <LoadingIndicator />
-        </div>
-      </FieldSet>
+      <GameCardSection legend={translate('DlcAndExpansions')}>
+        <LoadingIndicator />
+      </GameCardSection>
     );
   }
 
@@ -179,67 +135,29 @@ function DlcList({ gameId }: DlcListProps) {
   // Show DLCs that are in the library
   if (dlcs.length > 0) {
     return (
-      <FieldSet legend={translate('DlcAndExpansions')}>
-        <div className={styles.container}>
-          <div className={styles.dlcToolbar}>
-            <IconButton
-              name={icons.MONITORED}
-              title={translate('MonitorAll')}
-              onPress={handleMonitorAll}
-            />
-            <IconButton
-              name={icons.UNMONITORED}
-              title={translate('UnmonitorAll')}
-              onPress={handleUnmonitorAll}
-            />
-          </div>
-          <div className={styles.dlcGrid}>
-            {dlcs.map((dlc) => (
-              <Link
-                key={dlc.id}
-                className={styles.dlcCard}
-                to={`/game/${dlc.titleSlug}`}
-              >
-                <GamePoster
-                  className={styles.dlcPoster}
-                  images={dlc.images}
-                  size={250}
-                />
-                <div className={styles.dlcInfo}>
-                  <h4 className={styles.dlcTitle}>{dlc.title}</h4>
-                  <span className={styles.dlcType}>
-                    {dlc.gameTypeDisplayName}
-                  </span>
-                  <div className={styles.dlcStatus}>
-                    <Icon
-                      name={dlc.monitored ? icons.MONITORED : icons.UNMONITORED}
-                      className={
-                        dlc.monitored
-                          ? styles.monitoredIcon
-                          : styles.unmonitoredIcon
-                      }
-                      title={
-                        dlc.monitored
-                          ? translate('Monitored')
-                          : translate('Unmonitored')
-                      }
-                    />
-                    <Icon
-                      name={dlc.hasFile ? icons.CHECK : icons.MISSING}
-                      className={dlc.hasFile ? styles.hasFile : styles.noFile}
-                      title={
-                        dlc.hasFile
-                          ? translate('Downloaded')
-                          : translate('Missing')
-                      }
-                    />
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
+      <GameCardSection legend={translate('DlcAndExpansions')}>
+        <div className={styles.dlcToolbar}>
+          <IconButton
+            name={icons.MONITORED}
+            title={translate('MonitorAll')}
+            onPress={handleMonitorAll}
+          />
+          <IconButton
+            name={icons.UNMONITORED}
+            title={translate('UnmonitorAll')}
+            onPress={handleUnmonitorAll}
+          />
         </div>
-      </FieldSet>
+        <GameCardGrid>
+          {dlcs.map((dlc) => (
+            <LibraryGameCard
+              key={dlc.id}
+              game={dlc}
+              subtitle={dlc.gameTypeDisplayName}
+            />
+          ))}
+        </GameCardGrid>
+      </GameCardSection>
     );
   }
 
@@ -270,18 +188,16 @@ function DlcList({ gameId }: DlcListProps) {
         : translate('DlcAvailableCount', { count: dlcCount });
 
     return (
-      <FieldSet legend={translate('DlcAndExpansions')}>
-        <div className={styles.container}>
-          <div className={styles.blankpad}>
-            <Link
-              className={styles.parentLink}
-              to={`/add/new?term=${encodeURIComponent(searchTerm)}`}
-            >
-              {displayText}
-            </Link>
-          </div>
+      <GameCardSection legend={translate('DlcAndExpansions')}>
+        <div className={styles.blankpad}>
+          <Link
+            className={styles.parentLink}
+            to={`/add/new?term=${encodeURIComponent(searchTerm)}`}
+          >
+            {displayText}
+          </Link>
         </div>
-      </FieldSet>
+      </GameCardSection>
     );
   }
 
