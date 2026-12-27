@@ -92,6 +92,36 @@ namespace NzbDrone.Core.Test.Messaging.Events
         }
 
         [Test]
+        public void should_surface_the_error_when_subscribers_cannot_be_created()
+        {
+            Mocker.GetMock<IServiceFactory>()
+                  .Setup(c => c.BuildAll<IHandle<EventA>>())
+                  .Throws(new InvalidOperationException("database is broken"));
+
+            Assert.Throws<InvalidOperationException>(() => Subject.PublishEvent(new EventA()));
+        }
+
+        [Test]
+        public void should_drop_event_when_container_is_disposed_while_resolving_subscribers()
+        {
+            var disposed = false;
+
+            Mocker.GetMock<IServiceFactory>()
+                  .SetupGet(c => c.IsDisposed)
+                  .Returns(() => disposed);
+
+            Mocker.GetMock<IServiceFactory>()
+                  .Setup(c => c.BuildAll<IHandle<EventA>>())
+                  .Returns(() =>
+                  {
+                      disposed = true;
+                      throw new InvalidOperationException("container is disposed");
+                  });
+
+            Assert.DoesNotThrow(() => Subject.PublishEvent(new EventA()));
+        }
+
+        [Test]
         public void should_publish_lifecycle_event_when_not_exiting()
         {
             GivenExiting(false);
@@ -128,20 +158,6 @@ namespace NzbDrone.Core.Test.Messaging.Events
 
             _handlerA1.Verify(c => c.Handle(eventA), Times.Once());
             _handlerA2.Verify(c => c.Handle(eventA), Times.Once());
-        }
-
-        [Test]
-        public void should_not_throw_when_subscribers_cannot_be_resolved()
-        {
-            Mocker.GetMock<IServiceFactory>()
-                  .Setup(c => c.BuildAll<IHandle<EventB>>())
-                  .Throws(new ObjectDisposedException("container"));
-
-            Assert.DoesNotThrow(() => Subject.PublishEvent(new EventB()));
-
-            _handlerB1.Verify(c => c.Handle(It.IsAny<EventB>()), Times.Never());
-
-            ExceptionVerification.ExpectedWarns(1);
         }
     }
 

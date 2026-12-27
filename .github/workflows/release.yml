@@ -372,6 +372,14 @@ jobs:
           sys.exit(1 if failed else 0)
           PY
 
+      # The Docker image is booted before it ships; do the same for the Windows
+      # package, on a machine with no Gamarr data yet. Only x64: the runner has
+      # no x86 .NET runtime.
+      - name: Smoke-test Windows package (first start)
+        if: ${{ matrix.runtime == 'win-x64' }}
+        shell: bash
+        run: ./scripts/windows-smoke-test.sh "_artifacts/${{ matrix.runtime }}/Gamarr"
+
       - name: Create archive (Unix)
         if: ${{ !startsWith(matrix.runtime, 'win-') }}
         shell: bash

@@ -97,9 +97,13 @@ namespace NzbDrone.Core.Messaging.Events
                     {
                         _eventSubscribers[eventName] = target = new EventSubscribers<TEvent>(_serviceFactory);
                     }
-                    catch (Exception ex)
+                    catch (Exception ex) when (_serviceFactory.IsDisposed)
                     {
-                        _logger.Warn(ex, "Unable to resolve event subscribers for {0}, container may be disposed", eventName);
+                        // Only a shutdown race is safe to drop. During startup the first event
+                        // creates the databases, and DryIoc never retries a singleton whose
+                        // creation failed: swallowing that error here hides why Gamarr cannot
+                        // start behind a "waited for the creation" timeout seconds later.
+                        _logger.Debug(ex, "Event {0} dropped, container was disposed while resolving its subscribers", eventName);
                         return;
                     }
                 }
