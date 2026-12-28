@@ -30,44 +30,20 @@ namespace NzbDrone.Core.MediaFiles
         }
 
         /// <summary>
-        /// Recycles what the replaced base record points at, and returns where a
-        /// recycled file went, or null.
+        /// Recycles the base of a game whose file record is the game folder itself.
         /// </summary>
-        public static string RecycleReplaced(IDiskProvider diskProvider, IRecycleBinProvider recycleBinProvider, LocalGame localGame, GameFile existingFile, string rootFolder, Logger logger)
+        public static void RecycleBaseFolder(IDiskProvider diskProvider, IRecycleBinProvider recycleBinProvider, string gamePath, Logger logger)
         {
-            string recycleBinPath = null;
-
-            // Handle folder-based GameFiles (RelativePath is empty)
-            if (existingFile.IsFolder(localGame.Game))
+            if (diskProvider.FolderExists(gamePath) &&
+                diskProvider.GetFiles(gamePath, true).Any())
             {
-                if (diskProvider.FolderExists(localGame.Game.Path) &&
-                    diskProvider.GetFiles(localGame.Game.Path, true).Any())
-                {
-                    logger.Debug("Removing existing game folder contents: {0}", localGame.Game.Path);
-                    RecycleBaseContent(diskProvider, recycleBinProvider, localGame.Game.Path, logger);
-                }
-                else
-                {
-                    logger.Warn("Existing game folder empty or missing: {0}", localGame.Game.Path);
-                }
+                logger.Debug("Removing existing game folder contents: {0}", gamePath);
+                RecycleBaseContent(diskProvider, recycleBinProvider, gamePath, logger);
             }
             else
             {
-                var gameFilePath = existingFile.GetPath(localGame.Game);
-
-                logger.Debug("Removing existing game file: {0}", existingFile);
-
-                // The existing record can be a folder unit inside the game folder
-                // (Updates/<version>, DLC/<name>) as well as a file.
-                var recycled = GameFileRecycler.Recycle(diskProvider, recycleBinProvider, rootFolder, gameFilePath, out recycleBinPath);
-
-                if (recycled == RecycledPathKind.Missing)
-                {
-                    logger.Warn("Existing game file missing from disk: {0}", gameFilePath);
-                }
+                logger.Warn("Existing game folder empty or missing: {0}", gamePath);
             }
-
-            return recycleBinPath;
         }
 
         // The game folder holds the base AND, by layout, every imported update

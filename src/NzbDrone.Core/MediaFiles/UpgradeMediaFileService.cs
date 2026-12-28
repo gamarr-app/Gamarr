@@ -71,7 +71,28 @@ namespace NzbDrone.Core.MediaFiles
             {
                 BaseGameReplacement.EnsureImportSurvives(_diskProvider, localGame, existingFile);
 
-                var recycleBinPath = BaseGameReplacement.RecycleReplaced(_diskProvider, _recycleBinProvider, localGame, existingFile, rootFolder, _logger);
+                string recycleBinPath = null;
+
+                // Handle folder-based GameFiles (RelativePath is empty)
+                if (existingFile.IsFolder(localGame.Game))
+                {
+                    BaseGameReplacement.RecycleBaseFolder(_diskProvider, _recycleBinProvider, localGame.Game.Path, _logger);
+                }
+                else
+                {
+                    var gameFilePath = existingFile.GetPath(localGame.Game);
+
+                    _logger.Debug("Removing existing game file: {0}", existingFile);
+
+                    // The existing record can be a folder unit inside the game folder
+                    // (Updates/<version>, DLC/<name>) as well as a file.
+                    var recycled = GameFileRecycler.Recycle(_diskProvider, _recycleBinProvider, rootFolder, gameFilePath, out recycleBinPath);
+
+                    if (recycled == RecycledPathKind.Missing)
+                    {
+                        _logger.Warn("Existing game file missing from disk: {0}", gameFilePath);
+                    }
+                }
 
                 moveFileResult.OldFiles.Add(new DeletedGameFile(existingFile, recycleBinPath));
                 _mediaFileService.Delete(existingFile, DeleteMediaFileReason.Upgrade);
