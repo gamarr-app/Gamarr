@@ -102,7 +102,7 @@ namespace NzbDrone.Core.Download.TrackedDownloads
 
                 existingItem.DownloadItem = downloadItem;
                 existingItem.IsTrackable = true;
-                UpdateStallTracking(existingItem, downloadItem);
+                DownloadStallClock.Update(existingItem, downloadItem);
 
                 return existingItem;
             }
@@ -113,12 +113,10 @@ namespace NzbDrone.Core.Download.TrackedDownloads
                 DownloadItem = downloadItem,
                 Protocol = downloadClient.Protocol,
                 IsTrackable = true,
-                HasNotifiedManualInteractionRequired = existingItem?.HasNotifiedManualInteractionRequired ?? false,
-                LastRemainingSize = existingItem?.LastRemainingSize ?? downloadItem.RemainingSize,
-                RemainingSizeChangedAt = existingItem?.RemainingSizeChangedAt ?? DateTime.UtcNow
+                HasNotifiedManualInteractionRequired = existingItem?.HasNotifiedManualInteractionRequired ?? false
             };
 
-            UpdateStallTracking(trackedDownload, downloadItem);
+            DownloadStallClock.CarryOver(trackedDownload, existingItem, downloadItem);
 
             ResolveRemoteGame(trackedDownload, updateState: true);
 
@@ -126,59 +124,6 @@ namespace NzbDrone.Core.Download.TrackedDownloads
 
             _cache.Set(trackedDownload.DownloadItem.DownloadId, trackedDownload);
             return trackedDownload;
-        }
-
-        public List<TrackedDownload> GetTrackedDownloads()
-        {
-            return _cache.Values.ToList();
-        }
-
-        public void UpdateTrackable(List<TrackedDownload> trackedDownloads)
-        {
-            var untrackable = GetTrackedDownloads().ExceptBy(t => t.DownloadItem.DownloadId, trackedDownloads, t => t.DownloadItem.DownloadId, StringComparer.CurrentCulture).ToList();
-
-            foreach (var trackedDownload in untrackable)
-            {
-                trackedDownload.IsTrackable = false;
-            }
-        }
-
-        public void StopTrackingMissing(int downloadClientId, List<string> downloadIds)
-        {
-            var present = downloadIds.ToHashSet();
-            var missing = GetTrackedDownloads().Where(t => t.DownloadClient == downloadClientId && !present.Contains(t.DownloadItem.DownloadId));
-
-            foreach (var trackedDownload in missing)
-            {
-                _cache.Remove(trackedDownload.DownloadItem.DownloadId);
-            }
-        }
-
-        private void LogItemChange(TrackedDownload trackedDownload, DownloadClientItem existingItem, DownloadClientItem downloadItem)
-        {
-            if (existingItem == null ||
-                existingItem.Status != downloadItem.Status ||
-                existingItem.CanBeRemoved != downloadItem.CanBeRemoved ||
-                existingItem.CanMoveFiles != downloadItem.CanMoveFiles)
-            {
-                _logger.Debug("Tracking '{0}:{1}': ClientState={2}{3} GamarrStage={4} Game='{5}' OutputPath={6}.",
-                    downloadItem.DownloadClientInfo.Name,
-                    downloadItem.Title,
-                    downloadItem.Status,
-                    downloadItem.CanBeRemoved ? "" : downloadItem.CanMoveFiles ? " (busy)" : " (readonly)",
-                    trackedDownload.State,
-                    trackedDownload.RemoteGame?.ParsedGameInfo,
-                    downloadItem.OutputPath);
-            }
-        }
-
-        // The in-place re-resolve, run when the library changes under a download that is
-        // already being tracked. It deliberately does NOT re-derive State: the download's
-        // lifecycle stage is not a function of the library, and rewinding an Imported item
-        // to Downloading because someone edited a game would re-run the import pipeline.
-        private void UpdateCachedItem(TrackedDownload trackedDownload)
-        {
-            ResolveRemoteGame(trackedDownload, updateState: false);
         }
 
         /// <summary>
@@ -285,17 +230,57 @@ namespace NzbDrone.Core.Download.TrackedDownloads
             }
         }
 
-        private static void UpdateStallTracking(TrackedDownload trackedDownload, DownloadClientItem downloadItem)
+        public List<TrackedDownload> GetTrackedDownloads()
         {
-            // Paused/queued items legitimately make no progress; keep advancing
-            // the clock so the first refresh after they resume doesn't see
-            // hours of "stall" and blocklist a healthy download.
-            if (trackedDownload.LastRemainingSize != downloadItem.RemainingSize ||
-                downloadItem.Status is DownloadItemStatus.Paused or DownloadItemStatus.Queued)
+            return _cache.Values.ToList();
+        }
+
+        public void UpdateTrackable(List<TrackedDownload> trackedDownloads)
+        {
+            var untrackable = GetTrackedDownloads().ExceptBy(t => t.DownloadItem.DownloadId, trackedDownloads, t => t.DownloadItem.DownloadId, StringComparer.CurrentCulture).ToList();
+
+            foreach (var trackedDownload in untrackable)
             {
-                trackedDownload.LastRemainingSize = downloadItem.RemainingSize;
-                trackedDownload.RemainingSizeChangedAt = DateTime.UtcNow;
+                trackedDownload.IsTrackable = false;
             }
+        }
+
+        public void StopTrackingMissing(int downloadClientId, List<string> downloadIds)
+        {
+            var present = downloadIds.ToHashSet();
+            var missing = GetTrackedDownloads().Where(t => t.DownloadClient == downloadClientId && !present.Contains(t.DownloadItem.DownloadId));
+
+            foreach (var trackedDownload in missing)
+            {
+                _cache.Remove(trackedDownload.DownloadItem.DownloadId);
+            }
+        }
+
+        private void LogItemChange(TrackedDownload trackedDownload, DownloadClientItem existingItem, DownloadClientItem downloadItem)
+        {
+            if (existingItem == null ||
+                existingItem.Status != downloadItem.Status ||
+                existingItem.CanBeRemoved != downloadItem.CanBeRemoved ||
+                existingItem.CanMoveFiles != downloadItem.CanMoveFiles)
+            {
+                _logger.Debug("Tracking '{0}:{1}': ClientState={2}{3} GamarrStage={4} Game='{5}' OutputPath={6}.",
+                    downloadItem.DownloadClientInfo.Name,
+                    downloadItem.Title,
+                    downloadItem.Status,
+                    downloadItem.CanBeRemoved ? "" : downloadItem.CanMoveFiles ? " (busy)" : " (readonly)",
+                    trackedDownload.State,
+                    trackedDownload.RemoteGame?.ParsedGameInfo,
+                    downloadItem.OutputPath);
+            }
+        }
+
+        // The in-place re-resolve, run when the library changes under a download that is
+        // already being tracked. It deliberately does NOT re-derive State: the download's
+        // lifecycle stage is not a function of the library, and rewinding an Imported item
+        // to Downloading because someone edited a game would re-run the import pipeline.
+        private void UpdateCachedItem(TrackedDownload trackedDownload)
+        {
+            ResolveRemoteGame(trackedDownload, updateState: false);
         }
 
         private static TrackedDownloadState GetStateFromHistory(DownloadHistoryEventType eventType)
@@ -335,8 +320,7 @@ namespace NzbDrone.Core.Download.TrackedDownloads
             var cachedItems = _cache.Values
                 .Where(t =>
                     t.RemoteGame?.Game == null ||
-                    (message.Game?.IgdbId > 0 && message.Game?.IgdbId == t.RemoteGame.Game.IgdbId) ||
-                    (message.Game?.SteamAppId > 0 && message.Game?.SteamAppId == t.RemoteGame.Game.SteamAppId))
+                    TrackedGameMatch.SharesStoreId(message.Game, t.RemoteGame.Game))
                 .ToList();
 
             if (cachedItems.Any())
@@ -352,9 +336,7 @@ namespace NzbDrone.Core.Download.TrackedDownloads
             var cachedItems = _cache.Values
                 .Where(t =>
                     t.RemoteGame?.Game != null &&
-                    (t.RemoteGame.Game.Id == message.Game?.Id ||
-                     (message.Game?.IgdbId > 0 && t.RemoteGame.Game.IgdbId == message.Game?.IgdbId) ||
-                     (message.Game?.SteamAppId > 0 && t.RemoteGame.Game.SteamAppId == message.Game?.SteamAppId)))
+                    (t.RemoteGame.Game.Id == message.Game?.Id || TrackedGameMatch.SharesStoreId(message.Game, t.RemoteGame.Game)))
                 .ToList();
 
             if (cachedItems.Any())
@@ -367,16 +349,10 @@ namespace NzbDrone.Core.Download.TrackedDownloads
 
         public void Handle(GamesBulkEditedEvent message)
         {
-            var gameIds = message.Games.Select(m => m.Id).ToHashSet();
-            var igdbIds = message.Games.Where(m => m.IgdbId > 0).Select(m => m.IgdbId).ToHashSet();
-            var steamAppIds = message.Games.Where(m => m.SteamAppId > 0).Select(m => m.SteamAppId).ToHashSet();
-
             var cachedItems = _cache.Values
                 .Where(t =>
                     t.RemoteGame?.Game != null &&
-                    (gameIds.Contains(t.RemoteGame.Game.Id) ||
-                     igdbIds.Contains(t.RemoteGame.Game.IgdbId) ||
-                     steamAppIds.Contains(t.RemoteGame.Game.SteamAppId)))
+                    message.Games.Any(m => m.Id == t.RemoteGame.Game.Id || TrackedGameMatch.SharesStoreId(m, t.RemoteGame.Game)))
                 .ToList();
 
             if (cachedItems.Any())
@@ -389,16 +365,10 @@ namespace NzbDrone.Core.Download.TrackedDownloads
 
         public void Handle(GamesDeletedEvent message)
         {
-            var gameIds = message.Games.Select(m => m.Id).ToHashSet();
-            var igdbIds = message.Games.Where(m => m.IgdbId > 0).Select(m => m.IgdbId).ToHashSet();
-            var steamAppIds = message.Games.Where(m => m.SteamAppId > 0).Select(m => m.SteamAppId).ToHashSet();
-
             var cachedItems = _cache.Values
                 .Where(t =>
                     t.RemoteGame?.Game != null &&
-                    (gameIds.Contains(t.RemoteGame.Game.Id) ||
-                     igdbIds.Contains(t.RemoteGame.Game.IgdbId) ||
-                     steamAppIds.Contains(t.RemoteGame.Game.SteamAppId)))
+                    message.Games.Any(m => m.Id == t.RemoteGame.Game.Id || TrackedGameMatch.SharesStoreId(m, t.RemoteGame.Game)))
                 .ToList();
 
             if (cachedItems.Any())
