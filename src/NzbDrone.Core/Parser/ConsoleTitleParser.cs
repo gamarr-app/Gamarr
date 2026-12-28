@@ -178,7 +178,7 @@ namespace NzbDrone.Core.Parser
 
         // Any letter, in any script: a name written entirely in Japanese is still a
         // name, and "nothing usable left" has to mean no letters at all.
-        private static readonly Regex HasLetterRegex = new Regex(@"\p{L}", RegexOptions.Compiled);
+        internal static readonly Regex HasLetterRegex = new Regex(@"\p{L}", RegexOptions.Compiled);
 
         // The whole run of tag groups at the end of a name, with the bare container
         // and archive words a tracker leaves between and after them:

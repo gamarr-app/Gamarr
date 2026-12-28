@@ -178,6 +178,13 @@ namespace NzbDrone.Core.Test.ParserTests
 
         // A demo marker outranks the edition markers: a demo of a complete
         // edition is still a demo
+        [TestCase("Ведьмак KIOSK", "Ведьмак")]
+        [TestCase("Game Name KIOSK", "Game Name")]
+        public void should_remove_demo_metadata_from_a_title_in_any_alphabet(string title, string expected)
+        {
+            ContentTypeParser.RemoveDemoBuildMetadata(title).Should().Be(expected);
+        }
+
         [Test]
         public void demo_should_outrank_complete_edition()
         {

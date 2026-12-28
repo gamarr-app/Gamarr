@@ -83,8 +83,6 @@ namespace NzbDrone.Core.Parser
         private static readonly Regex TrailingDemoBuildRegex = new (@"\b(?<demo>DEMO|TRIAL|PREVIEW)\b(?:[\s._-]+" + ConsoleTitleParser.MetadataTailToken + @")*[\s._-]*$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-        private static readonly Regex DemoHasLetterRegex = new (@"[A-Za-z]", RegexOptions.Compiled);
-
         // Update/Patch only (requires base game)
         private static readonly Regex UpdatePatchOnlyRegex = new (@"\b(?<updateonly>UPDATE[\s._-]?ONLY|PATCH[\s._-]?ONLY|(?:UPDATE|PATCH)[\s._-]?\d+[\s._-]?ONLY|HOTFIX[\s._-]?ONLY)\b",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -183,7 +181,7 @@ namespace NzbDrone.Core.Parser
             var markerIndex = match.Groups["demo"].Index;
             var cleaned = title.Substring(0, markerIndex).Trim(' ', '.', '_', '-');
 
-            if (cleaned.IsNullOrWhiteSpace() || !DemoHasLetterRegex.IsMatch(cleaned))
+            if (cleaned.IsNullOrWhiteSpace() || !ConsoleTitleParser.HasLetterRegex.IsMatch(cleaned))
             {
                 return title;
             }
