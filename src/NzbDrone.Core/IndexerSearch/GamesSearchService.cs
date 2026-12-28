@@ -45,7 +45,11 @@ namespace NzbDrone.Core.IndexerSearch
 
         public void Execute(GamesSearchCommand message)
         {
-            SearchForGameIds(message.GameIds, message.Trigger == CommandTrigger.Manual);
+            var userInvokedSearch = message.Trigger == CommandTrigger.Manual;
+
+            var games = RequestedGames.ForSearch(_gameService, message.GameIds, userInvokedSearch, _logger);
+
+            SearchForBulkGames(games, userInvokedSearch).GetAwaiter().GetResult();
         }
 
         /// <summary>
@@ -54,64 +58,7 @@ namespace NzbDrone.Core.IndexerSearch
         /// </summary>
         public void Execute(MoviesSearchCommand message)
         {
-            SearchForGameIds(message.MovieIds, message.Trigger == CommandTrigger.Manual);
-        }
-
-        // Lenient lookup: a game can be deleted between the command being
-        // queued and executed. A strict Get would throw and abandon every
-        // other id in the batch.
-        private void SearchForGameIds(List<int> gameIds, bool userInvokedSearch)
-        {
-            var found = _gameService.FindGames(gameIds);
-
-            if (found.Count != gameIds.Distinct().Count())
-            {
-                var foundIds = found.Select(g => g.Id).ToHashSet();
-                var missing = gameIds.Where(id => !foundIds.Contains(id)).Distinct();
-
-                _logger.Debug("Games with IDs [{0}] no longer exist, skipping search for them", string.Join(", ", missing));
-            }
-
-            // A search the user pressed searches whatever they pressed it on.
-            // An automatic one (the post-add search, an import list's) leaves
-            // out games that are not monitored or not out yet, and says so:
-            // "Performing search for 0 games" alone leaves a user whose add
-            // dialog asked for a search guessing why nothing happened (#311).
-            var games = new List<Game>();
-
-            foreach (var game in found)
-            {
-                var skipReason = userInvokedSearch ? null : GetAutomaticSearchSkipReason(game);
-
-                if (skipReason == null)
-                {
-                    games.Add(game);
-                    continue;
-                }
-
-                _logger.Info("Not searching for {0}: {1}", game, skipReason);
-            }
-
-            SearchForBulkGames(games, userInvokedSearch).GetAwaiter().GetResult();
-        }
-
-        private static string GetAutomaticSearchSkipReason(Game game)
-        {
-            if (!game.Monitored)
-            {
-                return "it is not monitored";
-            }
-
-            if (game.IsAvailable())
-            {
-                return null;
-            }
-
-            var releaseDate = game.GetReleaseDate();
-
-            return releaseDate.HasValue
-                ? $"it is not available yet (minimum availability {game.MinimumAvailability}, release date {releaseDate.Value:yyyy-MM-dd})"
-                : $"it is not available yet (minimum availability {game.MinimumAvailability}, no release date known)";
+            Execute(new GamesSearchCommand { GameIds = message.MovieIds, Trigger = message.Trigger });
         }
 
         public void Execute(MissingGamesSearchCommand message)
@@ -159,21 +106,22 @@ namespace NzbDrone.Core.IndexerSearch
         private async Task SearchForBulkGames(List<Game> games, bool userInvokedSearch)
         {
             // A user who pressed Search means now, not "unless we looked recently".
-            var searchable = userInvokedSearch ? games : games.Where(g => !_searchBackoff.ShouldSkip(g)).ToList();
-            var skipped = games.Count - searchable.Count;
+            var requestedCount = games.Count;
+            games = userInvokedSearch ? games : games.Where(g => !_searchBackoff.ShouldSkip(g)).ToList();
+            var skipped = requestedCount - games.Count;
 
             if (skipped > 0)
             {
-                _logger.ProgressInfo("Performing search for {0} games ({1} skipped, still backed off after finding nothing)", searchable.Count, skipped);
+                _logger.ProgressInfo("Performing search for {0} games ({1} skipped, still backed off after finding nothing)", games.Count, skipped);
             }
             else
             {
-                _logger.ProgressInfo("Performing search for {0} games", searchable.Count);
+                _logger.ProgressInfo("Performing search for {0} games", games.Count);
             }
 
             var downloadedCount = 0;
 
-            foreach (var gameId in searchable.GroupBy(e => e.Id).OrderBy(g => g.Min(m => m.LastSearchTime ?? DateTime.MinValue)))
+            foreach (var gameId in games.GroupBy(e => e.Id).OrderBy(g => g.Min(m => m.LastSearchTime ?? DateTime.MinValue)))
             {
                 List<DownloadDecision> decisions;
 
@@ -215,7 +163,7 @@ namespace NzbDrone.Core.IndexerSearch
                 downloadedCount += processDecisions.Grabbed.Count;
             }
 
-            _logger.ProgressInfo("Completed search for {0} games. {1} reports downloaded.", searchable.Count, downloadedCount);
+            _logger.ProgressInfo("Completed search for {0} games. {1} reports downloaded.", games.Count, downloadedCount);
         }
     }
 }
