@@ -163,7 +163,11 @@ def resolve(path, tree, m):
 
 
 def rewrite_section(sec, old_to, new_to, translate_body, m, three_way_blobs=False):
-    """Rewrite one file section's paths (and optionally its hunk bodies)."""
+    """Rewrite one file section's paths and, when asked, its hunk bodies.
+
+    translate_body is True for every line, or 'added' for only the lines the patch
+    adds: context and removed lines then keep upstream's names, which is what
+    matches where Gamarr's file still has them."""
     out = []
     in_hunks = False
     old_from, new_from = section_paths(sec)
@@ -192,7 +196,8 @@ def rewrite_section(sec, old_to, new_to, translate_body, m, three_way_blobs=Fals
                     hm = re.match(r'^(@@ [^@]* @@)(.*)$', line)
                     if hm:
                         line = hm.group(1) + tr(hm.group(2), m)
-            elif translate_body and line[:1] in (' ', '+', '-'):
+            elif line[:1] == '+' if translate_body == 'added' else \
+                    translate_body and line[:1] in (' ', '+', '-'):
                 line = line[0] + tr(line[1:], m)
         out.append(line)
     return '\n'.join(out)
@@ -295,9 +300,10 @@ def merge_locale(sec, tree, m):
 def analyse(remote, sha, tree, m, three_way=True):
     """Per-file verdicts plus the best translated patch.
 
-    File verdict: 'raw' (applies untouched), 'paths' (applies once paths are
-    mapped), 'tokens' (applies once identifiers are translated too), '3way'
-    (translated patch merges cleanly), 'json' (en.json merged by key), 'present' (already in the tree), 'missing'
+    File verdict: 'raw' (applies untouched and adds no upstream names), 'paths'
+    (the same once paths are mapped), 'tokens' (applies once identifiers are
+    translated too), '3way' (translated patch merges cleanly), 'json' (en.json
+    merged by key), 'present' (already in the tree), 'missing'
     / 'rewritten' (Gamarr has no such file / rewrote it), 'conflict' (drift).
     """
     text = commit_patch(sha)
@@ -334,14 +340,17 @@ def analyse(remote, sha, tree, m, three_way=True):
             rec['patch'] = None
             files.append(rec)
             continue
-        candidates = []
-        if how == 'same':
-            candidates.append(('raw', rewrite_section(sec, old_to, new_to, False, m)))
-        elif how == 'new':
-            candidates.append(('raw', sec))
+        # A patch can apply untouched and still add upstream's names: a new file has
+        # no context to clash with, so it always applies. Take it as is only when
+        # none of the lines it adds need translating.
+        untouched = rewrite_section(sec, old_to, new_to, False, m)
+        added = rewrite_section(sec, old_to, new_to, 'added', m)
+        translated = rewrite_section(sec, old_to, new_to, True, m)
+        if added == untouched:
+            plain = 'raw' if rec['to'] == upath else 'paths'
+            candidates = [(plain, untouched), ('tokens', translated)]
         else:
-            candidates.append(('paths', rewrite_section(sec, old_to, new_to, False, m)))
-        candidates.append(('tokens', rewrite_section(sec, old_to, new_to, True, m)))
+            candidates = [('tokens', translated), ('tokens', added)]
         verdict, chosen = None, None
         for name, p in candidates:
             if tree.applies(p):
@@ -354,17 +363,16 @@ def analyse(remote, sha, tree, m, three_way=True):
             elif merged is not None and ok and tree.applies(merged):
                 verdict, chosen = 'json', merged
         if verdict is None:
-            tp = candidates[-1][1]
-            if tree.applies(tp, reverse=True) or tree.applies(candidates[0][1], reverse=True):
+            tp = translated
+            if tree.applies(tp, reverse=True) or tree.applies(untouched, reverse=True):
                 verdict = 'present'
             elif three_way and how != 'new':
                 p3 = rewrite_section(sec, old_to, new_to, True, m, three_way_blobs=True)
                 if tree.applies(p3, three_way=True):
                     verdict, chosen = '3way', p3
                 else:
-                    raw3 = candidates[0][1]
-                    if tree.applies(raw3, three_way=True):
-                        verdict, chosen = '3way', raw3
+                    if tree.applies(added, three_way=True):
+                        verdict, chosen = '3way', added
             if verdict is None:
                 verdict = 'rewritten' if how == 'rewritten' else 'conflict'
                 chosen = tp
