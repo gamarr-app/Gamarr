@@ -156,8 +156,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport
                         }
                     }
 
-                    localGame.CustomFormats = _formatCalculator.ParseCustomFormat(localGame);
-                    localGame.CustomFormatScore = localGame.Game.QualityProfile?.CalculateCustomFormatScore(localGame.CustomFormats) ?? 0;
+                    _formatCalculator.UpdateGameCustomFormats(localGame);
 
                     decision = GetDecision(localGame, downloadClientItem);
                 }

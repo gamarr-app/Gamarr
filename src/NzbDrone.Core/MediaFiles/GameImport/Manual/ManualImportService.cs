@@ -184,8 +184,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
             // done here, before the custom formats and the size are consumed.
             _importDecisionMaker.InspectArchive(localGame);
 
-            localGame.CustomFormats = _formatCalculator.ParseCustomFormat(localGame);
-            localGame.CustomFormatScore = localGame.Game?.QualityProfile?.CalculateCustomFormatScore(localGame.CustomFormats) ?? 0;
+            _formatCalculator.UpdateGameCustomFormats(localGame);
 
             // Augment game file so imported files have all additional information an automatic import would
             localGame = _aggregationService.Augment(localGame, downloadClientItem);
@@ -566,8 +565,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                 localGame.IndexerFlags = (IndexerFlags)file.IndexerFlags;
                 localGame.FileGameInfo.GameVersion = finalVersion ?? localGame.FileGameInfo.GameVersion;
 
-                localGame.CustomFormats = _formatCalculator.ParseCustomFormat(localGame);
-                localGame.CustomFormatScore = localGame.Game.QualityProfile?.CalculateCustomFormatScore(localGame.CustomFormats) ?? 0;
+                _formatCalculator.UpdateGameCustomFormats(localGame);
 
                 // The user may override the quality, version and so on, but not
                 // the safety rules: manual import skips the decision engine, so
