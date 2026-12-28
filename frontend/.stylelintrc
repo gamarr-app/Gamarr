@@ -38,7 +38,7 @@
         ]
       }
     ],
-    "declaration-block-no-redundant-longhand-properties": true,
+    "declaration-block-no-redundant-longhand-properties": [true, { "ignoreShorthands": ["border"] }],
     "declaration-block-no-shorthand-property-overrides": true,
     "font-family-name-quotes": "always-unless-keyword",
     "function-calc-no-unspaced-operator": true,
