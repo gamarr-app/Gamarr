@@ -93,23 +93,11 @@ $fullColorGradient: rgba(244, 245, 246, 0.2);
   }
 
   &:global(.colorImpaired) {
-    background: repeating-linear-gradient(
-      45deg,
-      var(--colorImpairedGradientDark),
-      var(--colorImpairedGradientDark) 5px,
-      var(--colorImpairedGradient) 5px,
-      var(--colorImpairedGradient) 10px
-    );
+    background: repeating-linear-gradient(45deg, var(--colorImpairedGradientDark), var(--colorImpairedGradientDark) 5px, var(--colorImpairedGradient) 5px, var(--colorImpairedGradient) 10px);
   }
 
   &:global(.fullColor.colorImpaired) {
-    background: repeating-linear-gradient(
-      45deg,
-      $fullColorGradient,
-      $fullColorGradient 5px,
-      transparent 5px,
-      transparent 10px
-    );
+    background: repeating-linear-gradient(45deg, $fullColorGradient, $fullColorGradient 5px, transparent 5px, transparent 10px);
   }
 }
 
@@ -121,23 +109,11 @@ $fullColorGradient: rgba(244, 245, 246, 0.2);
   }
 
   &:global(.colorImpaired) {
-    background: repeating-linear-gradient(
-      90deg,
-      var(--colorImpairedGradientDark),
-      var(--colorImpairedGradientDark) 5px,
-      var(--colorImpairedGradient) 5px,
-      var(--colorImpairedGradient) 10px
-    );
+    background: repeating-linear-gradient(90deg, var(--colorImpairedGradientDark), var(--colorImpairedGradientDark) 5px, var(--colorImpairedGradient) 5px, var(--colorImpairedGradient) 10px);
   }
 
   &:global(.fullColor.colorImpaired) {
-    background: repeating-linear-gradient(
-      90deg,
-      $fullColorGradient,
-      $fullColorGradient 5px,
-      transparent 5px,
-      transparent 10px
-    );
+    background: repeating-linear-gradient(90deg, $fullColorGradient, $fullColorGradient 5px, transparent 5px, transparent 10px);
   }
 }
 
@@ -150,23 +126,11 @@ $fullColorGradient: rgba(244, 245, 246, 0.2);
 
   &:global(.colorImpaired) {
     border-left-color: #f53e3e !important;
-    background: repeating-linear-gradient(
-      90deg,
-      var(--colorImpairedGradientDark),
-      var(--colorImpairedGradientDark) 5px,
-      var(--colorImpairedGradient) 5px,
-      var(--colorImpairedGradient) 10px
-    );
+    background: repeating-linear-gradient(90deg, var(--colorImpairedGradientDark), var(--colorImpairedGradientDark) 5px, var(--colorImpairedGradient) 5px, var(--colorImpairedGradient) 10px);
   }
 
   &:global(.fullColor.colorImpaired) {
-    background: repeating-linear-gradient(
-      90deg,
-      $fullColorGradient,
-      $fullColorGradient 5px,
-      transparent 5px,
-      transparent 10px
-    );
+    background: repeating-linear-gradient(90deg, $fullColorGradient, $fullColorGradient 5px, transparent 5px, transparent 10px);
   }
 }
 
@@ -178,22 +142,10 @@ $fullColorGradient: rgba(244, 245, 246, 0.2);
   }
 
   &:global(.colorImpaired) {
-    background: repeating-linear-gradient(
-      90deg,
-      var(--colorImpairedGradientDark),
-      var(--colorImpairedGradientDark) 5px,
-      var(--colorImpairedGradient) 5px,
-      var(--colorImpairedGradient) 10px
-    );
+    background: repeating-linear-gradient(90deg, var(--colorImpairedGradientDark), var(--colorImpairedGradientDark) 5px, var(--colorImpairedGradient) 5px, var(--colorImpairedGradient) 10px);
   }
 
   &:global(.fullColor.colorImpaired) {
-    background: repeating-linear-gradient(
-      90deg,
-      $fullColorGradient,
-      $fullColorGradient 5px,
-      transparent 5px,
-      transparent 10px
-    );
+    background: repeating-linear-gradient(90deg, $fullColorGradient, $fullColorGradient 5px, transparent 5px, transparent 10px);
   }
 }
