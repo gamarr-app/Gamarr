@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
+using NzbDrone.Core.Games;
 
 namespace NzbDrone.Core.MediaFiles
 {
@@ -32,6 +34,29 @@ namespace NzbDrone.Core.MediaFiles
             return gameFiles.Any(f => f.Id != gameFile.Id &&
                                       f.RelativePath.IsNotNullOrWhiteSpace() &&
                                       Canonicalize(f.RelativePath).Equals(wanted, DiskProviderBase.PathStringComparison));
+        }
+
+        // The single guard against two files of one game sharing a destination,
+        // for every way a file gets there: import (move, copy, script, archive
+        // entry) and rename. The disk transfer refuses an existing target on its
+        // own, but an archive entry is extracted over whatever is there, and a
+        // tracked file whose bytes are gone from disk would otherwise be given a
+        // different file's name.
+        public static void EnsureFree(IDiskProvider diskProvider, IMediaFileService mediaFileService, GameFile gameFile, Game game, string sourcePath, string destinationFilePath, string destinationRelativePath)
+        {
+            // A rename that only changes case reaches the same file on a
+            // case-insensitive disk; it is the file itself, not a second one.
+            var isSameFile = sourcePath.PathEquals(destinationFilePath, StringComparison.InvariantCultureIgnoreCase);
+
+            if (!isSameFile && diskProvider.FileExists(destinationFilePath))
+            {
+                throw new DestinationAlreadyExistsException($"Destination {destinationFilePath} already exists.");
+            }
+
+            if (IsHeldByAnotherFile(mediaFileService.GetFilesByGame(game.Id), gameFile, destinationRelativePath))
+            {
+                throw new DestinationAlreadyExistsException($"Destination {destinationFilePath} already belongs to another file of {game.Title}.");
+            }
         }
 
         // PathEquals only accepts full paths and throws on any two relative

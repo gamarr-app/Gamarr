@@ -181,7 +181,7 @@ namespace NzbDrone.Core.MediaFiles
 
             var destinationRelativePath = game.Path.GetRelativePath(destinationFilePath);
 
-            EnsureDestinationFree(gameFile, game, gameFilePath, destinationFilePath, destinationRelativePath);
+            GameFileDestinations.EnsureFree(_diskProvider, _mediaFileService, gameFile, game, gameFilePath, destinationFilePath, destinationRelativePath);
 
             gameFile.RelativePath = destinationRelativePath;
 
@@ -231,29 +231,6 @@ namespace NzbDrone.Core.MediaFiles
             _mediaFileAttributeService.SetFilePermissions(destinationFilePath);
 
             return gameFile;
-        }
-
-        // The single guard against two files of one game sharing a destination,
-        // for every way a file gets there: import (move, copy, script, archive
-        // entry) and rename. The disk transfer refuses an existing target on its
-        // own, but an archive entry is extracted over whatever is there, and a
-        // tracked file whose bytes are gone from disk would otherwise be given a
-        // different file's name.
-        private void EnsureDestinationFree(GameFile gameFile, Game game, string sourcePath, string destinationFilePath, string destinationRelativePath)
-        {
-            // A rename that only changes case reaches the same file on a
-            // case-insensitive disk; it is the file itself, not a second one.
-            var isSameFile = sourcePath.PathEquals(destinationFilePath, StringComparison.InvariantCultureIgnoreCase);
-
-            if (!isSameFile && _diskProvider.FileExists(destinationFilePath))
-            {
-                throw new DestinationAlreadyExistsException($"Destination {destinationFilePath} already exists.");
-            }
-
-            if (GameFileDestinations.IsHeldByAnotherFile(_mediaFileService.GetFilesByGame(game.Id), gameFile, destinationRelativePath))
-            {
-                throw new DestinationAlreadyExistsException($"Destination {destinationFilePath} already belongs to another file of {game.Title}.");
-            }
         }
 
         private static bool IsWholeArchiveExtraction(LocalGame localGame)
