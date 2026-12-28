@@ -15,35 +15,6 @@ using Swashbuckle.AspNetCore.Annotations;
 
 namespace Gamarr.Api.V3.Games
 {
-    public class GamePlatformResource
-    {
-        public string Name { get; set; }
-        public string Abbreviation { get; set; }
-        public PlatformFamily Family { get; set; }
-    }
-
-    /// <summary>
-    /// Reference to a DLC with ID and name
-    /// </summary>
-    public class DlcReferenceResource
-    {
-        public int Id { get; set; }
-        public string Name { get; set; }
-    }
-
-    /// <summary>
-    /// Lightweight summary of a game for parent/DLC references
-    /// </summary>
-    public class GameSummaryResource
-    {
-        public int Id { get; set; }
-        public string Title { get; set; }
-        public int SteamAppId { get; set; }
-        public int IgdbId { get; set; }
-        public string TitleSlug { get; set; }
-        public List<MediaCover> Images { get; set; }
-    }
-
     public class GameResource : RestResource
     {
         public GameResource()
@@ -264,15 +235,7 @@ namespace Gamarr.Api.V3.Games
                 Runtime = model.GameMetadata.Value.Runtime,
                 CleanTitle = model.GameMetadata.Value.CleanTitle,
 
-                // Platformed entries share their source ids with their
-                // siblings (#150), so the slug carries the platform — details
-                // routing is slug-based and a duplicate slug would make every
-                // sibling but the first unreachable.
-                TitleSlug = (model.SteamAppId > 0 ? model.SteamAppId.ToString() :
-                             model.IgdbId > 0 ? model.IgdbId.ToString() :
-                             model.RawgId > 0 ? $"rawg-{model.RawgId}" :
-                             model.Id.ToString()) +
-                            (model.Platform != PlatformFamily.Unknown ? $"-{model.Platform.ToString().ToLowerInvariant()}" : string.Empty),
+                TitleSlug = model.ToTitleSlug(),
                 RootFolderPath = model.RootFolderPath,
                 Certification = model.GameMetadata.Value.Certification,
                 Website = model.GameMetadata.Value.Website,
@@ -296,12 +259,7 @@ namespace Gamarr.Api.V3.Games
                 GameEngine = model.GameMetadata.Value.GameEngine,
                 GameModes = model.GameMetadata.Value.GameModes ?? new List<string>(),
                 Themes = model.GameMetadata.Value.Themes ?? new List<string>(),
-                Platforms = model.GameMetadata.Value.Platforms?.Select(p => new GamePlatformResource
-                {
-                    Name = p.Name,
-                    Abbreviation = p.Abbreviation,
-                    Family = p.Family
-                }).ToList() ?? new List<GamePlatformResource>(),
+                Platforms = model.GameMetadata.Value.Platforms.ToResource(),
                 LastSearchTime = model.LastSearchTime,
 
                 // DLC properties
@@ -311,11 +269,7 @@ namespace Gamarr.Api.V3.Games
                 ParentGameIgdbId = model.GameMetadata.Value.ParentGameId,
                 IgdbDlcIds = model.GameMetadata.Value.IgdbDlcIds ?? new List<int>(),
                 SteamDlcIds = model.GameMetadata.Value.SteamDlcIds ?? new List<int>(),
-                DlcReferences = model.GameMetadata.Value.DlcReferences?.Select(d => new DlcReferenceResource
-                {
-                    Id = d.Id,
-                    Name = d.Name
-                }).ToList() ?? new List<DlcReferenceResource>(),
+                DlcReferences = model.GameMetadata.Value.DlcReferences.ToResource(),
                 DlcCount = (model.GameMetadata.Value.IgdbDlcIds?.Count ?? 0) + (model.GameMetadata.Value.SteamDlcIds?.Count ?? 0),
             };
         }
@@ -358,7 +312,7 @@ namespace Gamarr.Api.V3.Games
                     ParentGameId = resource.ParentGameIgdbId,
                     IgdbDlcIds = resource.IgdbDlcIds ?? new List<int>(),
                     SteamDlcIds = resource.SteamDlcIds ?? new List<int>(),
-                    DlcReferences = resource.DlcReferences?.Select(d => new DlcReference(d.Id, d.Name)).ToList() ?? new List<DlcReference>(),
+                    DlcReferences = resource.DlcReferences.ToModel(),
                 },
 
                 Path = resource.Path,
