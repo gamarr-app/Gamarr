@@ -93,24 +93,6 @@ namespace NzbDrone.Common.Extensions
             return childPath.Substring(parentPath.Length).Trim('\\', '/');
         }
 
-        /// <summary>
-        /// Like <see cref="GetRelativePath"/> but total: returns an empty string
-        /// when the child IS the parent or does not sit under it, instead of
-        /// throwing <see cref="NotParentException"/>. For callers that only use
-        /// the result as a cosmetic subfolder (recycle bin placement) or where
-        /// the child legitimately can be the parent (a flat library whose game
-        /// path is the root itself).
-        /// </summary>
-        public static string GetRelativePathOrEmpty(this string parentPath, string childPath)
-        {
-            if (parentPath.IsNullOrWhiteSpace() || childPath.IsNullOrWhiteSpace() || !parentPath.IsParentPath(childPath))
-            {
-                return string.Empty;
-            }
-
-            return parentPath.GetRelativePath(childPath);
-        }
-
         public static string GetParentPath(this string childPath)
         {
             var path = new OsPath(childPath).Directory;
@@ -137,37 +119,6 @@ namespace NzbDrone.Common.Extensions
             var osPath = new OsPath(path);
 
             return osPath == OsPath.Null ? null : osPath.PathWithoutTrailingSlash;
-        }
-
-        private static readonly Regex RepeatedUnixSeparatorRegex = new Regex(@"/{2,}", RegexOptions.Compiled);
-        private static readonly Regex RepeatedWindowsSeparatorRegex = new Regex(@"(?<separator>[\\/])[\\/]+", RegexOptions.Compiled);
-
-        /// <summary>
-        /// Collapses repeated separators and drops trailing ones, changing nothing else.
-        /// Unlike <see cref="GetCleanPath"/> it never converts one slash into the other: a
-        /// backslash is a legal character in a Unix file name, so converting it in a stored
-        /// path would point at a different folder.
-        /// </summary>
-        public static string CollapseSeparators(this string path)
-        {
-            if (path.IsNullOrWhiteSpace())
-            {
-                return path;
-            }
-
-            if (OsInfo.IsNotWindows && path.StartsWith('/'))
-            {
-                var unixPath = RepeatedUnixSeparatorRegex.Replace(path, "/");
-
-                return unixPath == "/" ? unixPath : unixPath.TrimEnd('/');
-            }
-
-            // The first two characters can be the start of a UNC path, where the repetition is meaningful.
-            var prefixLength = Math.Min(2, path.Length);
-            var windowsPath = RepeatedWindowsSeparatorRegex.Replace(path, "${separator}", -1, prefixLength);
-
-            // A drive root keeps its separator: "C:" alone means the current folder on that drive.
-            return windowsPath.Length <= 3 ? windowsPath : windowsPath.TrimEnd('\\', '/');
         }
 
         public static bool IsParentPath(this string parentPath, string childPath)
@@ -433,13 +384,6 @@ namespace NzbDrone.Common.Extensions
         public static string GetUpdateClientFolder(this IAppFolderInfo appFolderInfo)
         {
             return Path.Combine(GetUpdatePackageFolder(appFolderInfo), UPDATE_CLIENT_FOLDER_NAME);
-        }
-
-        // Every package has this next to the executable, whatever the platform or
-        // host, so a folder without it is not Gamarr's program folder.
-        public static string GetProgramFolderMarkerPath(this string programFolder)
-        {
-            return Path.Combine(programFolder, "Gamarr.Common.dll");
         }
 
         public static string GetUpdateClientExePath(this IAppFolderInfo appFolderInfo)
