@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using NLog;
 using NzbDrone.Common.Disk;
@@ -94,36 +93,8 @@ namespace NzbDrone.Core.MediaFiles.GameImport
                         continue;
                     }
 
-                    var gameFile = new GameFile();
-                    gameFile.DateAdded = DateTime.UtcNow;
-                    gameFile.GameId = localGame.Game.Id;
-                    gameFile.Path = localGame.Path.CleanFilePath();
-
-                    // For games, the path may be a folder - calculate size accordingly.
-                    // An archive-wrapped release is neither: Path is the archive, and
-                    // its compressed size would understate the file we actually import,
-                    // so take the uncompressed size the decision peek worked out.
-                    if (localGame.ArchiveInspection != null)
-                    {
-                        gameFile.Size = localGame.Size;
-                    }
-                    else if (_diskProvider.FolderExists(localGame.Path))
-                    {
-                        gameFile.Size = _diskProvider.GetFolderSize(localGame.Path);
-                    }
-                    else
-                    {
-                        gameFile.Size = _diskProvider.GetFileSize(localGame.Path);
-                    }
-
-                    gameFile.Quality = localGame.Quality;
-                    gameFile.Languages = localGame.Languages;
-                    gameFile.MediaInfo = localGame.MediaInfo;
-                    gameFile.Game = localGame.Game;
-                    gameFile.ReleaseGroup = localGame.ReleaseGroup;
-                    gameFile.GrabTitle = localGame.GrabTitle;
-                    gameFile.Edition = localGame.Edition;
-                    gameFile.GameVersion = localGame.GameVersion;
+                    var gameFile = localGame.ToGameFile();
+                    gameFile.Size = localGame.GetImportSize(_diskProvider);
 
                     if (downloadClientItem?.DownloadId.IsNotNullOrWhiteSpace() == true)
                     {
@@ -159,27 +130,15 @@ namespace NzbDrone.Core.MediaFiles.GameImport
                     if (newDownload)
                     {
                         gameFile.SceneName = localGame.SceneName;
-                        gameFile.OriginalFilePath = GetOriginalFilePath(downloadClientItem, localGame);
+                        gameFile.OriginalFilePath = ImportedGameFile.GetOriginalFilePath(downloadClientItem, localGame);
 
                         oldFiles = _gameFileUpgrader.UpgradeGameFile(gameFile, localGame, copyOnly).OldFiles;
 
-                        // The peek could only count the packed data of a file the
-                        // archive records no size for; what the extraction wrote is
-                        // the size, and the one every later upgrade compares on.
-                        if (localGame.ArchiveInspection is { IsSizeEstimate: true, ExtractedSize: > 0 })
-                        {
-                            gameFile.Size = localGame.ArchiveInspection.ExtractedSize;
-                        }
+                        ImportedGameFile.UseExtractedSize(gameFile, localGame);
                     }
                     else
                     {
-                        // An existing-file import can BE the game folder (a PC
-                        // release imports at folder granularity); GetRelativePath
-                        // throws NotParentException on equal paths, so name the
-                        // folder the same way the mover and the scanner do.
-                        gameFile.RelativePath = localGame.Game.Path.PathEquals(gameFile.Path)
-                            ? localGame.Game.GetFolderRelativePath()
-                            : localGame.Game.Path.GetRelativePath(gameFile.Path);
+                        gameFile.RelativePath = ImportedGameFile.GetExistingRelativePath(localGame.Game, gameFile.Path);
 
                         // Delete existing files from the DB mapped to this path
                         var previousFiles = _mediaFileService.GetFilesWithRelativePath(localGame.Game.Id, gameFile.RelativePath);
@@ -255,65 +214,6 @@ namespace NzbDrone.Core.MediaFiles.GameImport
                                             .Select(d => new ImportResult(d, d.Rejections.Select(r => r.Message).ToArray())));
 
             return importResults;
-        }
-
-        private string GetOriginalFilePath(DownloadClientItem downloadClientItem, LocalGame localGame)
-        {
-            var path = GetOriginalFilePathForUnit(downloadClientItem, localGame);
-
-            // Provenance for an archive-wrapped import: which entry of which
-            // archive this game file came out of. It rides OriginalFilePath
-            // rather than a new GameFile property because GameFile is
-            // Dapper-mapped and a new column would need a migration.
-            if (localGame.ArchiveInspection != null)
-            {
-                // Whole-archive mode has no single entry; "!*" records that the
-                // whole thing came out of the archive at this path.
-                var entryName = localGame.ArchiveInspection.ExtractWholeArchive
-                    ? "*"
-                    : localGame.ArchiveInspection.EntryName;
-
-                return $"{path}!{entryName}";
-            }
-
-            return path;
-        }
-
-        private string GetOriginalFilePathForUnit(DownloadClientItem downloadClientItem, LocalGame localGame)
-        {
-            var path = localGame.Path;
-
-            if (downloadClientItem != null && !downloadClientItem.OutputPath.IsEmpty)
-            {
-                var outputDirectory = downloadClientItem.OutputPath.Directory.ToString();
-
-                if (outputDirectory.IsParentPath(path))
-                {
-                    return outputDirectory.GetRelativePath(path);
-                }
-            }
-
-            var folderGameInfo = localGame.FolderGameInfo;
-
-            if (folderGameInfo != null)
-            {
-                var folderPath = path.GetAncestorPath(folderGameInfo.OriginalTitle);
-
-                if (folderPath != null)
-                {
-                    return folderPath.GetParentPath().GetRelativePath(path);
-                }
-            }
-
-            var parentPath = path.GetParentPath();
-            var grandparentPath = parentPath.GetParentPath();
-
-            if (grandparentPath != null)
-            {
-                return grandparentPath.GetRelativePath(path);
-            }
-
-            return Path.GetFileName(path);
         }
     }
 }
