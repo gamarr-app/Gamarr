@@ -25,6 +25,7 @@ import { usePopper } from 'react-popper';
 import Portal from 'Components/Portal';
 import usePrevious from 'Helpers/Hooks/usePrevious';
 import { InputChanged } from 'typings/inputs';
+import createPopperSizeModifier from 'Utilities/createPopperSizeModifier';
 import styles from './AutoSuggestInput.css';
 
 interface AutoSuggestInputProps<T> extends Omit<
@@ -92,7 +93,32 @@ function AutoSuggestInput<T = unknown>(props: AutoSuggestInputProps<T>) {
     null
   );
   const [popperElement, setPopperElement] = useState<HTMLElement | null>(null);
+  const updater = useRef<(() => void) | null>(null);
   const previousSuggestions = usePrevious(suggestions);
+
+  const handleComputeMaxHeight = useCallback(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (data: any) => {
+      const { top, bottom, width } = data.offsets.reference;
+
+      if (enforceMaxHeight) {
+        data.styles.maxHeight = maxHeight;
+      } else {
+        const windowHeight = window.innerHeight;
+
+        if (/^bottom/.test(data.placement)) {
+          data.styles.maxHeight = windowHeight - bottom;
+        } else {
+          data.styles.maxHeight = top;
+        }
+      }
+
+      data.styles.width = width;
+
+      return data;
+    },
+    [enforceMaxHeight, maxHeight]
+  );
 
   const popperModifiers = useMemo(
     () => [
@@ -102,48 +128,9 @@ function AutoSuggestInput<T = unknown>(props: AutoSuggestInputProps<T>) {
           padding: minHeight,
         },
       },
-      {
-        name: 'computeMaxHeight',
-        enabled: true,
-        phase: 'beforeWrite' as const,
-        requires: ['computeStyles'],
-        fn: ({
-          state,
-        }: {
-          state: {
-            rects: {
-              reference: {
-                x: number;
-                y: number;
-                width: number;
-                height: number;
-              };
-            };
-            placement: string;
-            styles: { popper: Record<string, string> };
-          };
-        }) => {
-          const reference = state.rects.reference;
-
-          if (enforceMaxHeight) {
-            state.styles.popper.maxHeight = `${maxHeight}px`;
-          } else {
-            const windowHeight = window.innerHeight;
-            const bottom = reference.y + reference.height;
-            const top = reference.y;
-
-            if (/^bottom/.test(state.placement)) {
-              state.styles.popper.maxHeight = `${windowHeight - bottom}px`;
-            } else {
-              state.styles.popper.maxHeight = `${top}px`;
-            }
-          }
-
-          state.styles.popper.width = `${reference.width}px`;
-        },
-      },
+      createPopperSizeModifier('computeMaxHeight', handleComputeMaxHeight),
     ],
-    [minHeight, maxHeight, enforceMaxHeight]
+    [minHeight, handleComputeMaxHeight]
   );
 
   const {
@@ -250,12 +237,11 @@ function AutoSuggestInput<T = unknown>(props: AutoSuggestInputProps<T>) {
     suggestionHighlighted: styles.suggestionHighlighted,
   };
 
-  const updateRef = useRef(update);
-  updateRef.current = update;
+  updater.current = update as (() => void) | null;
 
   useEffect(() => {
-    if (updateRef.current && suggestions !== previousSuggestions) {
-      updateRef.current();
+    if (updater.current && suggestions !== previousSuggestions) {
+      updater.current();
     }
   }, [suggestions, previousSuggestions]);
 

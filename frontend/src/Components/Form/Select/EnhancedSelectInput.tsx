@@ -25,6 +25,7 @@ import ArrayElement from 'typings/Helpers/ArrayElement';
 import { EnhancedSelectInputChanged, InputChanged } from 'typings/inputs';
 import { isMobile as isMobileUtil } from 'Utilities/browser';
 import * as keyCodes from 'Utilities/Constants/keyCodes';
+import createPopperSizeModifier from 'Utilities/createPopperSizeModifier';
 import translate from 'Utilities/String/translate';
 import TextInput from '../TextInput';
 import HintedSelectInputOption from './HintedSelectInputOption';
@@ -173,6 +174,7 @@ function EnhancedSelectInput<T extends EnhancedSelectInputValue<V>, V>(
     null
   );
   const [popperElement, setPopperElement] = useState<HTMLElement | null>(null);
+  const updater = useRef<(() => void) | null>(null);
   const buttonId = useId();
   const optionsId = useId();
   const [selectedIndex, setSelectedIndex] = useState(
@@ -198,22 +200,18 @@ function EnhancedSelectInput<T extends EnhancedSelectInputValue<V>, V>(
     return '';
   }, [value, values, isMultiSelect]);
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const handleComputeMaxHeight = useCallback((data: any) => {
+    const windowHeight = window.innerHeight;
+
+    data.styles.maxHeight = windowHeight - MINIMUM_DISTANCE_FROM_EDGE;
+
+    return data;
+  }, []);
+
   const popperModifiers = useMemo(
     () => [
-      {
-        name: 'computeMaxHeight',
-        enabled: true,
-        phase: 'beforeWrite' as const,
-        requires: ['computeStyles'],
-        fn: ({
-          state,
-        }: {
-          state: { styles: { popper: Record<string, string> } };
-        }) => {
-          const windowHeight = window.innerHeight;
-          state.styles.popper.maxHeight = `${windowHeight - MINIMUM_DISTANCE_FROM_EDGE}px`;
-        },
-      },
+      createPopperSizeModifier('computeMaxHeight', handleComputeMaxHeight),
       {
         name: 'preventOverflow',
         enabled: true,
@@ -222,7 +220,7 @@ function EnhancedSelectInput<T extends EnhancedSelectInputValue<V>, V>(
         },
       },
     ],
-    []
+    [handleComputeMaxHeight]
   );
 
   const {
@@ -436,12 +434,11 @@ function EnhancedSelectInput<T extends EnhancedSelectInputValue<V>, V>(
     [onChange]
   );
 
-  const updateRef = useRef(update);
-  updateRef.current = update;
+  updater.current = update as (() => void) | null;
 
   useEffect(() => {
-    if (updateRef.current && isOpen) {
-      updateRef.current();
+    if (updater.current && isOpen) {
+      updater.current();
     }
   }, [isOpen]);
 

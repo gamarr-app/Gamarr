@@ -52,6 +52,7 @@ function Menu({
     null
   );
   const [popperElement, setPopperElement] = useState<HTMLElement | null>(null);
+  const updater = useRef<(() => void) | null>(null);
   const menuButtonId = useId();
   const menuContentId = useId();
   const [maxHeight, setMaxHeight] = useState(0);
@@ -240,12 +241,11 @@ function Menu({
     }
   }, [enforceMaxHeight, updateMaxHeight]);
 
-  const updateRef = useRef(update);
-  updateRef.current = update;
+  updater.current = update as (() => void) | null;
 
   useEffect(() => {
-    if (updateRef.current && isMenuOpen) {
-      updateRef.current();
+    if (updater.current && isMenuOpen) {
+      updater.current();
     }
   }, [isMenuOpen]);
 

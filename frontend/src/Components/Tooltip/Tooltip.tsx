@@ -1,7 +1,6 @@
 import { Placement } from '@popperjs/core';
 import classNames from 'classnames';
 import React, {
-  ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -14,13 +13,14 @@ import { kinds, tooltipPositions } from 'Helpers/Props';
 import { Kind } from 'Helpers/Props/kinds';
 import dimensions from 'Styles/Variables/dimensions';
 import { isMobile as isMobileUtil } from 'Utilities/browser';
+import createPopperSizeModifier from 'Utilities/createPopperSizeModifier';
 import styles from './Tooltip.css';
 
 export interface TooltipProps {
   className?: string;
   bodyClassName?: string;
-  anchor: ReactNode;
-  tooltip: string | ReactNode;
+  anchor: React.ReactNode;
+  tooltip: string | React.ReactNode;
   kind?: Extract<Kind, keyof typeof styles>;
   position?: (typeof tooltipPositions.all)[number];
   canFlip?: boolean;
@@ -37,6 +37,7 @@ function Tooltip(props: TooltipProps) {
   } = props;
 
   const closeTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const updater = useRef<(() => void) | null>(null);
   const [referenceElement, setReferenceElement] = useState<HTMLElement | null>(
     null
   );
@@ -101,6 +102,31 @@ function Tooltip(props: TooltipProps) {
     return 450;
   }, []);
 
+  const computeMaxSize = useCallback(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (data: any) => {
+      const { top, right, bottom, left } = data.offsets.reference;
+
+      const windowWidth = window.innerWidth;
+      const windowHeight = window.innerHeight;
+
+      if (/^top/.test(data.placement)) {
+        data.styles.maxHeight = top - 20;
+      } else if (/^bottom/.test(data.placement)) {
+        data.styles.maxHeight = windowHeight - bottom - 20;
+      } else if (/^right/.test(data.placement)) {
+        data.styles.maxWidth = Math.min(maxWidth, windowWidth - right - 20);
+        data.styles.maxHeight = top - 20;
+      } else {
+        data.styles.maxWidth = Math.min(maxWidth, left - 20);
+        data.styles.maxHeight = top - 20;
+      }
+
+      return data;
+    },
+    [maxWidth]
+  );
+
   const popperModifiers = useMemo(
     () => [
       {
@@ -113,49 +139,7 @@ function Tooltip(props: TooltipProps) {
         name: 'eventListeners',
         enabled: false,
       },
-      {
-        name: 'computeMaxSize',
-        enabled: true,
-        phase: 'beforeWrite' as const,
-        requires: ['computeStyles'],
-        fn: ({
-          state,
-        }: {
-          state: {
-            rects: {
-              reference: {
-                x: number;
-                y: number;
-                width: number;
-                height: number;
-              };
-            };
-            placement: string;
-            styles: { popper: Record<string, string> };
-          };
-        }) => {
-          const ref = state.rects.reference;
-          const top = ref.y;
-          const right = ref.x + ref.width;
-          const bottom = ref.y + ref.height;
-          const left = ref.x;
-
-          const windowWidth = window.innerWidth;
-          const windowHeight = window.innerHeight;
-
-          if (/^top/.test(state.placement)) {
-            state.styles.popper.maxHeight = `${top - 20}px`;
-          } else if (/^bottom/.test(state.placement)) {
-            state.styles.popper.maxHeight = `${windowHeight - bottom - 20}px`;
-          } else if (/^right/.test(state.placement)) {
-            state.styles.popper.maxWidth = `${Math.min(maxWidth, windowWidth - right - 20)}px`;
-            state.styles.popper.maxHeight = `${top - 20}px`;
-          } else {
-            state.styles.popper.maxWidth = `${Math.min(maxWidth, left - 20)}px`;
-            state.styles.popper.maxHeight = `${top - 20}px`;
-          }
-        },
-      },
+      createPopperSizeModifier('computeMaxSize', computeMaxSize),
       {
         name: 'preventOverflow',
         options: {
@@ -167,7 +151,7 @@ function Tooltip(props: TooltipProps) {
         enabled: canFlip,
       },
     ],
-    [arrowElement, maxWidth, canFlip]
+    [arrowElement, computeMaxSize, canFlip]
   );
 
   const {
@@ -180,12 +164,11 @@ function Tooltip(props: TooltipProps) {
     modifiers: popperModifiers as any,
   });
 
-  const updateRef = useRef(update);
-  updateRef.current = update;
+  updater.current = update as (() => void) | null;
 
   useEffect(() => {
-    if (updateRef.current && isOpen) {
-      updateRef.current();
+    if (updater.current && isOpen) {
+      updater.current();
     }
   }, [isOpen]);
 
