@@ -295,6 +295,56 @@ namespace NzbDrone.Core.Test.Download.TrackedDownloads
         }
 
         [Test]
+        public void should_re_resolve_a_download_when_the_same_rawg_only_game_is_added()
+        {
+            var tracked = new Game { Id = 3, RawgId = 7 };
+            var added = new Game { Id = 4, RawgId = 7 };
+
+            var parsedGameInfo = new ParsedGameInfo
+            {
+                GameTitles = { "A Game" },
+                Year = 1998
+            };
+
+            Mocker.GetMock<IParsingService>()
+                  .Setup(s => s.Map(It.IsAny<ParsedGameInfo>(), It.IsAny<int>(), It.IsAny<int>(), null))
+                  .Returns(new RemoteGame { Game = tracked, ParsedGameInfo = parsedGameInfo });
+
+            Mocker.GetMock<IHistoryService>()
+                  .Setup(s => s.FindByDownloadId(It.IsAny<string>()))
+                  .Returns(new List<GameHistory>());
+
+            var client = new DownloadClientDefinition
+            {
+                Id = 1,
+                Protocol = DownloadProtocol.Torrent
+            };
+
+            var item = new DownloadClientItem
+            {
+                Title = "A Game 1998",
+                DownloadId = "12345",
+                DownloadClientInfo = new DownloadClientItemClientInfo
+                {
+                    Id = 1,
+                    Type = "Blackhole",
+                    Name = "Blackhole Client",
+                    Protocol = DownloadProtocol.Torrent
+                }
+            };
+
+            Subject.TrackDownload(client, item);
+
+            Mocker.GetMock<IParsingService>()
+                  .Setup(s => s.Map(It.IsAny<ParsedGameInfo>(), It.IsAny<int>(), It.IsAny<int>(), null))
+                  .Returns(new RemoteGame { Game = added, ParsedGameInfo = parsedGameInfo });
+
+            Subject.Handle(new GameAddedEvent(added));
+
+            Subject.GetTrackedDownloads().Single().RemoteGame.Game.Id.Should().Be(4);
+        }
+
+        [Test]
         public void should_retrack_as_downloading_when_grabbed_again_after_being_imported()
         {
             Mocker.GetMock<IHistoryService>()

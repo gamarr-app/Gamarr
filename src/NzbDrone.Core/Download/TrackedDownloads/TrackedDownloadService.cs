@@ -320,7 +320,7 @@ namespace NzbDrone.Core.Download.TrackedDownloads
             var cachedItems = _cache.Values
                 .Where(t =>
                     t.RemoteGame?.Game == null ||
-                    TrackedGameMatch.SharesStoreId(message.Game, t.RemoteGame.Game))
+                    GameIdentity.IsSame(message.Game, t.RemoteGame.Game))
                 .ToList();
 
             if (cachedItems.Any())
@@ -336,7 +336,7 @@ namespace NzbDrone.Core.Download.TrackedDownloads
             var cachedItems = _cache.Values
                 .Where(t =>
                     t.RemoteGame?.Game != null &&
-                    (t.RemoteGame.Game.Id == message.Game?.Id || TrackedGameMatch.SharesStoreId(message.Game, t.RemoteGame.Game)))
+                    (t.RemoteGame.Game.Id == message.Game?.Id || GameIdentity.IsSame(message.Game, t.RemoteGame.Game)))
                 .ToList();
 
             if (cachedItems.Any())
@@ -352,7 +352,7 @@ namespace NzbDrone.Core.Download.TrackedDownloads
             var cachedItems = _cache.Values
                 .Where(t =>
                     t.RemoteGame?.Game != null &&
-                    message.Games.Any(m => m.Id == t.RemoteGame.Game.Id || TrackedGameMatch.SharesStoreId(m, t.RemoteGame.Game)))
+                    message.Games.Any(m => m.Id == t.RemoteGame.Game.Id || GameIdentity.IsSame(m, t.RemoteGame.Game)))
                 .ToList();
 
             if (cachedItems.Any())
@@ -368,7 +368,7 @@ namespace NzbDrone.Core.Download.TrackedDownloads
             var cachedItems = _cache.Values
                 .Where(t =>
                     t.RemoteGame?.Game != null &&
-                    message.Games.Any(m => m.Id == t.RemoteGame.Game.Id || TrackedGameMatch.SharesStoreId(m, t.RemoteGame.Game)))
+                    message.Games.Any(m => m.Id == t.RemoteGame.Game.Id || GameIdentity.IsSame(m, t.RemoteGame.Game)))
                 .ToList();
 
             if (cachedItems.Any())
