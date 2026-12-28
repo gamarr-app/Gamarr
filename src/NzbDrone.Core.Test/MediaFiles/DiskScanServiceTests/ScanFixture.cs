@@ -1252,6 +1252,33 @@ namespace NzbDrone.Core.Test.MediaFiles.DiskScanServiceTests
         }
 
         [Test]
+        public void should_remove_a_surplus_folder_record_only_after_the_game_points_at_a_file()
+        {
+            GivenGameFolder();
+            GivenPlatform(PlatformFamily.NintendoSwitch);
+            GivenFilesWithSizes(("game.nsp", 1000));
+
+            _game.GameFileId = 1;
+
+            GivenExistingFiles(
+                new GameFile { Id = 1, GameId = _game.Id, RelativePath = "Game", Size = 1000 },
+                new GameFile { Id = 2, GameId = _game.Id, RelativePath = "game.nsp", Size = 1000 });
+
+            var pointerAtDelete = 0;
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Setup(s => s.Delete(It.IsAny<GameFile>(), It.IsAny<DeleteMediaFileReason>()))
+                  .Callback(() => pointerAtDelete = _game.GameFileId);
+
+            Subject.Scan(_game);
+
+            pointerAtDelete.Should().Be(2);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Delete(It.Is<GameFile>(f => f.Id == 1), DeleteMediaFileReason.NoLinkedEpisodes), Times.Once());
+        }
+
+        [Test]
         public void should_delete_per_file_record_whose_file_vanished()
         {
             GivenGameFolder();

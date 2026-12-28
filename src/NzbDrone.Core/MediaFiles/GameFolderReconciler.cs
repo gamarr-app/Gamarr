@@ -427,16 +427,17 @@ namespace NzbDrone.Core.MediaFiles
                 reconciled.Add(added ?? new GameFile { GameId = game.Id, RelativePath = file.RelativePath });
             }
 
+            EnsurePrimaryFile(game, reconciled, subfolderUnits);
+
             // A leftover folder record can only happen if a game somehow has
-            // more than one; it would otherwise sit there claiming the summed
-            // size of the whole folder.
+            // more than one record for its content; it would otherwise sit
+            // there claiming the summed size of the whole folder. Removed once
+            // the game points at a file, and from the database only.
             foreach (var leftover in folderRecords)
             {
                 _logger.Debug("Removing surplus folder-level GameFile record for {0}", game.Title);
-                _mediaFileService.Delete(leftover, DeleteMediaFileReason.ManualOverride);
+                _mediaFileService.Delete(leftover, DeleteMediaFileReason.NoLinkedEpisodes);
             }
-
-            EnsurePrimaryFile(game, reconciled, subfolderUnits);
 
             // Backports an earlier scan recorded as game files. Removed once the
             // game points at a real one, and from the database only.
