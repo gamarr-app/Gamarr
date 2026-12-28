@@ -162,9 +162,7 @@ namespace Gamarr.Api.V3.ImportLists
                     var game = x.First();
 
                     game.Lists = x.SelectMany(m => m.Lists).ToHashSet();
-                    game.IsExcluded = listExclusions.Any(e =>
-                        (game.IgdbId > 0 && e.IgdbId == game.IgdbId) ||
-                        (game.SteamAppId > 0 && e.SteamAppId == game.SteamAppId));
+                    game.IsExcluded = listExclusions.Any(e => e.Matches(game.IgdbId, game.SteamAppId));
                     game.IsExisting =
                         (game.IgdbId > 0 && existingIgdbIds.Contains(game.IgdbId)) ||
                         (game.SteamAppId > 0 && existingSteamAppIds.Contains(game.SteamAppId)) ||
