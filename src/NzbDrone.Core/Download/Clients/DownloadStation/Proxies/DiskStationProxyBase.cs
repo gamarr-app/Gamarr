@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Net;
 using System.Net.Http;
 using NLog;
@@ -54,32 +53,6 @@ namespace NzbDrone.Core.Download.Clients.DownloadStation.Proxies
             _sessionCache = cacheManager.GetCache<string>(typeof(DiskStationProxyBase), "sessions");
             _apiType = apiType;
             _apiName = apiName;
-        }
-
-        private bool TryReplaceSessionId(HttpRequestBuilder requestBuilder, DownloadStationSettings settings)
-        {
-            var inQuery = requestBuilder.QueryParams.Any(p => p.Key == "_sid");
-            var inForm = requestBuilder.FormData.Any(f => f.Name == "_sid");
-
-            if (!inQuery && !inForm)
-            {
-                return false;
-            }
-
-            var sid = _sessionCache.Get(GenerateSessionCacheKey(settings), () => AuthenticateClient(settings), TimeSpan.FromHours(6));
-
-            if (inQuery)
-            {
-                requestBuilder.AddQueryParam("_sid", sid, true);
-            }
-
-            if (inForm)
-            {
-                requestBuilder.FormData.RemoveAll(f => f.Name == "_sid");
-                requestBuilder.AddFormParameter("_sid", sid);
-            }
-
-            return true;
         }
 
         private string GenerateSessionCacheKey(DownloadStationSettings settings)
@@ -175,7 +148,7 @@ namespace NzbDrone.Core.Download.Clients.DownloadStation.Proxies
                         // another login, or the DSM restarted. Sign in again and
                         // repeat the call once, instead of failing the poll and
                         // putting the client into backoff for a routine expiry.
-                        if (!isSessionRetry && TryReplaceSessionId(requestBuilder, settings))
+                        if (!isSessionRetry && DiskStationSessionId.TryReplace(requestBuilder, () => _sessionCache.Get(GenerateSessionCacheKey(settings), () => AuthenticateClient(settings), TimeSpan.FromHours(6))))
                         {
                             _logger.Debug("{0}, signing in again and retrying", msg);
                             return ProcessRequest<T>(requestBuilder, operation, api, settings, true);
