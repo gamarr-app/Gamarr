@@ -68,7 +68,43 @@ namespace NzbDrone.Core.MediaFiles
                 throw new NzbDroneClientException(HttpStatusCode.Conflict, "Game's root folder ({0}) is empty. Rescan will not update games as a failsafe.", rootFolder);
             }
 
-            GameFileDiskDeletion.Recycle(_diskProvider, _recycleBinProvider, _mediaFileService, game, gameFile, _logger);
+            // Handle folder-based GameFiles (the game folder itself IS the file)
+            if (gameFile.IsFolder(game))
+            {
+                GameFolderDeletion.Recycle(_diskProvider, _recycleBinProvider, _mediaFileService, game, gameFile, _logger);
+            }
+            else
+            {
+                var fullPath = gameFile.GetPath(game);
+
+                if (!_diskProvider.FolderExists(game.Path))
+                {
+                    _logger.Warn("Game folder doesn't exist, removing the database entry only: {0}", game.Path);
+                }
+                else
+                {
+                    RecycledPathKind recycled;
+
+                    try
+                    {
+                        recycled = GameFileRecycler.Recycle(_diskProvider, _recycleBinProvider, _diskProvider.GetParentFolder(game.Path), fullPath, out _);
+                    }
+                    catch (Exception e)
+                    {
+                        _logger.Log(DiskErrors.IsEnvironmental(e) ? LogLevel.Warn : LogLevel.Error, e, "Unable to delete game file");
+                        throw new NzbDroneClientException(HttpStatusCode.Conflict, "Unable to delete game file: {0}", e.Message);
+                    }
+
+                    if (recycled == RecycledPathKind.Missing)
+                    {
+                        _logger.Warn("Game file no longer exists on disk, removing the database entry only: {0}", fullPath);
+                    }
+                    else
+                    {
+                        _logger.Info("Deleted game {0}: {1}", recycled == RecycledPathKind.Folder ? "folder" : "file", fullPath);
+                    }
+                }
+            }
 
             // Delete the game file from the database to clean it up even if the file was already deleted
             _mediaFileService.Delete(gameFile, DeleteMediaFileReason.Manual);
