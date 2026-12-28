@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using NLog;
 using NzbDrone.Common.Disk;
@@ -42,31 +41,6 @@ namespace NzbDrone.Core.MediaFiles
             _logger = logger;
         }
 
-        private string GetRecycleBinForPath(string path)
-        {
-            if (!_configService.RecycleBinEnabled)
-            {
-                return null;
-            }
-
-            var recyclingBin = _configService.RecycleBin;
-
-            if (recyclingBin.IsNotNullOrWhiteSpace())
-            {
-                return recyclingBin;
-            }
-
-            // Derive a .recycle folder from the file's root folder
-            var rootFolderPath = _rootFolderService.GetBestRootFolderPath(path);
-
-            if (rootFolderPath.IsNotNullOrWhiteSpace())
-            {
-                return Path.Combine(rootFolderPath, ".recycle");
-            }
-
-            return null;
-        }
-
         public void DeleteFolder(string path)
         {
             _logger.Info("Attempting to send '{0}' to recycling bin", path);
@@ -77,7 +51,7 @@ namespace NzbDrone.Core.MediaFiles
                 return;
             }
 
-            var recyclingBin = GetRecycleBinForPath(path);
+            var recyclingBin = RecycleBinLocations.ForPath(_configService, _rootFolderService, path);
 
             if (string.IsNullOrWhiteSpace(recyclingBin))
             {
@@ -87,32 +61,9 @@ namespace NzbDrone.Core.MediaFiles
             }
             else
             {
-                if (!_diskProvider.FolderExists(recyclingBin))
-                {
-                    try
-                    {
-                        _diskProvider.CreateFolder(recyclingBin);
-                    }
-                    catch (IOException e)
-                    {
-                        _logger.Error(e, "Unable to create the recycling bin folder '{0}'", recyclingBin);
-                        throw new RecycleBinException($"Unable to create the recycling bin folder '{recyclingBin}'", e);
-                    }
-                }
+                RecycleBinLocations.EnsureExists(_diskProvider, recyclingBin, _logger);
 
-                var folderName = new DirectoryInfo(path).Name;
-                var destination = Path.Combine(recyclingBin, folderName);
-
-                // Never merge into an earlier recycle of the same folder:
-                // TransferFolder overwrites same-named files, so a second
-                // replacement of one game would destroy the copy the first one
-                // kept (#275). Same suffix scheme DeleteFile uses.
-                var index = 1;
-                while (_diskProvider.FolderExists(destination) || _diskProvider.FileExists(destination))
-                {
-                    index++;
-                    destination = Path.Combine(recyclingBin, folderName + "_" + index);
-                }
+                var destination = RecycleBinLocations.GetFreeFolderDestination(_diskProvider, recyclingBin, new DirectoryInfo(path).Name);
 
                 _logger.Debug("Moving '{0}' to '{1}'", path, destination);
                 _diskTransferService.TransferFolder(path, destination, TransferMode.Move);
@@ -131,7 +82,7 @@ namespace NzbDrone.Core.MediaFiles
         public string DeleteFile(string path, string subfolder = "")
         {
             _logger.Debug("Attempting to send '{0}' to recycling bin", path);
-            var recyclingBin = GetRecycleBinForPath(path);
+            var recyclingBin = RecycleBinLocations.ForPath(_configService, _rootFolderService, path);
 
             if (string.IsNullOrWhiteSpace(recyclingBin))
             {
@@ -197,35 +148,9 @@ namespace NzbDrone.Core.MediaFiles
             }
         }
 
-        private List<string> GetAllRecycleBinPaths()
-        {
-            var paths = new List<string>();
-
-            if (!_configService.RecycleBinEnabled)
-            {
-                return paths;
-            }
-
-            var globalBin = _configService.RecycleBin;
-
-            if (globalBin.IsNotNullOrWhiteSpace())
-            {
-                paths.Add(globalBin);
-            }
-            else
-            {
-                foreach (var rootFolder in _rootFolderService.All())
-                {
-                    paths.Add(Path.Combine(rootFolder.Path, ".recycle"));
-                }
-            }
-
-            return paths;
-        }
-
         public void Empty()
         {
-            var recycleBinPaths = GetAllRecycleBinPaths();
+            var recycleBinPaths = RecycleBinLocations.All(_configService, _rootFolderService);
 
             if (recycleBinPaths.Count == 0)
             {
@@ -258,7 +183,7 @@ namespace NzbDrone.Core.MediaFiles
 
         public void Cleanup()
         {
-            var recycleBinPaths = GetAllRecycleBinPaths();
+            var recycleBinPaths = RecycleBinLocations.All(_configService, _rootFolderService);
 
             if (recycleBinPaths.Count == 0)
             {
@@ -297,6 +222,7 @@ namespace NzbDrone.Core.MediaFiles
                     }
                     catch (UnauthorizedAccessException ex)
                     {
+                        // Handle and log permissions errors, move to next file
                         _logger.Error(ex.Message);
                         continue;
                     }
