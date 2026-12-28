@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using NLog;
 using NzbDrone.Common.Extensions;
-using NzbDrone.Common.Instrumentation;
 using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Common.Serializer;
 using NzbDrone.Core.CustomFormats;
@@ -12,7 +11,6 @@ using NzbDrone.Core.Download.Aggregation;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.IndexerSearch.Definitions;
-using NzbDrone.Core.Profiles.Qualities;
 using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
 
@@ -30,24 +28,21 @@ namespace NzbDrone.Core.DecisionEngine
         private readonly IParsingService _parsingService;
         private readonly ICustomFormatCalculationService _formatCalculator;
         private readonly IRemoteGameAggregationService _aggregationService;
-        private readonly IGameComponentService _componentService;
-        private readonly IQualityProfileService _qualityProfileService;
+        private readonly IDlcSlotProfileService _dlcSlotProfiles;
         private readonly Logger _logger;
 
         public DownloadDecisionMaker(IEnumerable<IDownloadDecisionEngineSpecification> specifications,
                                      IParsingService parsingService,
                                      ICustomFormatCalculationService formatCalculator,
                                      IRemoteGameAggregationService aggregationService,
-                                     IGameComponentService componentService,
-                                     IQualityProfileService qualityProfileService,
+                                     IDlcSlotProfileService dlcSlotProfiles,
                                      Logger logger)
         {
             _specifications = specifications;
             _parsingService = parsingService;
             _formatCalculator = formatCalculator;
             _aggregationService = aggregationService;
-            _componentService = componentService;
-            _qualityProfileService = qualityProfileService;
+            _dlcSlotProfiles = dlcSlotProfiles;
             _logger = logger;
         }
 
@@ -105,7 +100,7 @@ namespace NzbDrone.Core.DecisionEngine
                         }
                         else
                         {
-                            ApplyComponentQualityProfile(remoteGame, componentCache);
+                            _dlcSlotProfiles.Apply(remoteGame, componentCache);
 
                             _aggregationService.Augment(remoteGame);
 
@@ -179,43 +174,6 @@ namespace NzbDrone.Core.DecisionEngine
 
                     yield return decision;
                 }
-            }
-        }
-
-        // A DLC release matched to a slot with its own quality profile is
-        // judged against that profile instead of the game's (#149). Updates
-        // aren't slot-stable (a new version has no existing slot), so they
-        // keep the game profile.
-        private void ApplyComponentQualityProfile(RemoteGame remoteGame, Dictionary<int, List<GameComponent>> cache)
-        {
-            var contentType = remoteGame.ParsedGameInfo?.ContentType ?? ReleaseContentType.Unknown;
-
-            if (!contentType.OccupiesDlcSlot())
-            {
-                return;
-            }
-
-            if (!cache.TryGetValue(remoteGame.Game.Id, out var slots))
-            {
-                slots = _componentService.GetByGame(remoteGame.Game.Id);
-                cache[remoteGame.Game.Id] = slots;
-            }
-
-            var slot = slots.FirstOrDefault(c => c.ComponentType == GameComponentType.Dlc &&
-                                                 c.QualityProfileId > 0 &&
-                                                 GameComponentMatcher.RemoteGameMatchesDlcSlot(remoteGame, c));
-
-            if (slot == null)
-            {
-                return;
-            }
-
-            var profile = _qualityProfileService.Get(slot.QualityProfileId);
-
-            if (profile != null)
-            {
-                _logger.Debug("Using quality profile '{0}' from DLC slot '{1}' for {2}", profile.Name, slot.Title, CleanseLogMessage.SanitizeLogParam(remoteGame.Release.Title));
-                remoteGame.ComponentQualityProfile = profile;
             }
         }
 
