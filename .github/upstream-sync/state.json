@@ -2,8 +2,8 @@
   "radarr": {
     "remote": "https://github.com/Radarr/Radarr.git",
     "branch": "develop",
-    "last_sha": "98b302f63084d85de0adc80bb357d0a366bbe87c",
-    "last_sha_note": "As of 2026-12-21: ported Retry-After exact back-off (c19675ac, plus a fix: its overload made connection failures escalate), Deluge reconnect test (357e9ae6), agenda release-type filter (517efb81), Moldavian as Romanian (6aaf5d38), Discover keeps added games (486b2c3a). Already present: 38d98ae8 system directories, 6d433f10 Nynorsk, e382daf2 modal keys, 141086f3 Slack log cleanse, Deluge reconnect fix. N/A: 3a2510c9 (no ffprobe, stub VideoFileInfoReader), 83f439cb (no OIDC), 090704da (no OIDC; Bcl.Cryptography not in the Gamarr graph), 27724693 (Encore/Redux are part of game titles, not editions), cae7af02/TMDb (no TMDb lists), 29ac74d4 (azure-pipelines/Selenium), c7c11aaf/68dd818a/05ed2425 (version bumps), 9353e56f (different update provider), translations, API docs."
+    "last_sha": "214e453efb4a88e269bf61332b511b98c760efba",
+    "last_sha_note": "As of 2026-12-28: ported duplicate extra file rows (720d80b2), import list sync test (ee75df35), unparseable release test (99c855c3; the null check was already here). Already present: 50e853c1 (Turkish locale parsing, via Sonarr d3eee354), baf66172 (en.json path). N/A: ca22e537/214e453e (our search worker is self-contained and index.ts sets the public path from urlBase, so it never fetches a chunk from the wrong base), 0f2e1530 (collection games carry only a year, no release date to sort by), 6865a275 (Wikidata ID comes from Radarr's movie metadata service; ours has no such field), 4de08363/6dbf7a77/a943581e (no OIDC), 11f91569 (translations), e4072a15 (API docs), 16522751 (version bump)."
   },
   "sonarr": {
     "remote": "https://github.com/Sonarr/Sonarr.git",
