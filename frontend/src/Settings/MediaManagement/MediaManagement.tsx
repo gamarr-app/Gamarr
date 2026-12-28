@@ -30,6 +30,7 @@ import translate from 'Utilities/String/translate';
 import Naming from './Naming/Naming';
 import PlatformRootFolders from './PlatformRootFolders/PlatformRootFolders';
 import AddRootFolder from './RootFolder/AddRootFolder';
+import UpdateRetentionSettings from './UpdateRetentionSettings';
 import VirusScanningSettings from './VirusScanningSettings';
 import styles from './MediaManagement.css';
 
@@ -204,40 +205,10 @@ function MediaManagement() {
                 />
               </FormGroup>
 
-              <FormGroup
-                advancedSettings={showAdvancedSettings}
-                isAdvanced={true}
-                size={sizes.MEDIUM}
-              >
-                <FormLabel>{translate('UpdateRetentionCount')}</FormLabel>
-
-                <FormInputGroup
-                  type={inputTypes.NUMBER}
-                  name="updateRetentionCount"
-                  min={0}
-                  helpText={translate('UpdateRetentionCountHelpText')}
-                  onChange={handleInputChange}
-                  {...settings.updateRetentionCount}
-                />
-              </FormGroup>
-
-              <FormGroup
-                advancedSettings={showAdvancedSettings}
-                isAdvanced={true}
-                size={sizes.MEDIUM}
-              >
-                <FormLabel>
-                  {translate('UpdateRetentionKeepOnePerMajor')}
-                </FormLabel>
-
-                <FormInputGroup
-                  type={inputTypes.CHECK}
-                  name="updateRetentionKeepOnePerMajor"
-                  helpText={translate('UpdateRetentionKeepOnePerMajorHelpText')}
-                  onChange={handleInputChange}
-                  {...settings.updateRetentionKeepOnePerMajor}
-                />
-              </FormGroup>
+              <UpdateRetentionSettings
+                settings={settings}
+                onInputChange={handleInputChange}
+              />
             </FieldSet>
 
             <FieldSet legend={translate('Importing')}>
