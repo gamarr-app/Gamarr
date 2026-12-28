@@ -207,44 +207,7 @@ namespace NzbDrone.Core.ImportLists
 
         private List<ImportListGame> MapGameReports(IEnumerable<ImportListGame> reports, string listName)
         {
-            var mappedGames = new List<GameMetadata>();
-
-            foreach (var report in reports)
-            {
-                GameMetadata mapped = null;
-
-                // If we have a SteamAppId, use that for lookup first
-                if (report.SteamAppId > 0)
-                {
-                    _logger.Debug("Looking up game by SteamAppId: {0}", report.SteamAppId);
-                    mapped = _gameInfoService.GetGameBySteamAppId(report.SteamAppId);
-                }
-
-                // Fall back to IGDB lookup by title/id if no SteamAppId or Steam lookup failed
-                if (mapped == null && (report.IgdbId > 0 || !string.IsNullOrWhiteSpace(report.Title)))
-                {
-                    mapped = _gameSearch.MapGameToIgdbGame(new GameMetadata { Title = report.Title, IgdbId = report.IgdbId, Year = report.Year });
-                }
-
-                // A lookup miss can hand back the bare report shell unchanged
-                // (metadata source proxies fall back to "return the input
-                // as-is" when nothing is found upstream), which leaves Title
-                // unset. That can't be inserted (GameMetadata.Title is NOT
-                // NULL) and must not take the rest of the list's batch down
-                // with it.
-                if (mapped != null && string.IsNullOrWhiteSpace(mapped.Title))
-                {
-                    _logger.Warn("Skipping report with no resolvable title from Import List {0} (IgdbId: {1}, SteamAppId: {2}, Year: {3})", listName, report.IgdbId, report.SteamAppId, report.Year);
-                    continue;
-                }
-
-                if (mapped != null)
-                {
-                    mappedGames.Add(mapped);
-                }
-            }
-
-            mappedGames = mappedGames
+            var mappedGames = reports.Select(m => ImportListReportLookup.Resolve(m, _gameInfoService, _gameSearch, _logger, listName))
                 .Where(x => x != null)
                 .DistinctBy(x => x.SteamAppId > 0 ? $"steam:{x.SteamAppId}" : $"igdb:{x.IgdbId}")
                 .ToList();
