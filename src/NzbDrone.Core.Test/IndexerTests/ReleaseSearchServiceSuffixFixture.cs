@@ -1,21 +1,12 @@
-using System.Text.RegularExpressions;
 using FluentAssertions;
 using NUnit.Framework;
+using NzbDrone.Core.IndexerSearch;
 
 namespace NzbDrone.Core.Test.IndexerTests
 {
     [TestFixture]
     public class ReleaseSearchServiceSuffixFixture
     {
-        private static readonly Regex UpdateSuffixRegex = new Regex(
-            @"\s+-\s+(?:(?:v\d|patch|update|hotfix|build)\b.*|(?:\w+\s+)*update)$",
-            RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
-        private string StripUpdateSuffix(string title)
-        {
-            return UpdateSuffixRegex.Replace(title, string.Empty);
-        }
-
         [TestCase("Cyberpunk 2077 - v1.2.3", "Cyberpunk 2077")]
         [TestCase("Elden Ring - Patch 1.5.0", "Elden Ring")]
         [TestCase("Hollow Knight - Update 2", "Hollow Knight")]
@@ -25,7 +16,7 @@ namespace NzbDrone.Core.Test.IndexerTests
         [TestCase("Terraria - v2 Final", "Terraria")]
         public void should_strip_update_suffix(string input, string expected)
         {
-            StripUpdateSuffix(input).Should().Be(expected);
+            SearchTitles.WithoutUpdateSuffix(input).Should().Be(expected);
         }
 
         [TestCase("Game Title", "Game Title")]
@@ -33,7 +24,7 @@ namespace NzbDrone.Core.Test.IndexerTests
         [TestCase("Game Title - Deluxe Edition", "Game Title - Deluxe Edition")]
         public void should_not_strip_non_update_suffix(string input, string expected)
         {
-            StripUpdateSuffix(input).Should().Be(expected);
+            SearchTitles.WithoutUpdateSuffix(input).Should().Be(expected);
         }
     }
 }

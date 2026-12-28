@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using NLog;
 using NzbDrone.Common.Extensions;
@@ -81,16 +80,7 @@ namespace NzbDrone.Core.IndexerSearch
 
             if (component.ComponentType == GameComponentType.Dlc)
             {
-                // Indexer queries for a DLC need the DLC name: releases are named
-                // "<Game> <DLC name> DLC-GRP", so "<game title> <dlc name>" finds
-                // them where the bare game title drowns them in base-game results.
-                var dlcTitle = GetComponentSearchTitle(component);
-
-                searchSpec.SceneTitles = searchSpec.SceneTitles
-                    .Select(t => $"{t} {dlcTitle}")
-                    .Concat(new[] { dlcTitle })
-                    .Distinct(StringComparer.InvariantCultureIgnoreCase)
-                    .ToList();
+                searchSpec.SceneTitles = SearchTitles.ForDlc(searchSpec.SceneTitles, component);
             }
 
             // Update slots need no query scoping: update releases carry the base
@@ -108,27 +98,6 @@ namespace NzbDrone.Core.IndexerSearch
 
             return result;
         }
-
-        // Imported DLC slots are titled by their release folder
-        // ("Hades.The.Blood.Price.DLC-FAKE"); parse that back into words for a
-        // usable query. Metadata (igdb:) slots already have a clean name.
-        private static string GetComponentSearchTitle(GameComponent component)
-        {
-            if (!component.Key.StartsWith("import:"))
-            {
-                return component.Title;
-            }
-
-            var parsed = Parser.Parser.ParseGameTitle(component.Title);
-
-            return parsed?.GameTitle ?? component.Title.Replace('.', ' ');
-        }
-
-        // Matches common update/patch suffixes appended by metadata sources (e.g. RAWG)
-        // Examples: "- Thank You Update", "- Patch 1.5.0", "- v1.2.3", "- Update 2", "- Hotfix"
-        private static readonly Regex UpdateSuffixRegex = new Regex(
-            @"\s+-\s+(?:(?:v\d|patch|update|hotfix|build)\b.*|(?:\w+\s+)*update)$",
-            RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private TSpec Get<TSpec>(Game game, bool userInvokedSearch, bool interactiveSearch)
             where TSpec : SearchCriteriaBase, new()
@@ -158,7 +127,7 @@ namespace NzbDrone.Core.IndexerSearch
             // Add base titles with update/patch suffixes stripped (indexers rarely include these)
             var baseTitles = queryTranslations
                 .Where(t => t.IsNotNullOrWhiteSpace())
-                .Select(t => UpdateSuffixRegex.Replace(t, string.Empty))
+                .Select(SearchTitles.WithoutUpdateSuffix)
                 .Where(t => t.IsNotNullOrWhiteSpace())
                 .ToList();
             queryTranslations.AddRange(baseTitles);
