@@ -483,40 +483,72 @@ namespace NzbDrone.Core.Test.MediaFiles.DiskScanServiceTests
         }
 
         [Test]
-        public void should_migrate_file_based_to_folder_based()
+        public void should_turn_a_file_record_into_the_folder_record_in_place()
         {
             GivenGameFolder();
+            GivenPlatform(PlatformFamily.PC);
+            GivenFilesWithSizes(("setup.exe", 100000L));
 
-            GivenFiles(new List<string>
-                       {
-                           Path.Combine(_game.Path, "file1.iso").AsOsAgnostic(),
-                       });
-
-            // Existing file-based GameFile (has non-empty RelativePath). The
-            // legacy file is still on disk, so it goes through migration
-            // (ManualOverride) rather than missing-from-disk cleanup.
-            var existingFile = new GameFile { Id = 1, GameId = _game.Id, RelativePath = "old_file.exe" };
-            Mocker.GetMock<IMediaFileService>()
-                  .Setup(s => s.GetFilesByGame(_game.Id))
-                  .Returns(new List<GameFile> { existingFile });
-
-            Mocker.GetMock<IDiskProvider>()
-                  .Setup(s => s.FileExists(Path.Combine(_game.Path, "old_file.exe")))
-                  .Returns(true);
-
-            Mocker.GetMock<IDiskProvider>()
-                  .Setup(s => s.GetFolderSize(_game.Path))
-                  .Returns(100000L);
+            var existingFile = new GameFile { Id = 1, GameId = _game.Id, RelativePath = "setup.exe", Size = 100000L };
+            GivenExistingFiles(existingFile);
 
             Subject.Scan(_game);
 
-            // Should delete old file-based record
             Mocker.GetMock<IMediaFileService>()
-                  .Verify(v => v.Delete(existingFile, DeleteMediaFileReason.ManualOverride), Times.Once());
+                  .Verify(v => v.Update(It.Is<GameFile>(f => f.Id == 1 && f.RelativePath == "Game")), Times.Once());
 
-            // Should create new folder-based record
+            // A delete would unmonitor the game, record it in history and notify.
             Mocker.GetMock<IMediaFileService>()
-                  .Verify(v => v.Add(It.Is<GameFile>(gf => gf.RelativePath == "Game")), Times.Once());
+                  .Verify(v => v.Delete(It.IsAny<GameFile>(), It.IsAny<DeleteMediaFileReason>()), Times.Never());
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.IsAny<GameFile>()), Times.Never());
+        }
+
+        [Test]
+        public void should_keep_the_update_and_dlc_records_when_a_pc_game_gets_its_folder_record()
+        {
+            GivenGameFolder();
+            GivenPlatform(PlatformFamily.PC);
+            GivenFilesWithSizes(
+                ("setup.exe", 2000L),
+                ("patch.exe", 50L),
+                ("DLC/extra.exe", 100L));
+            GivenComponents((7, NzbDrone.Core.Games.Components.GameComponentType.Update));
+
+            _game.GameFileId = 1;
+
+            GivenExistingFiles(
+                new GameFile { Id = 1, GameId = _game.Id, RelativePath = "setup.exe", Size = 2000 },
+                new GameFile { Id = 2, GameId = _game.Id, RelativePath = "patch.exe", Size = 50, ComponentId = 7 },
+                new GameFile { Id = 3, GameId = _game.Id, RelativePath = "DLC/extra.exe", Size = 100 });
+
+            Subject.Scan(_game);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Update(It.Is<GameFile>(f => f.Id == 1 && f.RelativePath == "Game")), Times.Once());
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Delete(It.IsAny<GameFile>(), It.IsAny<DeleteMediaFileReason>()), Times.Never());
+        }
+
+        [Test]
+        public void should_add_a_folder_record_for_a_pc_game_that_only_has_dlc_records()
+        {
+            GivenGameFolder();
+            GivenPlatform(PlatformFamily.PC);
+            GivenFilesWithSizes(("DLC/extra.exe", 100L));
+
+            GivenExistingFiles(
+                new GameFile { Id = 3, GameId = _game.Id, RelativePath = "DLC/extra.exe", Size = 100, ReleaseGroup = "DLCGRP" });
+
+            Subject.Scan(_game);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.Is<GameFile>(f => f.RelativePath == "Game" && f.ReleaseGroup == null)), Times.Once());
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Delete(It.IsAny<GameFile>(), It.IsAny<DeleteMediaFileReason>()), Times.Never());
         }
 
         [Test]

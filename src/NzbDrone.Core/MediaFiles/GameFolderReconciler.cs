@@ -176,34 +176,21 @@ namespace NzbDrone.Core.MediaFiles
                     _mediaFileService.Update(existingFolderFile);
                 }
             }
-            else
+            else if (CollapseIntoFolderRecord(game, existingGameFiles).Empty())
             {
-                // No folder-based GameFile exists - migrate from file-based
-                // Preserve metadata from the first existing file (if any)
-                var sourceFile = existingGameFiles.FirstOrDefault();
-
-                // Delete old file-based GameFile records
-                foreach (var oldFile in existingGameFiles)
-                {
-                    _logger.Debug("Removing old file-based GameFile record: {0}", oldFile.RelativePath);
-                    _mediaFileService.Delete(oldFile, DeleteMediaFileReason.ManualOverride);
-                }
-
-                // Create new folder-based GameFile, preserving metadata from old record
+                // Records of the base game's single files (an import of one
+                // file) have just become the folder record in place. With
+                // none of those, it is new: update and DLC records say
+                // nothing about the base game.
                 _logger.Debug("Creating folder-based GameFile for {0}", game.Title);
                 var folderGameFile = new GameFile
                 {
                     GameId = game.Id,
                     RelativePath = game.GetFolderRelativePath(), // The folder itself is the file
                     Size = folderSize,
-                    DateAdded = sourceFile?.DateAdded ?? DateTime.UtcNow,
-                    Quality = sourceFile?.Quality ?? new QualityModel { Quality = Quality.Unknown },
-                    Languages = sourceFile?.Languages ?? new List<Language> { Language.Unknown },
-                    IndexerFlags = sourceFile?.IndexerFlags ?? 0,
-                    ReleaseGroup = sourceFile?.ReleaseGroup,
-                    SceneName = sourceFile?.SceneName,
-                    GrabTitle = sourceFile?.GrabTitle,
-                    GameVersion = sourceFile?.GameVersion
+                    DateAdded = DateTime.UtcNow,
+                    Quality = new QualityModel { Quality = Quality.Unknown },
+                    Languages = new List<Language> { Language.Unknown }
                 };
 
                 _mediaFileService.Add(folderGameFile);
@@ -255,8 +242,9 @@ namespace NzbDrone.Core.MediaFiles
                        .Where(f => GameFileUnit.IsBase(new GameFile { RelativePath = f }) && !ConsolePackages.IsBackport(game, f)));
         }
 
-        // Records naming single files of a dumped game (an earlier per-file scan)
-        // become the one folder record, and the game's primary file. The others
+        // Records naming single files of a game tracked as its folder (a single
+        // file import, or an earlier per-file scan of a dumped game) become the
+        // one folder record, and the game's primary file. The others
         // are removed from the database only: their files are parts of the game,
         // so nothing may be recycled along with them. Update, DLC and other add-on
         // records stay as they are and are not returned.
