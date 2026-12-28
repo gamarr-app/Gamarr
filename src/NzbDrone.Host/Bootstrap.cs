@@ -23,11 +23,8 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Instrumentation;
 using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Common.Options;
-using NzbDrone.Common.Http.Dispatchers;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Datastore.Extensions;
-using NzbDrone.Core.Http;
-using NzbDrone.Core.MetadataSource;
 using PostgresOptions = NzbDrone.Core.Datastore.PostgresOptions;
 
 namespace NzbDrone.Host
@@ -54,7 +51,6 @@ namespace NzbDrone.Host
                             Assembly.GetExecutingAssembly().GetName().Version);
 
                 var startupContext = new StartupContext(args);
-
                 Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
                 // Backstop against catastrophic regex backtracking: parsing runs
@@ -109,16 +105,9 @@ namespace NzbDrone.Host
                     c.AutoAddServices(ASSEMBLIES)
                         .AddNzbDroneLogger()
                         .AddDatabase()
-                        .AddStartupContext(startupContext);
-
-                    // Register MockHttpDispatcher to wrap ManagedHttpDispatcher for mock metadata support
-                    c.Register<IHttpDispatcher, MockHttpDispatcher>(ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-
-                    // Register AggregateGameInfoProxy to use both RAWG and IGDB
-                    c.Register<ISearchForNewGame, AggregateGameInfoProxy>(ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-                    c.Register<IProvideGameInfo, AggregateGameInfoProxy>(ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-
-                    c.Resolve<UtilityModeRouter>()
+                        .AddStartupContext(startupContext)
+                        .AddGamarrServices()
+                        .Resolve<UtilityModeRouter>()
                         .Route(appMode);
 
                     if (config.GetValue(nameof(ConfigFileProvider.LogDbEnabled), true))
@@ -164,21 +153,6 @@ namespace NzbDrone.Host
             while (shouldRestart);
         }
 
-        private static bool RunWithRestartCheck(IHost host)
-        {
-            var shouldRestart = false;
-
-            var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
-            lifetime.ApplicationStopped.Register(() =>
-            {
-                var runtimeInfo = host.Services.GetRequiredService<IRuntimeInfo>();
-                shouldRestart = runtimeInfo.RestartPending;
-            });
-
-            host.Run();
-            return shouldRestart;
-        }
-
         public static IHostBuilder CreateConsoleHostBuilder(string[] args, StartupContext context)
         {
             var config = GetConfiguration(context);
@@ -208,12 +182,7 @@ namespace NzbDrone.Host
                         .AddDatabase()
                         .AddStartupContext(context);
 
-                    // Register MockHttpDispatcher to wrap ManagedHttpDispatcher for mock metadata support
-                    c.Register<IHttpDispatcher, MockHttpDispatcher>(ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-
-                    // Register AggregateGameInfoProxy to use both RAWG and IGDB
-                    c.Register<ISearchForNewGame, AggregateGameInfoProxy>(ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-                    c.Register<IProvideGameInfo, AggregateGameInfoProxy>(ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+                    c.AddGamarrServices();
 
                     if (logDbEnabled)
                     {
@@ -348,6 +317,21 @@ namespace NzbDrone.Host
             }
 
             return certificate;
+        }
+
+        private static bool RunWithRestartCheck(IHost host)
+        {
+            var shouldRestart = false;
+
+            var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
+            lifetime.ApplicationStopped.Register(() =>
+            {
+                var runtimeInfo = host.Services.GetRequiredService<IRuntimeInfo>();
+                shouldRestart = runtimeInfo.RestartPending;
+            });
+
+            host.Run();
+            return shouldRestart;
         }
     }
 }
