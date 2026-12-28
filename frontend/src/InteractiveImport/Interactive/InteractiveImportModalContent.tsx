@@ -1,11 +1,5 @@
 import { cloneDeep, without } from 'lodash';
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { createSelector } from 'reselect';
 import AppState from 'App/State/AppState';
@@ -283,7 +277,6 @@ function InteractiveImportModalContent(
   const { allSelected, allUnselected, selectedState } = selectState;
   const previousIsDeleting = usePrevious(isDeleting);
   const dispatch = useDispatch();
-  const isInitializedRef = useRef(false);
 
   const columns: Column[] = useMemo(() => {
     const result: Column[] = cloneDeep(COLUMNS);
@@ -352,47 +345,39 @@ function InteractiveImportModalContent(
     return options;
   }, [allowGameChange]);
 
-  useEffect(() => {
-    if (isInitializedRef.current) {
-      return;
-    }
+  useEffect(
+    () => {
+      if (initialSortKey) {
+        const sortProps: { sortKey: string; sortDirection?: string } = {
+          sortKey: initialSortKey,
+        };
 
-    isInitializedRef.current = true;
+        if (initialSortDirection) {
+          sortProps.sortDirection = initialSortDirection;
+        }
 
-    if (initialSortKey) {
-      const sortProps: { sortKey: string; sortDirection?: string } = {
-        sortKey: initialSortKey,
-      };
-
-      if (initialSortDirection) {
-        sortProps.sortDirection = initialSortDirection;
+        dispatch(setInteractiveImportSort(sortProps));
       }
 
-      dispatch(setInteractiveImportSort(sortProps));
-    }
+      dispatch(
+        fetchInteractiveImportItems({
+          downloadId,
+          gameId,
+          folder,
+          filterExistingFiles,
+        })
+      );
 
-    dispatch(
-      fetchInteractiveImportItems({
-        downloadId,
-        gameId,
-        folder,
-        filterExistingFiles,
-      })
-    );
-
-    // returned function will be called on component unmount
-    return () => {
-      dispatch(clearInteractiveImport());
-    };
-  }, [
-    dispatch,
-    downloadId,
-    gameId,
-    folder,
-    filterExistingFiles,
-    initialSortKey,
-    initialSortDirection,
-  ]);
+      // returned function will be called on component unmount
+      return () => {
+        dispatch(clearInteractiveImport());
+      };
+    },
+    // Mount and unmount only. A filter change fetches in
+    // onFilterExistingFilesChange, and clearing then would reset the sort.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
 
   useEffect(() => {
     if (!isDeleting && previousIsDeleting && !deleteError) {
