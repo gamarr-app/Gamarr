@@ -49,15 +49,6 @@ namespace NzbDrone.Core.Games
         List<Game> GetMainGamesOnly();
     }
 
-    internal static class GameQueryJoins
-    {
-        // Game.GameFile is the primary file (Games.GameFileId), as in Radarr.
-        // Every query path joins it through here: joining GameFiles on GameId
-        // instead yields one row per file and Map keeps an arbitrary one.
-        public static SqlBuilder JoinPrimaryFile(this SqlBuilder builder) =>
-            builder.LeftJoin<Game, GameFile>((m, f) => m.GameFileId == f.Id);
-    }
-
     public partial class GameRepository : BasicRepository<Game>, IGameRepository
     {
         private readonly IQualityProfileRepository _profileRepository;

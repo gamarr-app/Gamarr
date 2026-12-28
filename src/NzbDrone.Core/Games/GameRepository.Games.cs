@@ -3,9 +3,19 @@ using System.Collections.Generic;
 using System.Linq;
 using Dapper;
 using NzbDrone.Core.Datastore;
+using NzbDrone.Core.MediaFiles;
 
 namespace NzbDrone.Core.Games
 {
+    internal static class GameQueryJoins
+    {
+        // Game.GameFile is the primary file (Games.GameFileId), as in Radarr.
+        // Every query path joins it through here: joining GameFiles on GameId
+        // instead yields one row per file and Map keeps an arbitrary one.
+        public static SqlBuilder JoinPrimaryFile(this SqlBuilder builder) =>
+            builder.LeftJoin<Game, GameFile>((m, f) => m.GameFileId == f.Id);
+    }
+
     // The queries Radarr has no counterpart for: the Steam and RAWG ids, RAWG
     // recommendations and DLC.
     public partial class GameRepository
