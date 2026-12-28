@@ -2,9 +2,8 @@ import Fuse from 'fuse.js';
 import type {
   FuseWorkerRequest,
   FuseWorkerResponse,
-  GameSuggestion,
-  SuggestedGame,
-} from './GameSearchInput';
+} from './fuseWorkerMessages';
+import type { GameSuggestion, SuggestedGame } from './GameSearchInput';
 
 const fuseOptions = {
   shouldSort: true,

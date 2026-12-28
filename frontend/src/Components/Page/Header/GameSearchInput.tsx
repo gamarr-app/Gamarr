@@ -19,17 +19,17 @@ import Icon from 'Components/Icon';
 import LoadingIndicator from 'Components/Loading/LoadingIndicator';
 import Game from 'Game/Game';
 import useKeyboardShortcuts from 'Helpers/Hooks/useKeyboardShortcuts';
-import { icons, messageTypes } from 'Helpers/Props';
-import { hideMessage, showMessage } from 'Store/Actions/appActions';
+import { icons } from 'Helpers/Props';
 import createAllGamesSelector from 'Store/Selectors/createAllGamesSelector';
 import createDeepEqualSelector from 'Store/Selectors/createDeepEqualSelector';
 import createTagsSelector from 'Store/Selectors/createTagsSelector';
 import translate from 'Utilities/String/translate';
+import { FuseWorkerRequest, FuseWorkerResponse } from './fuseWorkerMessages';
 import GameSearchResult from './GameSearchResult';
+import useSearchWorkerErrorMessage from './useSearchWorkerErrorMessage';
 import styles from './GameSearchInput.css';
 
 const ADD_NEW_TYPE = 'addNew';
-const WORKER_ERROR_MESSAGE_ID = 'gameSearchWorkerUnavailable';
 
 interface Match {
   key: string;
@@ -62,21 +62,6 @@ export interface GameSuggestion {
   item: SuggestedGame;
   matches: Match[];
   refIndex: number;
-}
-
-// Message contracts for fuse.worker.ts. Typing both directions keeps the
-// main thread and the worker in sync: a payload that isn't a plain
-// { value: string } or { games } (e.g. accidentally passing a ref object) is
-// now a compile error rather than a runtime infinite loop.
-//
-// The game list is posted once whenever it changes, and the worker keeps it
-// (and the Fuse index built from it) between searches. Sending it with every
-// search structured-cloned the whole library on each keystroke.
-export type FuseWorkerRequest = { value: string } | { games: SuggestedGame[] };
-
-export interface FuseWorkerResponse {
-  value: string;
-  suggestions: GameSuggestion[];
 }
 
 interface Section {
@@ -204,6 +189,8 @@ function GameSearchInput() {
     []
   );
 
+  const showWorkerError = useSearchWorkerErrorMessage(dispatch);
+
   const handleWorkerError = useCallback(
     (error: ErrorEvent) => {
       // If the worker dies mid-search the pending request will never resolve;
@@ -214,21 +201,9 @@ function GameSearchInput() {
       setRequestLoading(false);
       setSuggestions([]);
 
-      // The worker failing is otherwise a silent dead end for the user:
-      // autosuggest just stops responding with no visible signal. Surface it
-      // through the app's existing transient-message queue (the same one
-      // command throttling uses) instead of only logging to the console.
-      dispatch(
-        showMessage({
-          id: WORKER_ERROR_MESSAGE_ID,
-          name: WORKER_ERROR_MESSAGE_ID,
-          message: translate('GameSearchAutosuggestUnavailable'),
-          type: messageTypes.WARNING,
-          hideAfter: 10,
-        })
-      );
+      showWorkerError();
     },
-    [dispatch]
+    [showWorkerError]
   );
 
   const requestSuggestions = useDebouncedCallback((value: string) => {
@@ -443,10 +418,8 @@ function GameSearchInput() {
         worker.current.terminate();
         worker.current = null;
       }
-
-      dispatch(hideMessage({ id: WORKER_ERROR_MESSAGE_ID }));
     };
-  }, [dispatch]);
+  }, []);
 
   // Declared after the effect that creates the worker so that the first run
   // (and the re-run after a StrictMode remount) posts to the live worker.
