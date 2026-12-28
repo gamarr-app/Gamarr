@@ -19,7 +19,7 @@ namespace NzbDrone.Core.Configuration
         DownloadedGamesFolder
     }
 
-    public class ConfigService : IConfigService
+    public partial class ConfigService : IConfigService
     {
         private readonly IConfigRepository _repository;
         private readonly IEventAggregator _eventAggregator;
@@ -90,12 +90,6 @@ namespace NzbDrone.Core.Configuration
             set { SetValue("Retention", value); }
         }
 
-        public bool RecycleBinEnabled
-        {
-            get { return GetValueBoolean("RecycleBinEnabled", true); }
-            set { SetValue("RecycleBinEnabled", value); }
-        }
-
         public string RecycleBin
         {
             get { return GetValue("RecycleBin", string.Empty); }
@@ -138,27 +132,6 @@ namespace NzbDrone.Core.Configuration
             get { return GetValueEnum("CertificationCountry", CountryCode.US); }
 
             set { SetValue("CertificationCountry", value); }
-        }
-
-        // IGDB API Settings
-        // TODO: Add UI for configuring these in Settings -> General -> Metadata
-        public string IgdbClientId
-        {
-            get { return GetValue("IgdbClientId", string.Empty); }
-            set { SetValue("IgdbClientId", value); }
-        }
-
-        public string IgdbClientSecret
-        {
-            get { return GetValue("IgdbClientSecret", string.Empty); }
-            set { SetValue("IgdbClientSecret", value); }
-        }
-
-        // RAWG API Settings
-        public string RawgApiKey
-        {
-            get { return GetValue("RawgApiKey", string.Empty); }
-            set { SetValue("RawgApiKey", value); }
         }
 
         public int MaximumSize
@@ -223,22 +196,6 @@ namespace NzbDrone.Core.Configuration
             set { SetValue("DeleteEmptyFolders", value); }
         }
 
-        // Update components retained per game (#149): newest N update folders
-        // are kept when a new one imports; 0 keeps everything.
-        public int UpdateRetentionCount
-        {
-            get { return GetValueInt("UpdateRetentionCount", 3); }
-
-            set { SetValue("UpdateRetentionCount", value); }
-        }
-
-        public bool UpdateRetentionKeepOnePerMajor
-        {
-            get { return GetValueBoolean("UpdateRetentionKeepOnePerMajor", true); }
-
-            set { SetValue("UpdateRetentionKeepOnePerMajor", value); }
-        }
-
         public FileDateType FileDate
         {
             get { return GetValueEnum("FileDate", FileDateType.None); }
@@ -266,18 +223,12 @@ namespace NzbDrone.Core.Configuration
             set { SetValue("DownloadClientHistoryLimit", value); }
         }
 
+        // TODO: Rename to 'Skip Free Space Check'
         public bool SkipFreeSpaceCheckWhenImporting
         {
             get { return GetValueBoolean("SkipFreeSpaceCheckWhenImporting", false); }
 
             set { SetValue("SkipFreeSpaceCheckWhenImporting", value); }
-        }
-
-        public bool UpgradeGameVersions
-        {
-            get { return GetValueBoolean("UpgradeGameVersions", true); }
-
-            set { SetValue("UpgradeGameVersions", value); }
         }
 
         public int MinimumFreeSpaceWhenImporting
@@ -322,13 +273,6 @@ namespace NzbDrone.Core.Configuration
             set { SetValue("ExtraFileExtensions", value); }
         }
 
-        public string UserIgnoredExtensions
-        {
-            get { return GetValue("UserIgnoredExtensions", string.Empty); }
-
-            set { SetValue("UserIgnoredExtensions", value); }
-        }
-
         public bool AutoRenameFolders
         {
             get { return GetValueBoolean("AutoRenameFolders", false); }
@@ -341,41 +285,6 @@ namespace NzbDrone.Core.Configuration
             get { return GetValueEnum("RescanAfterRefresh", RescanAfterRefreshType.Always); }
 
             set { SetValue("RescanAfterRefresh", value); }
-        }
-
-        public bool VirusScanEnabled
-        {
-            get { return GetValueBoolean("VirusScanEnabled", true); }
-
-            set { SetValue("VirusScanEnabled", value); }
-        }
-
-        public string VirusScannerPath
-        {
-            get { return GetValue("VirusScannerPath", string.Empty); }
-
-            set { SetValue("VirusScannerPath", value); }
-        }
-
-        public string VirusScannerArguments
-        {
-            get { return GetValue("VirusScannerArguments", string.Empty); }
-
-            set { SetValue("VirusScannerArguments", value); }
-        }
-
-        public bool QuarantineInfectedFiles
-        {
-            get { return GetValueBoolean("QuarantineInfectedFiles", true); }
-
-            set { SetValue("QuarantineInfectedFiles", value); }
-        }
-
-        public string QuarantineFolder
-        {
-            get { return GetValue("QuarantineFolder", string.Empty); }
-
-            set { SetValue("QuarantineFolder", value); }
         }
 
         public bool SetPermissionsLinux

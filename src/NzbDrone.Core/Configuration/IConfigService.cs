@@ -25,33 +25,21 @@ namespace NzbDrone.Core.Configuration
 
         // Media Management
         bool AutoUnmonitorPreviouslyDownloadedGames { get; set; }
-        bool RecycleBinEnabled { get; set; }
         string RecycleBin { get; set; }
         int RecycleBinCleanupDays { get; set; }
         ProperDownloadTypes DownloadPropersAndRepacks { get; set; }
         bool CreateEmptyGameFolders { get; set; }
         bool DeleteEmptyFolders { get; set; }
-        int UpdateRetentionCount { get; set; }
-        bool UpdateRetentionKeepOnePerMajor { get; set; }
         FileDateType FileDate { get; set; }
         bool SkipFreeSpaceCheckWhenImporting { get; set; }
-        bool UpgradeGameVersions { get; set; }
         int MinimumFreeSpaceWhenImporting { get; set; }
         bool CopyUsingHardlinks { get; set; }
         bool UseScriptImport { get; set; }
         string ScriptImportPath { get; set; }
         bool ImportExtraFiles { get; set; }
         string ExtraFileExtensions { get; set; }
-        string UserIgnoredExtensions { get; set; }
         RescanAfterRefreshType RescanAfterRefresh { get; set; }
         bool AutoRenameFolders { get; set; }
-
-        // Virus Scanning
-        bool VirusScanEnabled { get; set; }
-        string VirusScannerPath { get; set; }
-        string VirusScannerArguments { get; set; }
-        bool QuarantineInfectedFiles { get; set; }
-        string QuarantineFolder { get; set; }
 
         // Permissions (Media Management)
         bool SetPermissionsLinux { get; set; }
@@ -72,16 +60,6 @@ namespace NzbDrone.Core.Configuration
 
         // Metadata Provider
         CountryCode CertificationCountry { get; set; }
-
-        // IGDB API Settings
-        // TODO: These credentials should be configured by the user via Settings -> General
-        // Register at https://dev.twitch.tv/console to get credentials
-        string IgdbClientId { get; set; }
-        string IgdbClientSecret { get; set; }
-
-        // RAWG API Settings
-        // Register at https://rawg.io/apidocs to get a free API key
-        string RawgApiKey { get; set; }
 
         // UI
         int FirstDayOfWeek { get; set; }
@@ -123,5 +101,29 @@ namespace NzbDrone.Core.Configuration
 
         CertificateValidationType CertificateValidation { get; }
         string ApplicationUrl { get; }
+
+        // Gamarr settings, together so that Radarr's can be patched in
+        bool RecycleBinEnabled { get; set; }
+        int UpdateRetentionCount { get; set; }
+        bool UpdateRetentionKeepOnePerMajor { get; set; }
+        bool UpgradeGameVersions { get; set; }
+        string UserIgnoredExtensions { get; set; }
+
+        // Virus Scanning
+        bool VirusScanEnabled { get; set; }
+        string VirusScannerPath { get; set; }
+        string VirusScannerArguments { get; set; }
+        bool QuarantineInfectedFiles { get; set; }
+        string QuarantineFolder { get; set; }
+
+        // IGDB API Settings
+        // TODO: These credentials should be configured by the user via Settings -> General
+        // Register at https://dev.twitch.tv/console to get credentials
+        string IgdbClientId { get; set; }
+        string IgdbClientSecret { get; set; }
+
+        // RAWG API Settings
+        // Register at https://rawg.io/apidocs to get a free API key
+        string RawgApiKey { get; set; }
     }
 }
