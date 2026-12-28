@@ -12,7 +12,6 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Games;
-using NzbDrone.Core.Games.Components;
 using NzbDrone.Core.Games.Translations;
 using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
@@ -158,12 +157,11 @@ namespace NzbDrone.Core.Organizer
                 throw new NamingFormatException("Standard game format cannot be empty");
             }
 
-            var standardPattern = namingConfig.StandardGameFormat;
-            var componentPattern = GetComponentFormat(namingConfig, component);
+            var componentPattern = ComponentFileNaming.GetFormat(namingConfig, component);
 
             if (componentPattern != null)
             {
-                var componentName = RenderComponentFileName(componentPattern, component, BuildTokenHandlers(game, gameFile, customFormats, component, componentPattern), namingConfig);
+                var componentName = RenderGameFormat(componentPattern, game, gameFile, namingConfig, customFormats, component, true);
 
                 if (componentName.IsNotNullOrWhiteSpace())
                 {
@@ -175,14 +173,13 @@ namespace NzbDrone.Core.Organizer
                 _logger.Debug("Component file format '{0}' produced no name for {1}, using the standard game format", componentPattern, gameFile);
             }
 
-            var tokenHandlers = BuildTokenHandlers(game, gameFile, customFormats, component, standardPattern);
-
-            return Path.Combine(RenderPathComponents(standardPattern, tokenHandlers, namingConfig).ToArray());
+            return RenderGameFormat(namingConfig.StandardGameFormat, game, gameFile, namingConfig, customFormats, component, false);
         }
 
         // Whichever format applies, the tokens are the same set: the component
         // ones are simply blank for a file that is not that kind of component.
-        private Dictionary<string, Func<TokenMatch, string>> BuildTokenHandlers(Game game, GameFile gameFile, List<CustomFormat> customFormats, ComponentNameContext component, string pattern)
+        // For the Updates / DLC format, null when it produced no name.
+        private string RenderGameFormat(string pattern, Game game, GameFile gameFile, NamingConfig namingConfig, List<CustomFormat> customFormats, ComponentNameContext componentContext, bool forComponent)
         {
             var tokenHandlers = new Dictionary<string, Func<TokenMatch, string>>(FileNameBuilderTokenEqualityComparer.Instance);
             var multipleTokens = TitleRegex.Matches(pattern).Count > 1;
@@ -194,13 +191,8 @@ namespace NzbDrone.Core.Organizer
             AddGameFileTokens(tokenHandlers, gameFile, multipleTokens);
             AddEditionTagsTokens(tokenHandlers, gameFile);
             AddCustomFormats(tokenHandlers, game, gameFile, customFormats);
-            AddComponentTokens(tokenHandlers, component);
+            ComponentFileNaming.AddTokens(tokenHandlers, componentContext, Truncate);
 
-            return tokenHandlers;
-        }
-
-        private List<string> RenderPathComponents(string pattern, Dictionary<string, Func<TokenMatch, string>> tokenHandlers, NamingConfig namingConfig, bool removeEmptyBrackets = false)
-        {
             var splitPatterns = pattern.Split(new char[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries);
             var components = new List<string>();
 
@@ -210,7 +202,7 @@ namespace NzbDrone.Core.Organizer
 
                 var component = ReplaceTokens(splitPattern, tokenHandlers, namingConfig).Trim();
 
-                if (removeEmptyBrackets)
+                if (forComponent)
                 {
                     component = RemoveEmptyBrackets(component);
 
@@ -229,57 +221,12 @@ namespace NzbDrone.Core.Organizer
                 }
             }
 
-            return components;
-        }
-
-        // The Updates / DLC format names the file inside that unit's folder of
-        // the game folder. The folder is not the user's to choose: the library
-        // reads a file's unit (and so its component) back from the leading
-        // folder, so a file named outside it would turn into a base game file
-        // on the next scan. A format that already starts with the folder is
-        // taken as written.
-        private string RenderComponentFileName(string pattern, ComponentNameContext component, Dictionary<string, Func<TokenMatch, string>> tokenHandlers, NamingConfig namingConfig)
-        {
-            var unitFolder = component.Type == GameComponentType.Update ? GameFileUnit.UpdatesFolder : GameFileUnit.DlcFolder;
-            var components = RenderPathComponents(pattern, tokenHandlers, namingConfig, true);
-
-            if (components.Count > 0 && string.Equals(components[0], unitFolder, StringComparison.OrdinalIgnoreCase))
+            if (forComponent)
             {
-                components.RemoveAt(0);
+                return ComponentFileNaming.PathInUnitFolder(components, componentContext);
             }
-
-            if (components.Count == 0)
-            {
-                return null;
-            }
-
-            components.Insert(0, unitFolder);
 
             return Path.Combine(components.ToArray());
-        }
-
-        private static string GetComponentFormat(NamingConfig namingConfig, ComponentNameContext component)
-        {
-            var format = component?.Type switch
-            {
-                GameComponentType.Update => namingConfig.UpdateFileFormat,
-                GameComponentType.Dlc => namingConfig.DlcFileFormat,
-                _ => null
-            };
-
-            return format.IsNullOrWhiteSpace() ? null : format;
-        }
-
-        private void AddComponentTokens(Dictionary<string, Func<TokenMatch, string>> tokenHandlers, ComponentNameContext component)
-        {
-            var dlcTitle = component?.Type == GameComponentType.Dlc ? component.DlcTitle : null;
-            var updateVersion = component?.Type == GameComponentType.Update && component.UpdateVersion?.HasValue == true
-                ? component.UpdateVersion.ToString()
-                : null;
-
-            tokenHandlers["{DLC Title}"] = m => Truncate(dlcTitle, m.CustomFormat);
-            tokenHandlers["{DLC CleanTitle}"] = m => Truncate(CleanTitle(dlcTitle ?? string.Empty), m.CustomFormat);
-            tokenHandlers["{Update Version}"] = m => updateVersion ?? string.Empty;
         }
 
         public string BuildFilePath(Game game, string fileName, string extension)
