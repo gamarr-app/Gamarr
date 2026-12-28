@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.InteropServices;
 using FluentAssertions;
 using Moq;
 using Newtonsoft.Json;
@@ -60,8 +59,8 @@ namespace NzbDrone.Core.Test.Update
             {
                 new GitHubAsset
                 {
-                    Name = $"Gamarr.{version}.{RuntimeInformation.RuntimeIdentifier}.tar.gz",
-                    BrowserDownloadUrl = $"https://example.com/Gamarr.{version}.{RuntimeInformation.RuntimeIdentifier}.tar.gz"
+                    Name = $"Gamarr.{version}.{PackageRuntime.Current}.tar.gz",
+                    BrowserDownloadUrl = $"https://example.com/Gamarr.{version}.{PackageRuntime.Current}.tar.gz"
                 }
             };
         }
@@ -106,7 +105,7 @@ namespace NzbDrone.Core.Test.Update
 
             result.Should().NotBeNull();
             result.Version.Should().Be(new Version(2, 0, 0));
-            result.Url.Should().Contain(RuntimeInformation.RuntimeIdentifier);
+            result.Url.Should().Contain(PackageRuntime.Current);
             result.FileName.Should().StartWith("Gamarr.2.0.0.");
         }
 
@@ -180,7 +179,7 @@ namespace NzbDrone.Core.Test.Update
             // Regression: TagName/HtmlUrl/PublishedAt previously deserialized to
             // null (no snake_case mapping), so no update was ever detected and
             // System > Updates was always empty.
-            var runtime = RuntimeInformation.RuntimeIdentifier;
+            var runtime = PackageRuntime.Current;
 
             GivenReleasesJson($@"[
               {{

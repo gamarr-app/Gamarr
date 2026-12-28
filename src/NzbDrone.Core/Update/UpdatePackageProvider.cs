@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using NLog;
 using NzbDrone.Common.Cloud;
@@ -60,7 +59,7 @@ namespace NzbDrone.Core.Update
 
                 // Pick the archive built for this runtime (assets are named
                 // Gamarr.{version}.{runtime}.tar.gz / .zip).
-                var runtime = RuntimeInformation.RuntimeIdentifier;
+                var runtime = PackageRuntime.Current;
                 var asset = release.Assets?.FirstOrDefault(a => a.Name?.Contains($".{runtime}.", StringComparison.OrdinalIgnoreCase) == true &&
                                                                 !a.Name.EndsWith(".sha256", StringComparison.OrdinalIgnoreCase));
 
