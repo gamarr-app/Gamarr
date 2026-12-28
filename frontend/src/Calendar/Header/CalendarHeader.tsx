@@ -20,35 +20,8 @@ import createDimensionsSelector from 'Store/Selectors/createDimensionsSelector';
 import createUISettingsSelector from 'Store/Selectors/createUISettingsSelector';
 import translate from 'Utilities/String/translate';
 import CalendarHeaderViewButton from './CalendarHeaderViewButton';
+import getNavigationLabels from './getNavigationLabels';
 import styles from './CalendarHeader.css';
-
-function getNavigationLabels(view: string) {
-  if (view === 'month') {
-    return {
-      previous: translate('CalendarGoToPreviousMonth'),
-      next: translate('CalendarGoToNextMonth'),
-    };
-  }
-
-  if (view === 'week') {
-    return {
-      previous: translate('CalendarGoToPreviousWeek'),
-      next: translate('CalendarGoToNextWeek'),
-    };
-  }
-
-  if (view === 'day') {
-    return {
-      previous: translate('CalendarGoToPreviousDay'),
-      next: translate('CalendarGoToNextDay'),
-    };
-  }
-
-  return {
-    previous: translate('CalendarGoToPreviousRange'),
-    next: translate('CalendarGoToNextRange'),
-  };
-}
 
 function CalendarHeader() {
   const dispatch = useDispatch();
