@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -162,6 +163,41 @@ namespace NzbDrone.Core.Parser
             return titles;
         }
 
+        /// <summary>
+        /// What is left of <paramref name="title"/> once <paramref name="cleanGameTitle"/>
+        /// has been consumed off the front, or null when the game's title is not
+        /// a WHOLE-WORD prefix of it.
+        /// </summary>
+        /// <remarks>
+        /// Each candidate prefix is cleaned as a whole rather than word by word,
+        /// because <see cref="Parser.CleanGameTitle"/> drops articles ("of", "the") and
+        /// so is not distributive over words.
+        ///
+        /// Shared by IsAddonOfGameTitle (which asks whether a release reads as an
+        /// add-on OF a game) and GameComponentMatcher (which asks which DLC slot
+        /// of that game the add-on is), so the two agree on where a game's title
+        /// ends and the add-on's own name begins (#212).
+        /// </remarks>
+        internal static string GetTitleRemainder(string title, string cleanGameTitle)
+        {
+            if (title.IsNullOrWhiteSpace() || cleanGameTitle.IsNullOrWhiteSpace())
+            {
+                return null;
+            }
+
+            var words = title.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+
+            for (var i = 1; i <= words.Length; i++)
+            {
+                if (string.Join(" ", words.Take(i)).CleanGameTitle() == cleanGameTitle)
+                {
+                    return string.Join(" ", words.Skip(i));
+                }
+            }
+
+            return null;
+        }
+
         // True when the release's title reads as an add-on OF this game: the
         // game's title, then an add-on marker ("<Game> Update v1.2", "<Game>
         // DLC <name>", "<Game> Wave 1 DLC").
@@ -177,7 +213,7 @@ namespace NzbDrone.Core.Parser
         {
             return parsedGameInfo.GameTitles.Any(releaseTitle =>
             {
-                var remainder = Parser.GetTitleRemainder(releaseTitle, cleanGameTitle);
+                var remainder = GetTitleRemainder(releaseTitle, cleanGameTitle);
 
                 if (remainder == null)
                 {

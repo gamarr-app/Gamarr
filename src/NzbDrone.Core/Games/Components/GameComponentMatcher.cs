@@ -156,7 +156,7 @@ namespace NzbDrone.Core.Games.Components
             // No separator, so fall back to consuming the game's title off the
             // front word by word - the same rule ParsingService uses to decide
             // where a game's title ends and an add-on's name begins.
-            return CleanName(NzbDrone.Core.Parser.Parser.GetTitleRemainder(title, gameTitle.CleanGameTitle()));
+            return CleanName(NzbDrone.Core.Parser.ReleaseTitleRules.GetTitleRemainder(title, gameTitle.CleanGameTitle()));
         }
 
         private static string CleanName(string name)
