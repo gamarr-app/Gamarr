@@ -42,7 +42,9 @@ namespace NzbDrone.Core.Validation
 
             if (HostRegex.IsMatch(host))
             {
-                return true;
+                // Allowed characters can still be a malformed host, such as 192.168.1..5,
+                // which HttpUri refuses to parse when the provider is used.
+                return Uri.TryCreate($"http://{host}", UriKind.Absolute, out _);
             }
 
             var address = host.FromUrlHost();

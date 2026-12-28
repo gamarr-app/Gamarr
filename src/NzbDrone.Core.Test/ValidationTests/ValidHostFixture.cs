@@ -18,6 +18,8 @@ namespace NzbDrone.Core.Test.ValidationTests
 
         [TestCase("localhost")]
         [TestCase("qbittorrent.lan")]
+        [TestCase("my_nas")]
+        [TestCase("sabnzbd-1")]
         [TestCase("192.168.0.1")]
         [TestCase("::1")]
         [TestCase("[::1]")]
@@ -31,6 +33,8 @@ namespace NzbDrone.Core.Test.ValidationTests
         [TestCase("")]
         [TestCase("http://localhost")]
         [TestCase("localhost:8080")]
+        [TestCase("192.168.1..5")]
+        [TestCase("sabnzbd..lan")]
         [TestCase("[localhost]")]
         [TestCase("[192.168.0.1]")]
         public void should_not_be_valid_host(string host)
