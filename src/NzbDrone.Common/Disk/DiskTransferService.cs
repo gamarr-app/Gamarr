@@ -130,7 +130,7 @@ namespace NzbDrone.Common.Disk
                         _diskProvider.MoveFolder(sourcePath, targetPath);
                         return mode;
                     }
-                    catch (IOException ex) when (IsCrossDeviceLink(ex))
+                    catch (IOException ex) when (DiskErrors.IsCrossDeviceLink(ex))
                     {
                         // The mount table can report one mount for paths the kernel treats as
                         // separate devices (bind mounts, btrfs subvolumes, ZFS datasets), so a
@@ -652,16 +652,6 @@ namespace NzbDrone.Common.Disk
             }
 
             throw new IOException(string.Format("File {0} incomplete, data loss may have occurred. [{1}] was {2} bytes long instead of the expected {3}.", action, targetPath, targetSize, originalSize));
-        }
-
-        private static bool IsCrossDeviceLink(IOException ex)
-        {
-            // On Unix .NET surfaces the raw errno as HResult: EXDEV is 18 on Linux, macOS and the BSDs.
-            // On Windows it is ERROR_NOT_SAME_DEVICE (17) wrapped as an HRESULT.
-            const int unixExdev = 18;
-            const int windowsNotSameDevice = unchecked((int)0x80070011);
-
-            return OperatingSystem.IsWindows() ? ex.HResult == windowsNotSameDevice : ex.HResult == unixExdev;
         }
 
         private bool ShouldIgnore(DirectoryInfo folder)
