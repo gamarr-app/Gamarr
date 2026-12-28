@@ -4,7 +4,6 @@ using System.Linq;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Indexers;
-using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Profiles.Delay;
 using NzbDrone.Core.Qualities;
@@ -100,59 +99,14 @@ namespace NzbDrone.Core.DecisionEngine
             return CompareBy(x.RemoteGame, y.RemoteGame, remoteGame => remoteGame.CustomFormatScore);
         }
 
-        // 1 when the release states the same region as the installed base game,
-        // 0 when there is nothing to go on. Only add-on releases can match a
-        // base edition, and only a base file that states a region gives anything
-        // to match against, so every other case scores 0 and leaves the ordering
-        // to the comparers below.
-        private int ScoreRegionMatch(RemoteGame remoteGame)
-        {
-            var contentType = remoteGame.ParsedGameInfo?.ContentType ?? ReleaseContentType.Unknown;
-
-            if (!contentType.IsAddOn(remoteGame.ParsedGameInfo?.Quality))
-            {
-                return 0;
-            }
-
-            var baseFile = remoteGame.Game?.GameFile;
-
-            if (baseFile == null)
-            {
-                return 0;
-            }
-
-            var baseRegions = ConsoleTitleParser.ParseRegions(baseFile.GetSceneOrFileName());
-
-            if (baseRegions.Count == 0)
-            {
-                return 0;
-            }
-
-            return ConsoleTitleParser.ParseRegions(remoteGame.Release?.Title).Overlaps(baseRegions) ? 1 : 0;
-        }
-
         private int CompareRegionMatch(DownloadDecision x, DownloadDecision y)
         {
-            return CompareBy(x.RemoteGame, y.RemoteGame, ScoreRegionMatch);
+            return CompareBy(x.RemoteGame, y.RemoteGame, GameReleaseScores.ForRegionMatch);
         }
 
         private int CompareContentType(DownloadDecision x, DownloadDecision y)
         {
-            // Prefer releases that include DLC over base game only
-            // Higher score = better: BaseGameWithAllDlc (2) > BaseGame/Unknown (1) > Others (0)
-            return CompareBy(x.RemoteGame, y.RemoteGame, remoteGame => ScoreContentType(remoteGame.ParsedGameInfo.ContentType));
-        }
-
-        private int ScoreContentType(ReleaseContentType contentType)
-        {
-            return contentType switch
-            {
-                ReleaseContentType.BaseGameWithAllDlc => 2,
-                ReleaseContentType.BaseGame => 1,
-                ReleaseContentType.Unknown => 1,
-                ReleaseContentType.Expansion => 1,
-                _ => 0
-            };
+            return CompareBy(x.RemoteGame, y.RemoteGame, remoteGame => GameReleaseScores.ForContentType(remoteGame.ParsedGameInfo.ContentType));
         }
 
         private int CompareIndexerFlags(DownloadDecision x, DownloadDecision y)
