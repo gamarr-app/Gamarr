@@ -401,12 +401,12 @@ namespace NzbDrone.Core.Download.Clients.QBittorrent
             // than falling through to cookie-based re-login.
             if (settings.ApiKey.IsNotNullOrWhiteSpace())
             {
-                var apiKeyRequest = requestBuilder.Build();
-                apiKeyRequest.LogResponseContent = true;
+                var requestWithApiKey = requestBuilder.Build();
+                requestWithApiKey.LogResponseContent = true;
 
                 try
                 {
-                    return _httpClient.Execute(apiKeyRequest).Content;
+                    return _httpClient.Execute(requestWithApiKey).Content;
                 }
                 catch (HttpException ex)
                 {
