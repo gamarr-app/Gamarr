@@ -41,14 +41,14 @@ namespace NzbDrone.Core.MediaCover
         private readonly ICached<bool> _coverExistsCache;
         private readonly string _coverRootFolder;
 
+        // ImageSharp is slow on ARM (no hardware acceleration on mono yet)
+        // So limit the number of concurrent resizing tasks
+        private static readonly SemaphoreSlim Semaphore = new ((int)Math.Ceiling(Environment.ProcessorCount / 2.0));
+
         // Only games added inside this window get their covers stat'ed on disk.
         // The window is load-bearing, not an optimisation: without it every
         // game list request would cost one FileExists per cover per row.
         private static readonly TimeSpan CoverExistsCheckWindow = TimeSpan.FromDays(1);
-
-        // ImageSharp is slow on ARM (no hardware acceleration on mono yet)
-        // So limit the number of concurrent resizing tasks
-        private static SemaphoreSlim _semaphore = new SemaphoreSlim((int)Math.Ceiling(Environment.ProcessorCount / 2.0));
 
         public MediaCoverService(IMediaCoverProxy mediaCoverProxy,
                                  IImageResizer resizer,
@@ -78,15 +78,9 @@ namespace NzbDrone.Core.MediaCover
 
         public string GetCoverPath(int gameId, MediaCoverTypes coverType, int? height = null, int index = 0)
         {
-            var heightSuffix = height.HasValue ? "-" + height.ToString() : "";
+            var heightSuffix = height.HasValue ? $"-{height}" : "";
 
-            // Games have multiple screenshots; without an index they all mapped
-            // to the same screenshot.jpg (each refresh re-downloaded every one,
-            // overwriting the last). The first keeps the unindexed name so
-            // existing installs don't re-fetch it.
-            var indexSuffix = index >= 2 ? index.ToString() : "";
-
-            return Path.Combine(GetGameCoverPath(gameId), coverType.ToString().ToLower() + indexSuffix + heightSuffix + GetExtension(coverType));
+            return Path.Combine(GetGameCoverPath(gameId), coverType.ToString().ToLowerInvariant() + ScreenshotNumbering.Suffix(index) + heightSuffix + GetExtension(coverType));
         }
 
         public void ConvertToLocalUrls(int gameId, IEnumerable<MediaCover> covers, DateTime? added = null)
@@ -110,12 +104,9 @@ namespace NzbDrone.Core.MediaCover
                         continue;
                     }
 
-                    // Must match the index assignment in EnsureCovers (both
-                    // enumerate the images list in order).
-                    var index = mediaCover.CoverType == MediaCoverTypes.Screenshot ? ++screenshotCount : 0;
-                    var indexSuffix = index >= 2 ? index.ToString() : "";
+                    var index = ScreenshotNumbering.Next(mediaCover.CoverType, ref screenshotCount);
 
-                    mediaCover.Url = _configFileProvider.UrlBase + @"/MediaCover/" + gameId + "/" + mediaCover.CoverType.ToString().ToLower() + indexSuffix + GetExtension(mediaCover.CoverType);
+                    mediaCover.Url = _configFileProvider.UrlBase + @"/MediaCover/" + gameId + "/" + mediaCover.CoverType.ToString().ToLowerInvariant() + ScreenshotNumbering.Suffix(index) + GetExtension(mediaCover.CoverType);
 
                     // Hash of the source url busts browser caches when the
                     // remote image changes (upstream Radarr 69f8cea). Only
@@ -155,9 +146,8 @@ namespace NzbDrone.Core.MediaCover
 
             foreach (var cover in game.GameMetadata.Value.Images)
             {
-                // Same per-screenshot index as ConvertToLocalUrls/EnsureCovers,
-                // since the cache is keyed by the resulting file path.
-                var index = cover.CoverType == MediaCoverTypes.Screenshot ? ++screenshotCount : 0;
+                // The cache is keyed by the resulting file path
+                var index = ScreenshotNumbering.Next(cover.CoverType, ref screenshotCount);
 
                 _coverExistsCache.Remove(GetCoverPath(game.Id, cover.CoverType, null, index));
             }
@@ -193,8 +183,7 @@ namespace NzbDrone.Core.MediaCover
                     continue;
                 }
 
-                // Per-screenshot index; must match ConvertToLocalUrls.
-                var index = cover.CoverType == MediaCoverTypes.Screenshot ? ++screenshotCount : 0;
+                var index = ScreenshotNumbering.Next(cover.CoverType, ref screenshotCount);
 
                 var fileName = GetCoverPath(game.Id, cover.CoverType, null, index);
                 var alreadyExists = false;
@@ -265,7 +254,7 @@ namespace NzbDrone.Core.MediaCover
             // Wait() must be outside the try: if it throws (e.g. the semaphore was
             // disposed), the permit was never taken, and the finally below would
             // release one that doesn't belong to this call.
-            _semaphore.Wait();
+            Semaphore.Wait();
 
             try
             {
@@ -276,7 +265,7 @@ namespace NzbDrone.Core.MediaCover
             }
             finally
             {
-                _semaphore.Release();
+                Semaphore.Release();
             }
 
             return updated;
@@ -333,7 +322,7 @@ namespace NzbDrone.Core.MediaCover
             }
         }
 
-        private string GetExtension(MediaCoverTypes coverType)
+        private static string GetExtension(MediaCoverTypes coverType)
         {
             return coverType switch
             {
