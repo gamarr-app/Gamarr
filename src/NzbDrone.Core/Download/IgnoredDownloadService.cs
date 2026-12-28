@@ -44,6 +44,7 @@ namespace NzbDrone.Core.Download
             };
 
             _eventAggregator.PublishEvent(downloadIgnoredEvent);
+
             return true;
         }
     }
