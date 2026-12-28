@@ -39,7 +39,7 @@ namespace Gamarr.Api.V3.GameFiles
 
     public static class GameFileResourceMapper
     {
-        private static GameFileResource ToResource(this GameFile model, GameComponent component = null)
+        private static GameFileResource ToResource(this GameFile model)
         {
             if (model == null)
             {
@@ -62,52 +62,9 @@ namespace Gamarr.Api.V3.GameFiles
                 Languages = model.Languages,
                 ReleaseGroup = model.ReleaseGroup,
                 Edition = model.Edition,
-                Version = model.GameVersion?.ToString(),
-                ComponentType = GetComponentType(model, null, component),
-                ComponentKey = component?.Key,
-                ComponentTitle = component?.Title,
                 MediaInfo = model.MediaInfo.ToResource(model.SceneName),
                 OriginalFilePath = model.OriginalFilePath
             };
-        }
-
-        private static string GetComponentType(GameFile model, NzbDrone.Core.Games.Game game, GameComponent component = null)
-        {
-            if (component != null)
-            {
-                return component.ComponentType switch
-                {
-                    GameComponentType.Base => "base",
-                    GameComponentType.Update => "update",
-                    GameComponentType.Dlc => "dlc",
-                    GameComponentType.NoIntroRetailRom => "noIntroRetailRom",
-                    GameComponentType.NoIntroMultiboot => "noIntroMultiboot",
-                    GameComponentType.NoIntroVideo => "noIntroVideo",
-                    GameComponentType.NoIntroBios => "noIntroBios",
-                    GameComponentType.NoIntroRomhackOrUnverified => "noIntroRomhackOrUnverified",
-                    _ => "file"
-                };
-            }
-
-            // The game folder itself IS the file: that is the base game,
-            // whether the record names the folder or (older rows) stores an
-            // empty string.
-            if (model.IsFolder(game))
-            {
-                return "base";
-            }
-
-            if (GameFileUnit.IsUpdate(model))
-            {
-                return "update";
-            }
-
-            if (GameFileUnit.IsDlc(model))
-            {
-                return "dlc";
-            }
-
-            return "file";
         }
 
         public static GameFileResource ToResource(this GameFile model, NzbDrone.Core.Games.Game game, IUpgradableSpecification upgradableSpecification, ICustomFormatCalculationService formatCalculationService, GameComponent component = null)
@@ -132,7 +89,7 @@ namespace Gamarr.Api.V3.GameFiles
                 Edition = model.Edition,
                 ReleaseGroup = model.ReleaseGroup,
                 Version = model.GameVersion?.ToString(),
-                ComponentType = GetComponentType(model, game, component),
+                ComponentType = GameFileComponents.TypeName(model, game, component),
                 ComponentKey = component?.Key,
                 ComponentTitle = component?.Title,
                 MediaInfo = model.MediaInfo.ToResource(model.SceneName),

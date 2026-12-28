@@ -56,10 +56,8 @@ namespace Gamarr.Api.V3.GameFiles
         {
             var gameFile = _mediaFileService.GetGame(id);
             var game = _gameService.GetGame(gameFile.GameId);
-            var componentsById = _gameComponentService.GetByGame(game.Id).ToDictionary(x => x.Id);
-            componentsById.TryGetValue(gameFile.ComponentId, out var component);
 
-            var resource = gameFile.ToResource(game, _upgradableSpecification, _formatCalculator, component);
+            var resource = gameFile.ToResource(game, _upgradableSpecification, _formatCalculator, _gameComponentService.GetByGame(game.Id));
 
             return resource;
         }
@@ -86,13 +84,9 @@ namespace Gamarr.Api.V3.GameFiles
                 .SelectMany(group =>
                 {
                     var game = _gameService.GetGame(group.Key);
-                    var componentsById = _gameComponentService.GetByGame(group.Key).ToDictionary(x => x.Id);
+                    var components = _gameComponentService.GetByGame(group.Key);
 
-                    return group.Select(file =>
-                    {
-                        componentsById.TryGetValue(file.ComponentId, out var component);
-                        return file.ToResource(game, _upgradableSpecification, _formatCalculator, component);
-                    });
+                    return group.Select(file => file.ToResource(game, _upgradableSpecification, _formatCalculator, components));
                 })
                 .ToList();
         }
@@ -228,13 +222,9 @@ namespace Gamarr.Api.V3.GameFiles
 
             var game = _gameService.GetGame(gameFiles.First().GameId);
 
-            var componentsById = _gameComponentService.GetByGame(game.Id).ToDictionary(x => x.Id);
+            var components = _gameComponentService.GetByGame(game.Id);
 
-            return Accepted(gameFiles.ConvertAll(f =>
-            {
-                componentsById.TryGetValue(f.ComponentId, out var component);
-                return f.ToResource(game, _upgradableSpecification, _formatCalculator, component);
-            }));
+            return Accepted(gameFiles.ConvertAll(f => f.ToResource(game, _upgradableSpecification, _formatCalculator, components)));
         }
 
         [NonAction]
