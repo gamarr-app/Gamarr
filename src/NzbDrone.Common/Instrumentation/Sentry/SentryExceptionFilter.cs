@@ -5,11 +5,13 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
+using System.Text.RegularExpressions;
 using DryIoc;
 using NzbDrone.Common.Composition;
 using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Common.Exceptions;
 using NzbDrone.Common.Http;
+using Sentry;
 
 namespace NzbDrone.Common.Instrumentation.Sentry
 {
@@ -110,6 +112,17 @@ namespace NzbDrone.Common.Instrumentation.Sentry
         // differ between Linux and macOS.
         private static readonly int ErrnoHostDown = OperatingSystem.IsMacOS() ? 64 : 112;
         private static readonly int ErrnoWouldBlock = OperatingSystem.IsMacOS() ? 35 : 11;
+
+        private static readonly Regex Http5xxFailure =
+            new (@"HTTP request failed:\s*\[5\d\d:", RegexOptions.Compiled);
+
+        private static readonly string[] ExternalMetadataLoggers =
+        {
+            "RawgProxy",
+            "IgdbProxy",
+            "SteamStoreProxy",
+            "TwitchProxy",
+        };
 
         private static bool IsFilteredByType(Exception ex)
         {
@@ -288,6 +301,28 @@ namespace NzbDrone.Common.Instrumentation.Sentry
             }
 
             return false;
+        }
+
+        public static bool IsFilteredEvent(SentryEvent sentryEvent)
+        {
+            // 5xx responses from third-party metadata APIs (Steam, IGDB, RAWG,
+            // Twitch) are operational noise, not bugs in Gamarr. They're already
+            // handled by the calling code (search just degrades to other
+            // sources) — there's no action a maintainer can take.
+            if (sentryEvent.SentryExceptions is null)
+            {
+                return false;
+            }
+
+            var logger = sentryEvent.Logger ?? string.Empty;
+            if (!ExternalMetadataLoggers.Any(l => logger.EndsWith(l, StringComparison.Ordinal)))
+            {
+                return false;
+            }
+
+            return sentryEvent.SentryExceptions.Any(ex =>
+                (ex.Type ?? string.Empty).EndsWith("HttpException", StringComparison.Ordinal) &&
+                Http5xxFailure.IsMatch(ex.Value ?? string.Empty));
         }
 
         // AssemblyLoader's startup check: the platform assembly (Gamarr.Windows /
