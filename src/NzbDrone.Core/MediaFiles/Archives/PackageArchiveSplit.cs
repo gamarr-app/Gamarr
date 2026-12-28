@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using NzbDrone.Core.Download;
+using NzbDrone.Core.MediaFiles.GameImport;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.MediaFiles.Archives
@@ -38,6 +40,16 @@ namespace NzbDrone.Core.MediaFiles.Archives
                     EntrySize = sizes[k],
                     IsSizeEstimate = inspection.IsSizeEstimate
                 })
+                .ToList();
+        }
+
+        // An archive of packages was judged as one unit; each package is judged
+        // again on its own before it is imported.
+        public static List<ImportDecision> Redecide(List<ImportDecision> decisions, IMakeImportDecision importDecisionMaker, DownloadClientItem downloadClientItem)
+        {
+            return decisions.SelectMany(decision => Split(decision.LocalGame) is { } units
+                    ? units.Select(unit => importDecisionMaker.GetDecision(unit, downloadClientItem))
+                    : new[] { decision })
                 .ToList();
         }
 
