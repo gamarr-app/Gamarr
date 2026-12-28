@@ -9,7 +9,7 @@ namespace NzbDrone.Core.Datastore.Migration
         protected override void MainDbUpgrade()
         {
             // Per-client stall-timeout knob backing the StalledDownload
-            // detection in FailedDownloadService.CheckForStall. Default 0
+            // detection in StalledDownloadCheck. Default 0
             // keeps the existing behavior (no stall check); users opt in
             // by setting a number of hours.
             Alter.Table("DownloadClients")
