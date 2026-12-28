@@ -76,21 +76,26 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
 
                 var existingVersion = GameFileUnit.HighestVersion(_mediaFileService.GetFilesByGame(localGame.Game.Id) ?? new List<GameFile>(), gameFile.GameVersion);
 
-                if (qualityCompare < 0 && !NewerVersionOverride.Accepts(_upgradableSpecification, localGame, existingVersion, "quality", _logger))
+                if (qualityCompare < 0)
                 {
-                    _logger.Debug("This file isn't a quality upgrade for game. Existing quality: {0}. New Quality {1}. Skipping {2}", CleanseLogMessage.SanitizeLogParam(gameFile.Quality.Quality?.ToString()), CleanseLogMessage.SanitizeLogParam(localGame.Quality.Quality?.ToString()), CleanseLogMessage.SanitizeLogParam(localGame.Path));
-                    return ImportSpecDecision.Reject(ImportRejectionReason.NotQualityUpgrade, "Not an upgrade for existing game file. Existing quality: {0}. New Quality {1}.", gameFile.Quality.Quality, localGame.Quality.Quality);
+                    if (!NewerVersionOverride.Accepts(_upgradableSpecification, localGame, existingVersion, "quality", _logger))
+                    {
+                        _logger.Debug("This file isn't a quality upgrade for game. Existing quality: {0}. New Quality {1}. Skipping {2}", CleanseLogMessage.SanitizeLogParam(gameFile.Quality.Quality?.ToString()), CleanseLogMessage.SanitizeLogParam(localGame.Quality.Quality?.ToString()), CleanseLogMessage.SanitizeLogParam(localGame.Path));
+                        return ImportSpecDecision.Reject(ImportRejectionReason.NotQualityUpgrade, "Not an upgrade for existing game file. Existing quality: {0}. New Quality {1}.", gameFile.Quality.Quality, localGame.Quality.Quality);
+                    }
                 }
 
                 // Same quality, propers/repacks are preferred and it is not a revision update. Reject revision downgrade.
 
                 if (qualityCompare == 0 &&
                     downloadPropersAndRepacks != ProperDownloadTypes.DoNotPrefer &&
-                    localGame.Quality.Revision.CompareTo(gameFile.Quality.Revision) < 0 &&
-                    !NewerVersionOverride.Accepts(_upgradableSpecification, localGame, existingVersion, "revision", _logger))
+                    localGame.Quality.Revision.CompareTo(gameFile.Quality.Revision) < 0)
                 {
-                    _logger.Debug("This file isn't a quality revision upgrade for game. Skipping {0}", localGame.Path);
-                    return ImportSpecDecision.Reject(ImportRejectionReason.NotRevisionUpgrade, "Not a quality revision upgrade for existing game file(s)");
+                    if (!NewerVersionOverride.Accepts(_upgradableSpecification, localGame, existingVersion, "revision", _logger))
+                    {
+                        _logger.Debug("This file isn't a quality revision upgrade for game. Skipping {0}", localGame.Path);
+                        return ImportSpecDecision.Reject(ImportRejectionReason.NotRevisionUpgrade, "Not a quality revision upgrade for existing game file(s)");
+                    }
                 }
 
                 gameFile.Game = localGame.Game;
@@ -99,21 +104,23 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Specifications
                 var newCustomFormats = localGame.CustomFormats;
                 var newFormatScore = localGame.CustomFormatScore;
 
-                if (qualityCompare == 0 && newFormatScore < currentFormatScore &&
-                    !NewerVersionOverride.Accepts(_upgradableSpecification, localGame, existingVersion, "custom format score", _logger))
+                if (qualityCompare == 0 && newFormatScore < currentFormatScore)
                 {
-                    _logger.Debug("New item's custom formats [{0}] ({1}) do not improve on [{2}] ({3}), skipping",
-                        newCustomFormats != null ? newCustomFormats.ConcatToString() : "",
-                        newFormatScore,
-                        currentCustomFormats != null ? currentCustomFormats.ConcatToString() : "",
-                        currentFormatScore);
+                    if (!NewerVersionOverride.Accepts(_upgradableSpecification, localGame, existingVersion, "custom format score", _logger))
+                    {
+                        _logger.Debug("New item's custom formats [{0}] ({1}) do not improve on [{2}] ({3}), skipping",
+                            newCustomFormats != null ? newCustomFormats.ConcatToString() : "",
+                            newFormatScore,
+                            currentCustomFormats != null ? currentCustomFormats.ConcatToString() : "",
+                            currentFormatScore);
 
-                    return ImportSpecDecision.Reject(ImportRejectionReason.NotCustomFormatUpgrade,
-                        "Not a Custom Format upgrade for existing game file(s). New: [{0}] ({1}) do not improve on Existing: [{2}] ({3})",
-                        newCustomFormats != null ? newCustomFormats.ConcatToString() : "",
-                        newFormatScore,
-                        currentCustomFormats != null ? currentCustomFormats.ConcatToString() : "",
-                        currentFormatScore);
+                        return ImportSpecDecision.Reject(ImportRejectionReason.NotCustomFormatUpgrade,
+                            "Not a Custom Format upgrade for existing game file(s). New: [{0}] ({1}) do not improve on Existing: [{2}] ({3})",
+                            newCustomFormats != null ? newCustomFormats.ConcatToString() : "",
+                            newFormatScore,
+                            currentCustomFormats != null ? currentCustomFormats.ConcatToString() : "",
+                            currentFormatScore);
+                    }
                 }
 
                 _logger.Debug("New item's custom formats [{0}] ({1}) do improve on [{2}] ({3}), accepting",
