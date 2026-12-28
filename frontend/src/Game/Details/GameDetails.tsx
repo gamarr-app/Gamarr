@@ -81,6 +81,7 @@ import GameMetadataInfoLabels from './GameMetadataInfoLabels';
 import GameReleaseDates from './GameReleaseDates';
 import GameStatusLabel from './GameStatusLabel';
 import GameTags from './GameTags';
+import GameVersionInfoLabel from './GameVersionInfoLabel';
 import RecommendationsList from './Recommendations/RecommendationsList';
 import GameTitlesTable from './Titles/GameTitlesTable';
 import styles from './GameDetails.css';
@@ -96,19 +97,14 @@ function getFanartUrl(images: Image[]) {
 function createGameFilesSelector() {
   return createSelector(
     (state: AppState) => state.gameFiles,
-    (_state: AppState, gameFileId: number | undefined) => gameFileId,
-    ({ items, isFetching, isPopulated, error }, gameFileId) => {
+    ({ items, isFetching, isPopulated, error }) => {
       const hasGameFiles = !!items.length;
-      const primaryFile = gameFileId
-        ? items.find((f) => f.id === gameFileId)
-        : items[0];
 
       return {
         isGameFilesFetching: isFetching,
         isGameFilesPopulated: isPopulated,
         gameFilesError: error,
         hasGameFiles,
-        gameFileVersion: primaryFile?.version as string | undefined,
       };
     }
   );
@@ -125,11 +121,9 @@ function GameDetails({ gameId }: GameDetailsProps) {
   const game = useGame(gameId);
   const allGames = useSelector(useMemo(() => createAllGamesSelector(), []));
 
-  const gameFilesSelector = useMemo(createGameFilesSelector, []);
-  const { isGameFilesFetching, gameFilesError, hasGameFiles, gameFileVersion } =
-    useSelector((state: AppState) =>
-      gameFilesSelector(state, game?.gameFileId)
-    );
+  const { isGameFilesFetching, gameFilesError, hasGameFiles } = useSelector(
+    useMemo(() => createGameFilesSelector(), [])
+  );
   const { gameRuntimeFormat } = useSelector(
     useMemo(() => createUISettingsSelector(), [])
   );
@@ -826,15 +820,7 @@ function GameDetails({ gameId }: GameDetailsProps) {
                   </span>
                 </InfoLabel>
 
-                {gameFileVersion ? (
-                  <InfoLabel
-                    className={styles.detailsInfoLabel}
-                    name={translate('Version')}
-                    size={sizes.LARGE}
-                  >
-                    <span className={styles.version}>{gameFileVersion}</span>
-                  </InfoLabel>
-                ) : null}
+                <GameVersionInfoLabel gameFileId={game.gameFileId} />
 
                 {collection ? (
                   <InfoLabel
