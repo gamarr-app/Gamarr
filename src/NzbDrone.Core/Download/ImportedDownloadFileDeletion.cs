@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using NLog;
-using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Games;
 using NzbDrone.Core.History;
 using NzbDrone.Core.MediaFiles;
