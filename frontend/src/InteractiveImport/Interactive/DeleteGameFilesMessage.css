@@ -1,0 +1,4 @@
+.deleteFilesMessage {
+  margin-top: 20px;
+  color: var(--warningColor);
+}
