@@ -168,18 +168,11 @@ namespace NzbDrone.Core.MediaFiles.GameImport
             }
             catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
             {
-                // The path was listed by the scan but is gone by the time it is read: something
-                // outside Gamarr (an unpacker cleaning up its archive, the download client removing
-                // the job, the user) moved or deleted it in between. That is a race with the
-                // filesystem, not a fault in the import, so reject it for what it is; the next scan
-                // sees the folder as it now stands.
-                _logger.Warn("Couldn't import {0}: it was removed or moved before it could be read", localGame.Path);
-
-                decision = new ImportDecision(localGame, new ImportRejection(ImportRejectionReason.FileMissing, "File was removed or moved before it could be imported"));
+                decision = new ImportDecision(localGame, FileAccessRejection.Removed(localGame, _logger));
             }
             catch (Exception ex) when (DiskErrors.IsEnvironmental(ex))
             {
-                decision = new ImportDecision(localGame, RejectUnreadable(localGame, ex));
+                decision = new ImportDecision(localGame, FileAccessRejection.Unreadable(localGame, ex, _logger));
             }
             catch (Exception ex)
             {
@@ -217,7 +210,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport
             }
             catch (Exception ex) when (DiskErrors.IsEnvironmental(ex))
             {
-                return RejectUnreadable(localGame, ex);
+                return FileAccessRejection.Unreadable(localGame, ex, _logger);
             }
             catch (Exception ex)
             {
@@ -228,15 +221,6 @@ namespace NzbDrone.Core.MediaFiles.GameImport
             }
 
             return null;
-        }
-
-        private ImportRejection RejectUnreadable(LocalGame localGame, Exception ex)
-        {
-            // Permissions, a dropped mount or a failing disk: nothing in Gamarr can fix it, so
-            // the rejection carries the system's own reason for the user to act on.
-            _logger.Warn(ex, "Couldn't import {0}: it could not be read from disk", localGame.Path);
-
-            return new ImportRejection(ImportRejectionReason.FileUnreadable, $"Could not be read from disk, check its permissions and the health of the drive: {ex.Message}");
         }
 
         private int GetNonSampleVideoFileCount(List<string> videoFiles, GameMetadata game)
