@@ -332,6 +332,12 @@ namespace NzbDrone.Core.Notifications
 
         public void Handle(GameFileDeletedEvent message)
         {
+            if (message.Reason == MediaFiles.DeleteMediaFileReason.NoLinkedEpisodes)
+            {
+                _logger.Debug("Removing game file from DB as part of cleanup routine, not sending a delete notification.");
+                return;
+            }
+
             var deleteMessage = new GameFileDeleteMessage();
             deleteMessage.Message = GetMessage(message.GameFile.Game, message.GameFile.Quality);
             deleteMessage.GameFile = message.GameFile;

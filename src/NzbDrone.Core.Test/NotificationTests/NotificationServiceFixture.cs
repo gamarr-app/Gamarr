@@ -227,6 +227,25 @@ namespace NzbDrone.Core.Test.NotificationTests
             _notification.Verify(n => n.OnGameDelete(It.IsAny<GameDeleteMessage>()), Times.Once());
         }
 
+        [TestCase(DeleteMediaFileReason.MissingFromDisk, 1)]
+        [TestCase(DeleteMediaFileReason.NoLinkedEpisodes, 0)]
+        public void should_send_file_deleted_notification_only_when_a_file_is_gone(DeleteMediaFileReason reason, int times)
+        {
+            Mocker.GetMock<INotificationFactory>()
+                .Setup(f => f.OnGameFileDeleteEnabled(It.IsAny<bool>()))
+                .Returns(new List<INotification> { _notification.Object });
+
+            var gameFile = new GameFile
+            {
+                Game = GetGame(),
+                Quality = new QualityModel(Quality.Unknown)
+            };
+
+            Subject.Handle(new GameFileDeletedEvent(gameFile, reason));
+
+            _notification.Verify(n => n.OnGameFileDelete(It.IsAny<GameFileDeleteMessage>()), Times.Exactly(times));
+        }
+
         [Test]
         public void should_send_health_check_notification_for_error()
         {
