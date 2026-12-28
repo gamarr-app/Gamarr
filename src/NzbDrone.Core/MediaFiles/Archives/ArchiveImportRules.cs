@@ -1,5 +1,6 @@
 using NLog;
 using NzbDrone.Core.Games;
+using NzbDrone.Core.MediaFiles.GameImport;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.MediaFiles.Archives
@@ -70,6 +71,27 @@ namespace NzbDrone.Core.MediaFiles.Archives
             if (inspection.ExtractWholeArchive && ConsolePackages.AppliesTo(localGame.Game))
             {
                 inspection.Packages = PackageArchiveSplit.FindPackages(inspection);
+            }
+        }
+
+        /// <summary>
+        /// Upgrading recycles the file the game has now before the new one is
+        /// moved in, and with the recycle bin off that is deletion. So first
+        /// make sure what comes in is playable. NotArchiveSpecification rejects
+        /// a loose archive and the folder import splits a console release into
+        /// extractable units, so this is the backstop that stands between
+        /// anything they miss (a release folder that still carries its .7z
+        /// files) and the only working copy.
+        /// </summary>
+        public static void EnsurePlayable(IGameArchiveService archiveService, LocalGame localGame, Logger logger)
+        {
+            var unplayableReason = archiveService.FindUnplayableImportReason(localGame);
+
+            if (unplayableReason != null)
+            {
+                logger.Warn("Not importing {0} for {1}, the existing game file is left alone: {2}", localGame.Path, localGame.Game, unplayableReason);
+
+                throw new UnplayableImportException(unplayableReason);
             }
         }
 

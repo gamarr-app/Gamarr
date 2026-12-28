@@ -1,4 +1,3 @@
-using System.Linq;
 using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Core.MediaFiles.Archives;
@@ -40,21 +39,7 @@ namespace NzbDrone.Core.MediaFiles
         {
             _logger.Trace("Upgrading game file.");
 
-            // Everything below recycles the file the game has now before the new
-            // one is moved in, and with the recycle bin off that is deletion. So
-            // first make sure what comes in is playable. NotArchiveSpecification
-            // rejects a loose archive and the folder import splits a console
-            // release into extractable units, so this is the backstop that stands
-            // between anything they miss (a release folder that still carries
-            // its .7z files) and the only working copy.
-            var unplayableReason = _gameArchiveService.FindUnplayableImportReason(localGame);
-
-            if (unplayableReason != null)
-            {
-                _logger.Warn("Not importing {0} for {1}, the existing game file is left alone: {2}", localGame.Path, localGame.Game, unplayableReason);
-
-                throw new UnplayableImportException(unplayableReason);
-            }
+            ArchiveImportRules.EnsurePlayable(_gameArchiveService, localGame, _logger);
 
             var moveFileResult = new GameFileMoveResult();
 
@@ -68,43 +53,8 @@ namespace NzbDrone.Core.MediaFiles
                 throw new RootFolderNotFoundException($"Root folder '{rootFolder}' was not found.");
             }
 
-            // Releases that require the base game (updates, DLC, season passes)
-            // import ALONGSIDE the existing game instead of replacing it
-            // (gamarr-app/Gamarr#149 phase 0): the base stays, and the release
-            // lands in a typed subfolder with its own record.
-            var contentType = localGame.ContentType;
-
-            // A component never takes the base's place, whether or not a base is
-            // recorded: with none, it still lands in its own subfolder instead of
-            // masquerading as the base game.
-            if (localGame.IsComponentRelease)
+            if (AlongsideImport.TryImport(_gameFileMover, gameFile, localGame, copyOnly, moveFileResult, _logger))
             {
-                localGame.ImportSubfolder = ComponentSlot.GetImportSubfolder(localGame);
-
-                _logger.Debug("Importing {0} release alongside existing game into {1}", contentType, localGame.ImportSubfolder);
-
-                moveFileResult.GameFile = copyOnly
-                    ? _gameFileMover.CopyGameFile(gameFile, localGame)
-                    : _gameFileMover.MoveGameFile(gameFile, localGame);
-
-                localGame.OldFiles = moveFileResult.OldFiles;
-
-                return moveFileResult;
-            }
-
-            // A further file of a multi-file release is a part of the base the lead
-            // file just replaced, not a replacement for it: recycling the existing
-            // base here would delete the lead (and every part before this one).
-            if (localGame.SetRole == ImportSetRole.Member)
-            {
-                _logger.Debug("Importing {0} as a further part of the release alongside the files already imported", localGame.Path);
-
-                localGame.OldFiles = moveFileResult.OldFiles;
-
-                moveFileResult.GameFile = copyOnly
-                    ? _gameFileMover.CopyGameFile(gameFile, localGame)
-                    : _gameFileMover.MoveGameFile(gameFile, localGame);
-
                 return moveFileResult;
             }
 
@@ -121,37 +71,7 @@ namespace NzbDrone.Core.MediaFiles
             {
                 BaseGameReplacement.EnsureImportSurvives(_diskProvider, localGame, existingFile);
 
-                string recycleBinPath = null;
-
-                // Handle folder-based GameFiles (RelativePath is empty)
-                if (existingFile.IsFolder(localGame.Game))
-                {
-                    if (_diskProvider.FolderExists(localGame.Game.Path) &&
-                        _diskProvider.GetFiles(localGame.Game.Path, true).Any())
-                    {
-                        _logger.Debug("Removing existing game folder contents: {0}", localGame.Game.Path);
-                        BaseGameReplacement.RecycleBaseContent(_diskProvider, _recycleBinProvider, localGame.Game.Path, _logger);
-                    }
-                    else
-                    {
-                        _logger.Warn("Existing game folder empty or missing: {0}", localGame.Game.Path);
-                    }
-                }
-                else
-                {
-                    var gameFilePath = existingFile.GetPath(localGame.Game);
-
-                    _logger.Debug("Removing existing game file: {0}", existingFile);
-
-                    // The existing record can be a folder unit inside the game folder
-                    // (Updates/<version>, DLC/<name>) as well as a file.
-                    var recycled = GameFileRecycler.Recycle(_diskProvider, _recycleBinProvider, rootFolder, gameFilePath, out recycleBinPath);
-
-                    if (recycled == RecycledPathKind.Missing)
-                    {
-                        _logger.Warn("Existing game file missing from disk: {0}", gameFilePath);
-                    }
-                }
+                var recycleBinPath = BaseGameReplacement.RecycleReplaced(_diskProvider, _recycleBinProvider, localGame, existingFile, rootFolder, _logger);
 
                 moveFileResult.OldFiles.Add(new DeletedGameFile(existingFile, recycleBinPath));
                 _mediaFileService.Delete(existingFile, DeleteMediaFileReason.Upgrade);
