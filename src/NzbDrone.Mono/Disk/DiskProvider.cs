@@ -9,7 +9,6 @@ using NzbDrone.Common.Disk;
 using NzbDrone.Common.EnsureThat;
 using NzbDrone.Common.Instrumentation;
 using NzbDrone.Common.EnvironmentInfo;
-using NzbDrone.Common.Extensions;
 
 namespace NzbDrone.Mono.Disk
 {
@@ -360,8 +359,8 @@ namespace NzbDrone.Mono.Disk
             // Mono 6.x till 6.10 doesn't properly try use rename first.
             if (move)
             {
-                if (Syscall.lstat(source, out var sourcestat) == 0 &&
-                    Syscall.lstat(destination, out var deststat) != 0 &&
+                if (Syscall.lstat(source, out _) == 0 &&
+                    Syscall.lstat(destination, out _) != 0 &&
                     Syscall.rename(source, destination) == 0)
                 {
                     _logger.Trace("Moved '{0}' -> '{1}' using Syscall.rename", source, destination);
@@ -513,7 +512,7 @@ namespace NzbDrone.Mono.Disk
 
         private uint GetUserId(string user)
         {
-            if (user.IsNullOrWhiteSpace())
+            if (string.IsNullOrWhiteSpace(user))
             {
                 return UNCHANGED_ID;
             }
@@ -535,7 +534,7 @@ namespace NzbDrone.Mono.Disk
 
         private uint GetGroupId(string group)
         {
-            if (group.IsNullOrWhiteSpace())
+            if (string.IsNullOrWhiteSpace(group))
             {
                 return UNCHANGED_ID;
             }

@@ -29,7 +29,8 @@ namespace NzbDrone.Common.Disk
 
         private string ResolveRealParentPath(string path)
         {
-            if (!_diskProvider.FolderExists(path.GetParentPath()))
+            var parentPath = path.GetParentPath();
+            if (!_diskProvider.FolderExists(parentPath))
             {
                 return path;
             }
@@ -37,10 +38,11 @@ namespace NzbDrone.Common.Disk
             // Normalise repeated separators first: GetParentPath collapses them but
             // the raw path does not, so the substring below would otherwise be taken
             // at the wrong offset and produce a mangled destination path.
-            var cleanPath = path.GetCleanPath();
-            var parentPath = cleanPath.GetParentPath();
+            path = path.GetCleanPath();
+            parentPath = path.GetParentPath();
+
             var realParentPath = parentPath.GetActualCasing();
-            var partialChildPath = cleanPath.Substring(parentPath.Length);
+            var partialChildPath = path.Substring(parentPath.Length);
 
             return realParentPath + partialChildPath;
         }
