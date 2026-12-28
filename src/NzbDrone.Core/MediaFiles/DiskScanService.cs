@@ -13,7 +13,6 @@ using NzbDrone.Core.Configuration;
 using NzbDrone.Core.MediaFiles.Archives;
 using NzbDrone.Core.MediaFiles.Commands;
 using NzbDrone.Core.MediaFiles.Events;
-using NzbDrone.Core.MediaFiles.GameImport;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Games;
@@ -34,8 +33,6 @@ namespace NzbDrone.Core.MediaFiles
         IExecute<RescanGameCommand>
     {
         private readonly IDiskProvider _diskProvider;
-        private readonly IMakeImportDecision _importDecisionMaker;
-        private readonly IImportApprovedGame _importApprovedGames;
         private readonly IConfigService _configService;
         private readonly IGameService _gameService;
         private readonly IMediaFileTableCleanupService _mediaFileTableCleanupService;
@@ -51,8 +48,6 @@ namespace NzbDrone.Core.MediaFiles
         private readonly ConcurrentDictionary<int, object> _scanLocks = new ConcurrentDictionary<int, object>();
 
         public DiskScanService(IDiskProvider diskProvider,
-                               IMakeImportDecision importDecisionMaker,
-                               IImportApprovedGame importApprovedGames,
                                IConfigService configService,
                                IGameService gameService,
                                IMediaFileTableCleanupService mediaFileTableCleanupService,
@@ -63,8 +58,6 @@ namespace NzbDrone.Core.MediaFiles
                                Logger logger)
         {
             _diskProvider = diskProvider;
-            _importDecisionMaker = importDecisionMaker;
-            _importApprovedGames = importApprovedGames;
             _configService = configService;
             _gameService = gameService;
             _mediaFileTableCleanupService = mediaFileTableCleanupService;
