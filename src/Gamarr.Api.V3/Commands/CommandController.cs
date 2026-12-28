@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using NzbDrone.Common.Composition;
 using NzbDrone.Common.Serializer;
@@ -79,37 +78,7 @@ namespace Gamarr.Api.V3.Commands
                     ? CommandPriority.High
                     : CommandPriority.Normal;
 
-                Command command;
-
-                try
-                {
-                    command = STJson.Deserialize(body, commandType) as Command;
-                }
-                catch (JsonException e)
-                {
-                    // A field the command can't hold (an enum value from a newer or
-                    // hand-written client, a wrong type): the caller's mistake, so a
-                    // 400 that names the field instead of a 500 that reaches Sentry.
-                    // JsonException.Message embeds serializer internals (CLR type names, line and byte
-                    // offsets); the Path is the caller-facing part.
-                    var field = string.IsNullOrWhiteSpace(e.Path) || e.Path == "$" ? "the request body" : $"'{e.Path.TrimStart('$', '.')}'";
-                    throw new BadRequestException($"Invalid value for {field} in command '{commandResource.Name}'");
-                }
-
-                if (command == null)
-                {
-                    throw new BadRequestException($"Invalid body for command '{commandResource.Name}'");
-                }
-
-                // Required-input checks before the command is queued: without these a
-                // missing field surfaces as an exception on the executor thread, which
-                // the client never sees and which reaches Sentry as a crash.
-                var validationFailures = command.GetValidationFailures().ToList();
-
-                if (validationFailures.Any())
-                {
-                    throw new BadRequestException($"Invalid {commandResource.Name} command: {string.Join(", ", validationFailures)}");
-                }
+                var command = CommandRequestBody.Read(() => STJson.Deserialize(body, commandType) as Command, commandResource.Name);
 
                 command.SuppressMessages = !command.SendUpdatesToClient;
                 command.SendUpdatesToClient = true;
