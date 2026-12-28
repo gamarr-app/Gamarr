@@ -128,7 +128,10 @@ function ProviderOptionSelectInput({
         })
       );
     }
-  }, [selectOptionsProviderAction, dispatch, provider, providerData]);
+    // providerData changes with every keystroke in the form. A change that
+    // matters is fetched the next time the list is opened (handleOpen).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectOptionsProviderAction, dispatch]);
 
   useEffect(() => {
     if (!previousProviderData) {
