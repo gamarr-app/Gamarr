@@ -99,6 +99,8 @@ namespace NzbDrone.Core.Update
                     return new List<UpdatePackage>();
                 }
 
+                // Ten, and further back when needed to list everything since the
+                // previously installed version
                 return releases
                     .Where(r => !r.Draft && (!r.Prerelease || branch.Equals("develop", StringComparison.OrdinalIgnoreCase)))
                     .Select(r => new UpdatePackage
@@ -111,7 +113,7 @@ namespace NzbDrone.Core.Update
                         Changes = ReleaseNotesParser.Parse(r.Body)
                     })
                     .Where(p => p.Version != null)
-                    .Take(10)
+                    .Where((p, i) => i < 10 || (previousVersion != null && p.Version > previousVersion))
                     .ToList();
             }
             catch (Exception ex)

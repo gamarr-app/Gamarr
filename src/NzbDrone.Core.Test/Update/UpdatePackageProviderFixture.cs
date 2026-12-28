@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using FluentAssertions;
 using Moq;
@@ -250,6 +251,26 @@ namespace NzbDrone.Core.Test.Update
 
             result.Changes.Fixed.Should().Equal("Something broke");
             result.Changes.New.Should().Equal("Something new");
+        }
+
+        [TestCase(null, 10)]
+        [TestCase("2.0.0", 12)]
+        [TestCase("2.11.0", 10)]
+        public void should_list_recent_updates_back_to_the_previously_installed_version(string previousVersion, int count)
+        {
+            GivenReleases(Enumerable.Range(1, 12)
+                .Reverse()
+                .Select(i => new GitHubRelease
+                {
+                    TagName = $"v2.{i}.0",
+                    Prerelease = false,
+                    PublishedAt = DateTime.UtcNow
+                })
+                .ToList());
+
+            var result = Subject.GetRecentUpdates("main", new Version(2, 12, 0), previousVersion == null ? null : new Version(previousVersion));
+
+            result.Should().HaveCount(count);
         }
 
         [Test]
