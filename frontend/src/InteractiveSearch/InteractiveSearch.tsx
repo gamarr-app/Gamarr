@@ -170,20 +170,26 @@ function InteractiveSearch({ searchPayload }: InteractiveSearchProps) {
     [dispatch]
   );
 
-  useEffect(() => {
-    // Only fetch releases if they are not already being fetched and not yet populated.
+  useEffect(
+    () => {
+      // Only fetch releases if they are not already being fetched and not yet populated.
 
-    if (!isFetching && !isPopulated) {
-      dispatch(fetchReleases(searchPayload));
+      if (!isFetching && !isPopulated) {
+        dispatch(fetchReleases(searchPayload));
 
-      const { gameId } = searchPayload;
+        const { gameId } = searchPayload;
 
-      if (gameId) {
-        dispatch(fetchGameBlocklist({ gameId }));
-        dispatch(fetchGameHistory({ gameId }));
+        if (gameId) {
+          dispatch(fetchGameBlocklist({ gameId }));
+          dispatch(fetchGameHistory({ gameId }));
+        }
       }
-    }
-  }, [dispatch, isFetching, isPopulated, searchPayload]);
+    },
+    // Mount only: a failed search leaves both flags false, so running again
+    // when they change would search every indexer again, without end.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
 
   const errorMessage = getErrorMessage(error);
 
