@@ -97,6 +97,7 @@ namespace NzbDrone.Common.Instrumentation.Sentry
         private readonly DateTime _startTime = DateTime.UtcNow;
         private readonly IDisposable _sdk;
         private readonly SentryDebounce _debounce;
+        private readonly SentryInstallId _installId = new SentryInstallId();
 
         private bool _disposed;
         private bool _unauthorized;
@@ -104,28 +105,11 @@ namespace NzbDrone.Common.Instrumentation.Sentry
         public bool FilterEvents { get; set; }
         public bool SentryEnabled { get; set; }
 
-        // Stable, anonymous installation id, persisted in config.xml and pushed in
-        // by ReconfigureLogging once the config file has been read. Until then we
-        // fall back to the machine-derived token so early-boot events still carry
-        // an id. Never log this value and never expose it in the API or the UI.
         public string InstallId
         {
-            get => _installId;
-            set
-            {
-                if (value.IsNullOrWhiteSpace() || value == _installId)
-                {
-                    return;
-                }
-
-                _installId = value;
-                ApplyInstallId();
-            }
+            get => _installId.Value;
+            set => _installId.Set(value);
         }
-
-        private string _installId;
-
-        private string CurrentInstallId => _installId.IsNullOrWhiteSpace() ? HashUtil.AnonymousToken() : _installId;
 
         public SentryTarget(string dsn, IAppFolderInfo appFolderInfo)
         {
@@ -192,37 +176,18 @@ namespace NzbDrone.Common.Instrumentation.Sentry
             {
                 scope.User = new SentryUser
                 {
-                    Id = CurrentInstallId
+                    Id = _installId.Current
                 };
 
                 scope.Contexts.App.Name = BuildInfo.AppName;
                 scope.Contexts.App.Version = BuildInfo.Version.ToString();
                 scope.Contexts.App.StartTime = _startTime;
-                scope.Contexts.App.Hash = CurrentInstallId;
+                scope.Contexts.App.Hash = _installId.Current;
                 scope.Contexts.App.Build = BuildInfo.Release; // Git commit cache?
 
                 scope.SetTag("culture", Thread.CurrentThread.CurrentCulture.Name);
                 scope.SetTag("branch", BuildInfo.Branch);
                 scope.SetTag("runtime_identifier", System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier);
-            });
-        }
-
-        private void ApplyInstallId()
-        {
-            SentrySdk.ConfigureScope(scope =>
-            {
-                var id = CurrentInstallId;
-
-                if (scope.User == null)
-                {
-                    scope.User = new SentryUser { Id = id };
-                }
-                else
-                {
-                    scope.User.Id = id;
-                }
-
-                scope.Contexts.App.Hash = id;
             });
         }
 
