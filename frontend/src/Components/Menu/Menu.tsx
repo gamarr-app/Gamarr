@@ -12,6 +12,7 @@ import React, {
 } from 'react';
 import { usePopper } from 'react-popper';
 import Portal from 'Components/Portal';
+import useMenuKeyboard from './useMenuKeyboard';
 import styles from './Menu.css';
 
 interface MenuButtonChildProps {
@@ -57,7 +58,6 @@ function Menu({
   const menuContentId = useId();
   const [maxHeight, setMaxHeight] = useState(0);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const shouldRestoreFocus = useRef(false);
 
   const popperModifiers = useMemo(
     () => [
@@ -153,71 +153,10 @@ function Menu({
     }
   }, [isMenuOpen, updateMaxHeight]);
 
-  const focusMenuButton = useCallback(() => {
-    if (document.activeElement !== document.body) {
-      return;
-    }
-
-    document
-      .getElementById(menuButtonId)
-      ?.querySelector<HTMLElement>('button, a[href]')
-      ?.focus();
-  }, [menuButtonId]);
-
-  useEffect(() => {
-    if (!isMenuOpen && shouldRestoreFocus.current) {
-      shouldRestoreFocus.current = false;
-      const focusTimeout = window.setTimeout(focusMenuButton, 100);
-
-      return () => window.clearTimeout(focusTimeout);
-    }
-
-    return undefined;
-  }, [focusMenuButton, isMenuOpen]);
-
-  const handleWindowKeyDown = useCallback((event: KeyboardEvent) => {
-    if (event.key !== 'Escape') {
-      return;
-    }
-
-    shouldRestoreFocus.current = true;
-    setIsMenuOpen(false);
-  }, []);
-
-  const handleMenuKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>) => {
-      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-        return;
-      }
-
-      const items = Array.from(
-        event.currentTarget.querySelectorAll<HTMLElement>(
-          '[role^="menuitem"]:not(:disabled):not([aria-disabled="true"])'
-        )
-      );
-
-      if (!items.length) {
-        return;
-      }
-
-      event.preventDefault();
-
-      const currentIndex = items.indexOf(document.activeElement as HTMLElement);
-      let nextIndex = currentIndex;
-
-      if (event.key === 'Home') {
-        nextIndex = 0;
-      } else if (event.key === 'End') {
-        nextIndex = items.length - 1;
-      } else if (event.key === 'ArrowDown') {
-        nextIndex = currentIndex < items.length - 1 ? currentIndex + 1 : 0;
-      } else {
-        nextIndex = currentIndex > 0 ? currentIndex - 1 : items.length - 1;
-      }
-
-      items[nextIndex]?.focus();
-    },
-    []
+  const { handleWindowKeyDown, handleMenuKeyDown } = useMenuKeyboard(
+    menuButtonId,
+    isMenuOpen,
+    setIsMenuOpen
   );
 
   const handleMenuButtonPress = useCallback(() => {
