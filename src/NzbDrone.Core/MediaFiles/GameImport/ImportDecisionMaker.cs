@@ -132,15 +132,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport
 
                 localGame.FileGameInfo = fileGameInfo;
 
-                // Handle both files and folders (games are typically folders)
-                if (_diskProvider.FolderExists(localGame.Path))
-                {
-                    localGame.Size = _diskProvider.GetFolderSize(localGame.Path);
-                }
-                else
-                {
-                    localGame.Size = _diskProvider.GetFileSize(localGame.Path);
-                }
+                localGame.Size = _diskProvider.GetFileOrFolderSize(localGame.Path);
 
                 // Must run after the path parse (the folder name carries the full
                 // release title) and before Augment/specs, which need the real size.

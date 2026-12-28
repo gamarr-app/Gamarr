@@ -173,7 +173,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
             localGame.Path = path;
             localGame.SceneSource = SceneSource(game, rootFolder);
             localGame.ExistingFile = game.Path.IsParentPath(path);
-            localGame.Size = GetItemSize(path);
+            localGame.Size = _diskProvider.GetFileOrFolderSize(path);
             localGame.ReleaseGroup = finalReleaseGroup;
             localGame.Languages = finalLanguages;
             localGame.Quality = finalQuality;
@@ -417,15 +417,6 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
             return null;
         }
 
-        // Manual import items are frequently folders (games import as whole
-        // folders); GetFileSize throws FileNotFoundException for a directory.
-        private long GetItemSize(string path)
-        {
-            return _diskProvider.FolderExists(path)
-                ? _diskProvider.GetFolderSize(path)
-                : _diskProvider.GetFileSize(path);
-        }
-
         private ManualImportItem MapItem(ImportDecision decision, string rootFolder, string downloadId, string folderName)
         {
             var item = new ManualImportItem();
@@ -442,7 +433,7 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
             item.DownloadId = downloadId;
 
             item.Quality = decision.LocalGame.Quality;
-            item.Size = GetItemSize(decision.LocalGame.Path);
+            item.Size = _diskProvider.GetFileOrFolderSize(decision.LocalGame.Path);
             item.Languages = decision.LocalGame.Languages;
             item.ReleaseGroup = decision.LocalGame.ReleaseGroup;
             item.Version = ManualImportVersion.GetVersionString(decision.LocalGame);
