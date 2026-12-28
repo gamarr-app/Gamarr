@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Games;
@@ -29,17 +28,6 @@ namespace NzbDrone.Core.MediaFiles.GameImport
             gameFile.GameVersion = localGame.GameVersion;
 
             return gameFile;
-        }
-
-        // For games, the path may be a folder - calculate size accordingly.
-        // An archive-wrapped release is neither: Path is the archive, and
-        // its compressed size would understate the file we actually import,
-        // so take the uncompressed size the decision peek worked out.
-        public static long GetImportSize(this LocalGame localGame, IDiskProvider diskProvider)
-        {
-            return localGame.ArchiveInspection != null
-                ? localGame.Size
-                : diskProvider.GetFileOrFolderSize(localGame.Path);
         }
 
         // The peek could only count the packed data of a file the

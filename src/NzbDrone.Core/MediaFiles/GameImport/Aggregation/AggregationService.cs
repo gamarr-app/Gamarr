@@ -54,7 +54,15 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Aggregation
             // set), which understates the free space the import needs.
             if (localGame.ArchiveInspection == null)
             {
-                localGame.Size = _diskProvider.GetFileOrFolderSize(localGame.Path);
+                // Handle folder size for game folders
+                if (isFolder)
+                {
+                    localGame.Size = _diskProvider.GetFolderSize(localGame.Path);
+                }
+                else
+                {
+                    localGame.Size = _diskProvider.GetFileSize(localGame.Path);
+                }
             }
 
             localGame.SceneName = localGame.SceneSource ? SceneNameCalculator.GetSceneName(localGame) : null;

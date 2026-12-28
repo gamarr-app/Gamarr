@@ -94,7 +94,23 @@ namespace NzbDrone.Core.MediaFiles.GameImport
                     }
 
                     var gameFile = localGame.ToGameFile();
-                    gameFile.Size = localGame.GetImportSize(_diskProvider);
+
+                    // For games, the path may be a folder - calculate size accordingly.
+                    // An archive-wrapped release is neither: Path is the archive, and
+                    // its compressed size would understate the file we actually import,
+                    // so take the uncompressed size the decision peek worked out.
+                    if (localGame.ArchiveInspection != null)
+                    {
+                        gameFile.Size = localGame.Size;
+                    }
+                    else if (_diskProvider.FolderExists(localGame.Path))
+                    {
+                        gameFile.Size = _diskProvider.GetFolderSize(localGame.Path);
+                    }
+                    else
+                    {
+                        gameFile.Size = _diskProvider.GetFileSize(localGame.Path);
+                    }
 
                     if (downloadClientItem?.DownloadId.IsNotNullOrWhiteSpace() == true)
                     {
