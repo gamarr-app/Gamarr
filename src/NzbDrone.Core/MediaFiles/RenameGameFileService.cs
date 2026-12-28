@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using NLog;
 using NzbDrone.Common.Disk;
@@ -66,32 +67,16 @@ namespace NzbDrone.Core.MediaFiles
 
         private IEnumerable<RenameGameFilePreview> GetPreviews(Game game, List<GameFile> files)
         {
-            // Names as they will stand once the offered renames are applied in
-            // order: every file keeps its own name until it is given a new one.
-            var heldNames = files.ToList();
+            var heldNames = new RenamePreviewNames(files);
 
             foreach (var file in files)
             {
-                // Skip folder-based GameFiles (they represent the game folder itself)
-                if (file.IsFolder(game))
-                {
-                    continue;
-                }
-
-                if (!file.HasRenameableExtension())
+                if (!RenameableGameFile.IsSingleFile(_diskProvider, game, file))
                 {
                     continue;
                 }
 
                 var gameFilePath = file.GetPath(game);
-
-                // Component subfolder units (Updates/<version>, DLC/<name>)
-                // are directories too; an extension-less folder name crashed
-                // BuildFilePath's extension check (Sentry 7649288954).
-                if (_diskProvider.FolderExists(gameFilePath))
-                {
-                    continue;
-                }
 
                 // Missing on disk (deleted outside the app): nothing to rename,
                 // so don't offer it. A rescan removes the stale row.
@@ -101,24 +86,17 @@ namespace NzbDrone.Core.MediaFiles
                 }
 
                 var newName = _filenameBuilder.BuildFileName(game, file);
-                var newPath = _filenameBuilder.BuildFilePath(game, newName, System.IO.Path.GetExtension(gameFilePath));
+                var newPath = _filenameBuilder.BuildFilePath(game, newName, Path.GetExtension(gameFilePath));
 
                 if (!gameFilePath.PathEquals(newPath, StringComparison.Ordinal))
                 {
                     var newRelativePath = game.Path.GetRelativePath(newPath);
 
-                    // Several files can render to one name (the format has no
-                    // token that tells parts of a release apart). Offering that
-                    // rename would only fail when it runs, so leave the file as
-                    // it is.
-                    if (GameFileDestinations.IsHeldByAnotherFile(heldNames, file, newRelativePath))
+                    if (!heldNames.TryTake(file, newRelativePath))
                     {
                         _logger.Debug("Not offering to rename {0} to {1}: another file of {2} already has that name", file.RelativePath, newRelativePath, game.Title);
                         continue;
                     }
-
-                    heldNames.Remove(file);
-                    heldNames.Add(new GameFile { Id = file.Id, RelativePath = newRelativePath });
 
                     yield return new RenameGameFilePreview
                     {
@@ -138,26 +116,13 @@ namespace NzbDrone.Core.MediaFiles
 
             foreach (var gameFile in gameFiles)
             {
-                // Skip folder-based GameFiles (they represent the game folder itself)
-                if (gameFile.IsFolder(game))
-                {
-                    continue;
-                }
-
-                if (!gameFile.HasRenameableExtension())
+                if (!RenameableGameFile.IsSingleFile(_diskProvider, game, gameFile))
                 {
                     continue;
                 }
 
                 var previousRelativePath = gameFile.RelativePath;
                 var previousPath = gameFile.GetPath(game);
-
-                // Component subfolder units are directories — not renameable
-                // as files (see GetPreviews).
-                if (_diskProvider.FolderExists(previousPath))
-                {
-                    continue;
-                }
 
                 if (!_diskProvider.FileExists(previousPath))
                 {
