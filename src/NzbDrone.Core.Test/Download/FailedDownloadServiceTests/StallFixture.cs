@@ -22,6 +22,8 @@ namespace NzbDrone.Core.Test.Download.FailedDownloadServiceTests
         [SetUp]
         public void Setup()
         {
+            Mocker.SetConstant<IStalledDownloadCheck>(Mocker.Resolve<StalledDownloadCheck>());
+
             var item = Builder<DownloadClientItem>.CreateNew()
                 .With(h => h.Status = DownloadItemStatus.Downloading)
                 .With(h => h.OutputPath = new OsPath(@"C:\DropFolder\MyDownload".AsOsAgnostic()))

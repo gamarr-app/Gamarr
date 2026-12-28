@@ -1,13 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using NLog;
 using NzbDrone.Common.Extensions;
-using NzbDrone.Common.Instrumentation;
 using NzbDrone.Core.Download.TrackedDownloads;
-using NzbDrone.Core.Games;
 using NzbDrone.Core.History;
-using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Parser.Model;
 
@@ -25,30 +21,21 @@ namespace NzbDrone.Core.Download
     {
         private readonly IHistoryService _historyService;
         private readonly IEventAggregator _eventAggregator;
-        private readonly IDownloadClientFactory _downloadClientFactory;
         private readonly ITrackedDownloadService _trackedDownloadService;
-        private readonly IMediaFileService _mediaFileService;
-        private readonly IDeleteMediaFiles _mediaFileDeletionService;
-        private readonly IGameService _gameService;
-        private readonly Logger _logger;
+        private readonly IImportedDownloadFileDeletion _importedFileDeletion;
+        private readonly IStalledDownloadCheck _stalledDownloadCheck;
 
         public FailedDownloadService(IHistoryService historyService,
                                      IEventAggregator eventAggregator,
-                                     IDownloadClientFactory downloadClientFactory,
                                      ITrackedDownloadService trackedDownloadService,
-                                     IMediaFileService mediaFileService,
-                                     IDeleteMediaFiles mediaFileDeletionService,
-                                     IGameService gameService,
-                                     Logger logger)
+                                     IImportedDownloadFileDeletion importedFileDeletion,
+                                     IStalledDownloadCheck stalledDownloadCheck)
         {
             _historyService = historyService;
             _eventAggregator = eventAggregator;
-            _downloadClientFactory = downloadClientFactory;
             _trackedDownloadService = trackedDownloadService;
-            _mediaFileService = mediaFileService;
-            _mediaFileDeletionService = mediaFileDeletionService;
-            _gameService = gameService;
-            _logger = logger;
+            _importedFileDeletion = importedFileDeletion;
+            _stalledDownloadCheck = stalledDownloadCheck;
         }
 
         public void MarkAsFailed(int historyId, bool skipRedownload = false, bool deleteFiles = false)
@@ -66,7 +53,7 @@ namespace NzbDrone.Core.Download
 
             if (deleteFiles)
             {
-                DeleteImportedFiles(downloadId);
+                _importedFileDeletion.DeleteImportedFiles(downloadId);
             }
 
             // Look the download up in the client before publishing. Without a TrackedDownload
@@ -81,43 +68,6 @@ namespace NzbDrone.Core.Download
             // skipRedownload was being dropped on this path: the flag reached MarkAsFailed and
             // then was never passed on, so RedownloadFailedDownloadService searched again anyway.
             PublishDownloadFailedEvent(history, "Manually marked as failed", trackedDownload, skipRedownload);
-        }
-
-        // Everything imported from this download, found through the DownloadFolderImported
-        // history rows that record the resulting GameFile id (HistoryService writes "FileId"
-        // there). Deleting by download id rather than by game keeps a second, good file for
-        // the same game -- a DLC or component slot imported from a different release -- in place.
-        private void DeleteImportedFiles(string downloadId)
-        {
-            var importedItems = _historyService.Find(downloadId, GameHistoryEventType.DownloadFolderImported);
-
-            foreach (var item in importedItems)
-            {
-                if (!int.TryParse(item.Data.GetValueOrDefault("FileId"), out var fileId) || fileId <= 0)
-                {
-                    continue;
-                }
-
-                try
-                {
-                    var gameFile = _mediaFileService.GetGame(fileId);
-
-                    if (gameFile == null)
-                    {
-                        continue;
-                    }
-
-                    var game = _gameService.GetGame(item.GameId);
-
-                    _mediaFileDeletionService.DeleteGameFile(game, gameFile);
-                }
-                catch (Exception e)
-                {
-                    // A row already deleted by hand, or a game removed from the library, must not
-                    // stop the blocklist and the client clean-up that the user actually asked for.
-                    _logger.Warn(e, "Couldn't delete game file {0} imported from {1}", fileId, downloadId);
-                }
-            }
         }
 
         public void MarkAsFailed(TrackedDownload trackedDownload, bool skipRedownload = false)
@@ -153,50 +103,7 @@ namespace NzbDrone.Core.Download
                 return;
             }
 
-            CheckForStall(trackedDownload);
-        }
-
-        private void CheckForStall(TrackedDownload trackedDownload)
-        {
-            // Paused and queued downloads aren't expected to make progress, so
-            // they can't stall. Actual stalled torrents surface as Downloading
-            // or Warning (e.g. qBittorrent's stalledDL) and stay eligible.
-            if (trackedDownload.DownloadItem.RemainingSize <= 0 ||
-                trackedDownload.DownloadItem.Status is DownloadItemStatus.Completed
-                    or DownloadItemStatus.Paused
-                    or DownloadItemStatus.Queued)
-            {
-                return;
-            }
-
-            var clientDef = _downloadClientFactory.Find(trackedDownload.DownloadClient);
-            var timeoutHours = clientDef?.StallTimeoutHours ?? 0;
-
-            if (timeoutHours <= 0 || trackedDownload.RemainingSizeChangedAt is not { } lastProgressAt)
-            {
-                return;
-            }
-
-            var stalledFor = DateTime.UtcNow - lastProgressAt;
-            if (stalledFor < TimeSpan.FromHours(timeoutHours))
-            {
-                return;
-            }
-
-            var grabbedItems = GetGrabbedHistory(trackedDownload.DownloadItem.DownloadId);
-            if (grabbedItems.Empty())
-            {
-                // No grab history — warn but don't fail (we can't blocklist or re-search what we didn't grab).
-                trackedDownload.Warn("Download has been stalled for {0:N1} hours, but wasn't grabbed by Gamarr", stalledFor.TotalHours);
-                return;
-            }
-
-            _logger.Info("Download '{0}' stalled for {1:N1} hours ({2} bytes remaining unchanged); marking as failed", CleanseLogMessage.SanitizeLogParam(trackedDownload.DownloadItem.Title), stalledFor.TotalHours, trackedDownload.LastRemainingSize);
-
-            // Fail() (not a bare state change) also sets CanBeRemoved, without
-            // which DownloadEventHub skips RemoveFailedDownloads and the dead
-            // torrent stays in the client forever, holding its partial data.
-            trackedDownload.Fail();
+            _stalledDownloadCheck.Check(trackedDownload);
         }
 
         public void ProcessFailed(TrackedDownload trackedDownload)
