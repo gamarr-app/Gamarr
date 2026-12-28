@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
@@ -30,55 +29,36 @@ namespace NzbDrone.Core.HealthCheck.Checks
         {
             var recycleBin = _configService.RecycleBin;
 
-            if (recycleBin.IsNotNullOrWhiteSpace())
+            if (recycleBin.IsNullOrWhiteSpace())
             {
-                if (!_diskProvider.FolderWritable(recycleBin))
-                {
-                    return new HealthCheck(GetType(),
-                        HealthCheckResult.Error,
-                        HealthCheckReason.RecycleBinUnableToWrite,
-                        _localizationService.GetLocalizedString("RecycleBinUnableToWriteHealthCheck", new Dictionary<string, object>
-                        {
-                            { "path", recycleBin }
-                        }),
-                        "#cannot-write-recycle-bin");
-                }
-
-                return new HealthCheck(GetType());
+                return CheckRootFolderRecycleBins();
             }
 
-            // With no configured recycling bin, RecycleBinProvider falls back to a '.recycle' folder
-            // inside each root folder, so that fallback is what has to be writable.
+            if (!_diskProvider.FolderWritable(recycleBin))
+            {
+                return new HealthCheck(GetType(),
+                    HealthCheckResult.Error,
+                    HealthCheckReason.RecycleBinUnableToWrite,
+                    _localizationService.GetLocalizedString("RecycleBinUnableToWriteHealthCheck", new Dictionary<string, object>
+                    {
+                        { "path", recycleBin }
+                    }),
+                    "#cannot-write-recycle-bin");
+            }
+
+            return new HealthCheck(GetType());
+        }
+
+        // With no configured recycling bin, RecycleBinProvider falls back to a '.recycle' folder
+        // inside each root folder, so that fallback is what has to be writable.
+        private HealthCheck CheckRootFolderRecycleBins()
+        {
             if (!_configService.RecycleBinEnabled)
             {
                 return new HealthCheck(GetType());
             }
 
-            var unwritablePaths = new List<string>();
-
-            foreach (var rootFolder in _rootFolderService.All())
-            {
-                // A missing root folder is RootFolderCheck's job to report.
-                if (!_diskProvider.FolderExists(rootFolder.Path))
-                {
-                    continue;
-                }
-
-                var fallbackPath = Path.Combine(rootFolder.Path, ".recycle");
-
-                if (_diskProvider.FolderExists(fallbackPath))
-                {
-                    if (!_diskProvider.FolderWritable(fallbackPath))
-                    {
-                        unwritablePaths.Add(fallbackPath);
-                    }
-                }
-                else if (!_diskProvider.FolderWritable(rootFolder.Path))
-                {
-                    // The provider would have to create '.recycle' here and cannot.
-                    unwritablePaths.Add(rootFolder.Path);
-                }
-            }
+            var unwritablePaths = RootFolderRecycleBins.Unwritable(_rootFolderService.All(), _diskProvider);
 
             if (unwritablePaths.Any())
             {
