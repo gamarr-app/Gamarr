@@ -208,7 +208,7 @@ namespace NzbDrone.Core.Download.Clients.Sabnzbd
 
             if (result.Failed)
             {
-                throw CreateError(result.Error);
+                throw SabnzbdErrorParser.CreateError(result.Error);
             }
 
             return result;
@@ -247,31 +247,6 @@ namespace NzbDrone.Core.Download.Clients.Sabnzbd
             return response;
         }
 
-        private static DownloadClientException CreateError(string error, bool isAddRequest = false)
-        {
-            var authError = SabnzbdErrorParser.ParseAuthError(error);
-
-            if (authError != SabnzbdAuthError.None)
-            {
-                return new SabnzbdAuthenticationException(authError, error);
-            }
-
-            var hasReason = error.IsNotNullOrWhiteSpace();
-
-            if (isAddRequest)
-            {
-                // SABnzbd is up and answered, but turned this release down. DownloadService
-                // maps this to a failed grab of the release instead of an unhandled fault.
-                return hasReason
-                    ? new DownloadClientRefusedReleaseException("SABnzbd refused to add the NZB: {0}", error)
-                    : new DownloadClientRefusedReleaseException("SABnzbd refused to add the NZB and gave no reason");
-            }
-
-            return hasReason
-                ? new DownloadClientException("Error response received from SABnzbd: {0}", error)
-                : new DownloadClientException("Error response received from SABnzbd, but it gave no reason");
-        }
-
         private void CheckForError(HttpResponse response, bool isAddRequest = false)
         {
             if (!Json.TryDeserialize<SabnzbdJsonError>(response.Content, out var result))
@@ -292,7 +267,7 @@ namespace NzbDrone.Core.Download.Clients.Sabnzbd
 
             if (result.Failed)
             {
-                throw CreateError(result.Error, isAddRequest);
+                throw SabnzbdErrorParser.CreateError(result.Error, isAddRequest);
             }
         }
     }

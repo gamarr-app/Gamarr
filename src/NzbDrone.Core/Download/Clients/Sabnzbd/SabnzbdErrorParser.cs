@@ -1,4 +1,5 @@
 using System;
+using NzbDrone.Common.Extensions;
 
 namespace NzbDrone.Core.Download.Clients.Sabnzbd
 {
@@ -47,6 +48,32 @@ namespace NzbDrone.Core.Download.Clients.Sabnzbd
         {
             return !string.IsNullOrWhiteSpace(failMessage) &&
                    failMessage.Trim().Equals(UnpackWriteErrorMessage, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // The exception an error SABnzbd answered with is raised as.
+        public static DownloadClientException CreateError(string error, bool isAddRequest = false)
+        {
+            var authError = ParseAuthError(error);
+
+            if (authError != SabnzbdAuthError.None)
+            {
+                return new SabnzbdAuthenticationException(authError, error);
+            }
+
+            var hasReason = error.IsNotNullOrWhiteSpace();
+
+            if (isAddRequest)
+            {
+                // SABnzbd is up and answered, but turned this release down. DownloadService
+                // maps this to a failed grab of the release instead of an unhandled fault.
+                return hasReason
+                    ? new DownloadClientRefusedReleaseException("SABnzbd refused to add the NZB: {0}", error)
+                    : new DownloadClientRefusedReleaseException("SABnzbd refused to add the NZB and gave no reason");
+            }
+
+            return hasReason
+                ? new DownloadClientException("Error response received from SABnzbd: {0}", error)
+                : new DownloadClientException("Error response received from SABnzbd, but it gave no reason");
         }
     }
 }
