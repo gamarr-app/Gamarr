@@ -384,24 +384,7 @@ namespace NzbDrone.Core.Parser
                                 result.Quality = QualityParser.ParseQuality(title);
                                 Logger.Debug("Quality parsed: {0}", result.Quality);
 
-                                result.GameVersion = GameVersionParser.Parse(title);
-                                if (result.GameVersion.HasValue)
-                                {
-                                    Logger.Debug("Game version parsed: {0}", result.GameVersion);
-                                }
-
-                                result.ContentType = ContentTypeParser.ParseContentType(title);
-                                if (result.ContentType != Model.ReleaseContentType.Unknown)
-                                {
-                                    Logger.Debug("Content type parsed: {0}", result.ContentType);
-                                }
-
-                                result.Platform = PlatformParser.ParsePlatform(title, result.ReleaseGroup);
-                                result.PlatformString = PlatformParser.ParsePlatformString(title, result.ReleaseGroup);
-                                if (result.Platform != Games.PlatformFamily.Unknown)
-                                {
-                                    Logger.Debug("Platform parsed: {0} ({1})", result.Platform, result.PlatformString);
-                                }
+                                GameReleaseDetails.Read(result, title, Logger);
 
                                 if (result.Edition.IsNullOrWhiteSpace())
                                 {
