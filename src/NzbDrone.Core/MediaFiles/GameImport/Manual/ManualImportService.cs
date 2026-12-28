@@ -262,35 +262,10 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
             var folderInfo = Parser.Parser.ParseGameTitle(directoryInfo.Name);
             var sceneSource = SceneSource(game, baseFolder);
 
-            // External folders (an installed/extracted game the user points at)
-            // import as one folder unit. Download-client folders keep per-file
-            // candidates: a completed download can contain several releases,
-            // and FilterExistingFiles operates on file paths.
-            // A package release with add-ons is listed package by package.
-            var packageUnits = ConsolePackages.AppliesTo(game)
-                ? ConsolePackages.GetUnits(game, baseFolder, _diskScanService.FilterPaths(baseFolder, _diskScanService.GetVideoFiles(baseFolder)))
-                : null;
-            var treatAsSingleItem = packageUnits == null && sceneSource && downloadId.IsNullOrWhiteSpace();
-            var importPaths = packageUnits ?? (treatAsSingleItem
-                ? new List<string> { baseFolder }
-                : _diskScanService.FilterPaths(rootFolder, _diskScanService.GetVideoFiles(baseFolder).ToList()));
-            var decisions = _importDecisionMaker.GetImportDecisions(importPaths, game, downloadClientItem, folderInfo, sceneSource, filterExistingFiles);
-
-            if (treatAsSingleItem)
-            {
-                foreach (var decision in decisions)
-                {
-                    decision.LocalGame.FileGameInfo ??= new ParsedGameInfo();
-
-                    // The version parsed from the folder's own name wins; a scan
-                    // of the files inside is only a fallback (a stray patch
-                    // installer must not override the release's version).
-                    if (decision.LocalGame.FileGameInfo.GameVersion?.HasValue != true)
-                    {
-                        decision.LocalGame.FileGameInfo.GameVersion = ManualImportVersion.GetFolderVersion(_diskProvider, baseFolder) ?? decision.LocalGame.FileGameInfo.GameVersion;
-                    }
-                }
-            }
+            var folder = new ManualImportFolder(_diskScanService, game, baseFolder, sceneSource, downloadId);
+            var gameFiles = folder.Units ?? _diskScanService.FilterPaths(rootFolder, _diskScanService.GetVideoFiles(baseFolder).ToList());
+            var decisions = _importDecisionMaker.GetImportDecisions(gameFiles, game, downloadClientItem, folderInfo, sceneSource, filterExistingFiles);
+            folder.ApplyFolderVersion(_diskProvider, decisions);
 
             return decisions.Select(decision => MapItem(decision, rootFolder, downloadId, directoryInfo.Name)).ToList();
         }
@@ -493,21 +468,11 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                 var file = message.Files[i];
                 var game = _gameService.GetGame(file.GameId);
 
-                // The item can vanish between listing and import (an earlier item
-                // moved it, or the download client cleaned up). Skip just this
-                // one instead of letting the exception abort the whole batch.
-                if (!_diskProvider.FolderExists(file.Path) && !_diskProvider.FileExists(file.Path))
+                var missing = ManualImportGuards.CheckStillThere(file.Path, game, _diskProvider, _logger);
+
+                if (missing != null)
                 {
-                    var missingMessage = $"File no longer exists: {file.Path}";
-
-                    _logger.Warn(missingMessage);
-
-                    imported.Add(new ImportResult(
-                        new ImportDecision(
-                            new LocalGame { Path = file.Path, Game = game },
-                            new ImportRejection(ImportRejectionReason.InvalidFilePath, missingMessage)),
-                        missingMessage));
-
+                    imported.Add(missing);
                     continue;
                 }
 
@@ -567,23 +532,11 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
 
                 _formatCalculator.UpdateGameCustomFormats(localGame);
 
-                // The user may override the quality, version and so on, but not
-                // the safety rules: manual import skips the decision engine, so
-                // the checks that protect existing files have to be run here.
-                // A release for another platform would otherwise replace this
-                // entry's base game (and, before #275, its Updates folder), and
-                // an archive that could not be inspected would be copied across
-                // verbatim.
-                var guardRejection = ManualImportGuards.Check(localGame, _diskProvider, _ignoredExtensionService, _logger);
+                var refused = ManualImportGuards.Check(localGame, file.Path, game, _diskProvider, _ignoredExtensionService, _logger);
 
-                if (guardRejection != null)
+                if (refused != null)
                 {
-                    _logger.Warn("Manual import of {0} into {1} refused: {2}", file.Path, game, guardRejection.Message);
-
-                    imported.Add(new ImportResult(
-                        new ImportDecision(localGame, guardRejection),
-                        guardRejection.Message));
-
+                    imported.Add(refused);
                     continue;
                 }
 
