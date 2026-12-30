@@ -3,11 +3,11 @@ const path = require('path');
 const webpack = require('webpack');
 const { BundleAnalyzerPlugin } = require('webpack-bundle-analyzer');
 const FileManagerPlugin = require('filemanager-webpack-plugin');
-const HtmlWebpackPlugin = require('html-webpack-plugin');
 const LiveReloadPlugin = require('webpack-livereload-plugin');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const TerserPlugin = require('terser-webpack-plugin');
 const ForkTsCheckerWebpackPlugin = require('fork-ts-checker-webpack-plugin');
+const IndexHtmlPlugin = require('./webpack/IndexHtmlPlugin');
 
 module.exports = (env) => {
   const uiFolder = 'UI';
@@ -163,11 +163,9 @@ module.exports = (env) => {
         chunkFilename: isProduction ? 'Content/[id]-[chunkhash].css' : 'Content/[id].css',
       }),
 
-      new HtmlWebpackPlugin({
+      new IndexHtmlPlugin({
         template: 'frontend/src/index.ejs',
         filename: 'index.html',
-        publicPath: '/',
-        inject: false,
       }),
 
       new FileManagerPlugin({

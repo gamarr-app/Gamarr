@@ -16,6 +16,7 @@ namespace NzbDrone.Api.Test.Frontend
     public class IndexHtmlMapperFixture : TestBase
     {
         private const string UrlBase = "/gamarr";
+        private const string HashedPath = "/hashed.ico";
 
         private Mock<IDiskProvider> _diskProvider;
         private IndexHtmlMapper _subject;
@@ -34,6 +35,8 @@ namespace NzbDrone.Api.Test.Frontend
             var cacheBreaker = new Mock<ICacheBreakerProvider>();
             cacheBreaker.Setup(c => c.AddCacheBreakerToPath(It.IsAny<string>()))
                         .Returns<string>(p => p);
+            cacheBreaker.Setup(c => c.AddCacheBreakerToPath(HashedPath))
+                        .Returns(HashedPath + "?h=abc");
 
             _diskProvider = new Mock<IDiskProvider>();
             _diskProvider.Setup(d => d.FileExists(It.IsAny<string>(), It.IsAny<StringComparison>()))
@@ -90,6 +93,23 @@ namespace NzbDrone.Api.Test.Frontend
             var output = Render("<link rel=stylesheet href=/Content/Fonts/fonts.css><title>Gamarr</title>");
 
             output.Should().Contain("href=\"/gamarr/Content/Fonts/fonts.css\"><title>");
+        }
+
+        [TestCase(" data-no-hash")]
+        [TestCase("\n      data-no-hash")]
+        public void should_not_add_cache_breaker_when_marked_no_hash(string marker)
+        {
+            var output = Render($"<link href=\"{HashedPath}\"{marker}\n    />");
+
+            output.Should().Contain("href=\"/gamarr/hashed.ico\"");
+        }
+
+        [Test]
+        public void should_add_cache_breaker_when_not_marked()
+        {
+            var output = Render($"<link href=\"{HashedPath}\" />");
+
+            output.Should().Contain("href=\"/gamarr/hashed.ico?h=abc\"");
         }
 
         [Test]

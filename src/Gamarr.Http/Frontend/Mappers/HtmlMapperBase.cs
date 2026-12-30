@@ -17,7 +17,7 @@ namespace Gamarr.Http.Frontend.Mappers
         // an HTML minifier is free to drop the quotes and the rewrite must not depend
         // on it: a missed attribute keeps its root-relative URL and ignores UrlBase.
         private static readonly Regex ReplaceRegex = new Regex(
-            @"(?<attribute>href|src)=(?:(?<quote>[""'])(?<path>.*?(?<extension>css|js|png|ico|ics|svg|json))\k<quote>|(?<path>[^\s""'=<>`]*?\.(?<extension>css|js|png|ico|ics|svg|json))(?=[\s>]))(?:\s(?<nohash>data-no-hash))?",
+            @"(?<attribute>href|src)=(?:(?<quote>[""'])(?<path>.*?(?<extension>css|js|png|ico|ics|svg|json))\k<quote>|(?<path>[^\s""'=<>`]*?\.(?<extension>css|js|png|ico|ics|svg|json))(?=[\s>]))(?:\s+(?<nohash>data-no-hash))?",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private string _generatedContent;
