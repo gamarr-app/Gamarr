@@ -183,6 +183,7 @@ dotnet-tools.json
 # Build artifacts
 _publish/
 build
+!frontend/build/
 Debug
 dotnet
 rebuild.sh
