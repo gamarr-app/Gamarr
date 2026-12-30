@@ -1,3 +1,4 @@
+using System;
 using NLog;
 using NzbDrone.Common;
 using NzbDrone.Common.EnvironmentInfo;
@@ -19,6 +20,7 @@ namespace NzbDrone.Host
         private readonly IProcessProvider _processProvider;
         private readonly IRemoteAccessAdapter _remoteAccessAdapter;
         private readonly IAppFolderFactory _appFolderFactory;
+        private readonly IRuntimeInfo _runtimeInfo;
         private readonly Logger _logger;
 
         public UtilityModeRouter(IServiceProvider serviceProvider,
@@ -26,6 +28,7 @@ namespace NzbDrone.Host
                       IProcessProvider processProvider,
                       IRemoteAccessAdapter remoteAccessAdapter,
                       IAppFolderFactory appFolderFactory,
+                      IRuntimeInfo runtimeInfo,
                       Logger logger)
         {
             _serviceProvider = serviceProvider;
@@ -33,6 +36,7 @@ namespace NzbDrone.Host
             _processProvider = processProvider;
             _remoteAccessAdapter = remoteAccessAdapter;
             _appFolderFactory = appFolderFactory;
+            _runtimeInfo = runtimeInfo;
             _logger = logger;
         }
 
@@ -51,6 +55,7 @@ namespace NzbDrone.Host
                         }
                         else
                         {
+                            EnsureAdministrator("install");
                             _remoteAccessAdapter.MakeAccessible(true);
                             _serviceProvider.Install(ServiceProvider.SERVICE_NAME);
                             _serviceProvider.SetPermissions(ServiceProvider.SERVICE_NAME);
@@ -72,6 +77,7 @@ namespace NzbDrone.Host
                         }
                         else
                         {
+                            EnsureAdministrator("uninstall");
                             _serviceProvider.Uninstall(ServiceProvider.SERVICE_NAME);
                         }
 
@@ -92,6 +98,16 @@ namespace NzbDrone.Host
                         _consoleService.PrintHelp();
                         break;
                     }
+            }
+        }
+
+        // Windows refuses service changes from a normal prompt ("OpenSCManager FAILED 5"),
+        // in the system language and only after the firewall step. Say what to do instead.
+        private void EnsureAdministrator(string action)
+        {
+            if (!_runtimeInfo.IsAdmin)
+            {
+                throw new UnauthorizedAccessException($"Administrator rights are needed to {action} the Gamarr service. Open a command prompt with 'Run as administrator' and try again.");
             }
         }
     }

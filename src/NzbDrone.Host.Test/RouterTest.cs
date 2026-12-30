@@ -1,3 +1,5 @@
+using System;
+using FluentAssertions;
 using Moq;
 using NUnit.Framework;
 using NzbDrone.Common;
@@ -5,6 +7,7 @@ using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Common.Processes;
 using NzbDrone.Host;
 using NzbDrone.Test.Common;
+using IServiceProvider = NzbDrone.Common.IServiceProvider;
 
 namespace NzbDrone.App.Test
 {
@@ -15,6 +18,8 @@ namespace NzbDrone.App.Test
         public void Setup()
         {
             WindowsOnly();
+
+            Mocker.GetMock<IRuntimeInfo>().SetupGet(c => c.IsAdmin).Returns(true);
         }
 
         [Test]
@@ -71,6 +76,21 @@ namespace NzbDrone.App.Test
             serviceMock.Setup(c => c.ServiceExist(ServiceProvider.SERVICE_NAME)).Returns(false);
 
             Subject.Route(ApplicationModes.UninstallService);
+        }
+
+        [TestCase(ApplicationModes.InstallService, false)]
+        [TestCase(ApplicationModes.UninstallService, true)]
+        public void should_ask_for_administrator_rights_before_changing_the_service(ApplicationModes mode, bool serviceExists)
+        {
+            Mocker.GetMock<IRuntimeInfo>().SetupGet(c => c.IsAdmin).Returns(false);
+            Mocker.GetMock<IServiceProvider>().Setup(c => c.ServiceExist(ServiceProvider.SERVICE_NAME)).Returns(serviceExists);
+
+            Subject.Invoking(s => s.Route(mode))
+                   .Should().Throw<UnauthorizedAccessException>()
+                   .WithMessage("Administrator rights*");
+
+            Mocker.GetMock<IServiceProvider>().Verify(c => c.Install(It.IsAny<string>()), Times.Never());
+            Mocker.GetMock<IServiceProvider>().Verify(c => c.Uninstall(It.IsAny<string>()), Times.Never());
         }
     }
 }
