@@ -119,8 +119,11 @@ namespace NzbDrone.Core.MediaFiles
                 {
                     ReconcilePerFileRecords(game, existingGameFiles, subfolderUnits, perFileCandidates);
                 }
-                else
+                else if (!ShouldTrackPerFile(game) || holdsFileSet || existingGameFiles.Any(f => f.IsFolder(game)) || !HoldsUnopenableGameFile(game, filesInFolder))
                 {
+                    // A console folder whose game file cannot be opened gets no
+                    // record: the folder would pass for the game, and replacing
+                    // it would remove the file with it.
                     ReconcileFolderRecord(game, existingGameFiles);
                 }
             }
@@ -242,6 +245,13 @@ namespace NzbDrone.Core.MediaFiles
                        .Where(f => GameFileUnit.IsBase(new GameFile { RelativePath = f }) && !ConsolePackages.IsBackport(game, f)));
         }
 
+        private bool HoldsUnopenableGameFile(Game game, IEnumerable<string> files)
+        {
+            return files.Any(f => MediaFileExtensions.IsGameFileExtension(Path.GetExtension(f)) &&
+                                  !DiskScanService.IsExcludedPath(game.Path, f) &&
+                                  _diskProvider.HasUnopenableName(f));
+        }
+
         // Records naming single files of a game tracked as its folder (a single
         // file import, or an earlier per-file scan of a dumped game) become the
         // one folder record, and the game's primary file. The others
@@ -357,12 +367,33 @@ namespace NzbDrone.Core.MediaFiles
             // load-bearing — the folder record is recycled into the
             // first file and GameService assigns Game.GameFileId to the first
             // record added, so the game's primary file ends up being the base.
-            var onDisk = filesOnDisk
-                .Select(path => new
+            var sizedFiles = new List<(string FilePath, long Size)>();
+
+            foreach (var path in filesOnDisk)
+            {
+                if (_diskProvider.TryGetFileSize(path, out var size))
                 {
-                    RelativePath = game.Path.GetRelativePath(path),
-                    Size = _diskProvider.GetFileSize(path),
-                    Extension = Path.GetExtension(path)
+                    sizedFiles.Add((path, size));
+                }
+                else
+                {
+                    _logger.Debug("Skipping a file of {0} that vanished during the scan: {1}", game.Title, path);
+                }
+            }
+
+            // With nothing left to record, the existing records are left for the
+            // next scan to judge.
+            if (sizedFiles.Empty())
+            {
+                return;
+            }
+
+            var onDisk = sizedFiles
+                .Select(f => new
+                {
+                    RelativePath = game.Path.GetRelativePath(f.FilePath),
+                    f.Size,
+                    Extension = Path.GetExtension(f.FilePath)
                 })
                 .OrderByDescending(f => GameFileUnit.IsBase(new GameFile { RelativePath = f.RelativePath }))
                 .ThenByDescending(f => f.Size)

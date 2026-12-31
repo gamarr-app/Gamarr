@@ -1538,5 +1538,114 @@ namespace NzbDrone.Core.Test.MediaFiles.DiskScanServiceTests
             Mocker.GetMock<IEventAggregator>()
                   .Verify(v => v.PublishEvent(It.Is<GameScannedEvent>(c => c.Game == _game && c.PossibleExtraFiles.Count == 0)), Times.Once());
         }
+
+        private string GivenVanishedFile(string name)
+        {
+            var path = Path.Combine(_game.Path, name);
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.GetFileSize(path))
+                  .Throws<FileNotFoundException>();
+
+            return path;
+        }
+
+        private void VerifyNothingDeleted()
+        {
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Delete(It.IsAny<GameFile>(), It.IsAny<DeleteMediaFileReason>()), Times.Never());
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Verify(v => v.DeleteFile(It.IsAny<string>()), Times.Never());
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Verify(v => v.DeleteFolder(It.IsAny<string>(), It.IsAny<bool>()), Times.Never());
+        }
+
+        [Test]
+        public void should_record_the_other_files_when_one_vanishes_during_the_scan()
+        {
+            GivenGameFolder();
+            GivenPlatform(PlatformFamily.NintendoSwitch);
+            GivenFilesWithSizes(("Base.nsp", 100), ("Gone.nsp", 50));
+            GivenVanishedFile("Gone.nsp");
+
+            Subject.Scan(_game);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.Is<GameFile>(gf => gf.RelativePath == "Base.nsp" && gf.Size == 100)), Times.Once());
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.IsAny<GameFile>()), Times.Once());
+
+            VerifyNothingDeleted();
+        }
+
+        [Test]
+        public void should_keep_the_records_when_every_listed_file_vanishes_during_the_scan()
+        {
+            GivenGameFolder();
+            GivenPlatform(PlatformFamily.NintendoSwitch);
+            GivenFilesWithSizes(("Gone.nsp", 50));
+            GivenVanishedFile("Gone.nsp");
+            GivenExistingFiles(new GameFile { Id = 7, GameId = _game.Id, RelativePath = "Game", Size = 50 });
+
+            Subject.Scan(_game);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.IsAny<GameFile>()), Times.Never());
+
+            VerifyNothingDeleted();
+        }
+
+        [Test]
+        public void should_not_swallow_other_errors_reading_a_file_size()
+        {
+            GivenGameFolder();
+            GivenPlatform(PlatformFamily.NintendoSwitch);
+            GivenFilesWithSizes(("Base.nsp", 100));
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.GetFileSize(Path.Combine(_game.Path, "Base.nsp")))
+                  .Throws<IOException>();
+
+            Assert.Throws<IOException>(() => Subject.Scan(_game));
+        }
+
+        [Test]
+        public void should_neither_record_nor_delete_a_console_game_file_that_cannot_be_opened()
+        {
+            GivenGameFolder();
+            GivenPlatform(PlatformFamily.NintendoSwitch);
+            GivenFiles(new[] { Path.Combine(_game.Path, "Pok\uFFFDmon.xci") });
+
+            Mocker.GetMock<IConfigService>()
+                  .Setup(s => s.DeleteEmptyFolders)
+                  .Returns(true);
+
+            Subject.Scan(_game);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.IsAny<GameFile>()), Times.Never());
+
+            VerifyNothingDeleted();
+            ExceptionVerification.ExpectedWarns(1);
+        }
+
+        [Test]
+        public void should_still_record_a_pc_game_folder_holding_a_file_that_cannot_be_opened()
+        {
+            GivenGameFolder();
+            GivenPlatform(PlatformFamily.PC);
+            GivenFiles(new[] { Path.Combine(_game.Path, "Pok\uFFFDmon.pak") });
+
+            Subject.Scan(_game);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.Is<GameFile>(gf => gf.RelativePath == "Game")), Times.Once());
+
+            VerifyNothingDeleted();
+            ExceptionVerification.ExpectedWarns(1);
+        }
     }
 }

@@ -122,6 +122,14 @@ namespace NzbDrone.Core.MediaFiles
                     return false;
                 }
 
+                // The listing below leaves these out, so ask the raw one: a
+                // file that was never looked at must not be deleted.
+                if (files.Any(_diskProvider.HasUnopenableName))
+                {
+                    _logger.Warn("Keeping {0}: it holds a file Gamarr can't open because its name isn't valid UTF-8", directoryInfo.FullName);
+                    return false;
+                }
+
                 var videoFiles = _diskScanService.GetVideoFiles(directoryInfo.FullName);
                 var rarFiles = files.Where(f =>
                     Path.GetExtension(f).Equals(".rar",

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
 using FluentValidation.Results;
@@ -9,6 +10,7 @@ using NzbDrone.Common.Http;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Localization;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.RemotePathMappings;
 using NzbDrone.Core.ThingiProvider;
@@ -124,6 +126,13 @@ namespace NzbDrone.Core.Download
             {
                 if (_diskProvider.FolderExists(item.OutputPath.FullPath))
                 {
+                    // Import never saw a file it couldn't open, so it stays.
+                    if (_diskProvider.GetFiles(item.OutputPath.FullPath, true).Any(_diskProvider.HasUnopenableName))
+                    {
+                        _logger.Warn("[{0}] Keeping folder '{1}': it holds a file Gamarr can't open because its name isn't valid UTF-8", item.Title, item.OutputPath);
+                        return;
+                    }
+
                     _logger.Debug("[{0}] Deleting folder '{1}'.", item.Title, item.OutputPath);
 
                     _diskProvider.DeleteFolder(item.OutputPath.FullPath, true);

@@ -91,8 +91,14 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                 : new List<string>();
             var unmappedFiles = MediaFileService.FilterExistingFiles(mediaFiles, gameFiles, game);
 
-            items.AddRange(unmappedFiles.Select(file =>
-                new ManualImportItem
+            foreach (var file in unmappedFiles)
+            {
+                if (!_diskProvider.TryGetFileSize(file, out var size))
+                {
+                    continue;
+                }
+
+                items.Add(new ManualImportItem
                 {
                     Path = Path.Combine(game.Path, file),
                     FolderName = directoryInfo.Name,
@@ -102,9 +108,10 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                     ReleaseGroup = string.Empty,
                     Quality = new QualityModel(Quality.Unknown),
                     Languages = new List<Language> { Language.Unknown },
-                    Size = _diskProvider.GetFileSize(file),
+                    Size = size,
                     Rejections = Enumerable.Empty<ImportRejection>()
-                }));
+                });
+            }
 
             return items;
         }
@@ -134,7 +141,9 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                 }
 
                 var rootFolder = Path.GetDirectoryName(path);
-                return new List<ManualImportItem> { ProcessFile(rootFolder, rootFolder, path, downloadId) };
+                var item = ProcessFile(rootFolder, rootFolder, path, downloadId);
+
+                return item == null ? new List<ManualImportItem>() : new List<ManualImportItem> { item };
             }
 
             return ProcessFolder(path, path, downloadId, gameId, filterExistingFiles);
@@ -344,13 +353,19 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
                 _logger.Warn(ex, "Failed to process file: {0}", file);
             }
 
+            if (!_diskProvider.TryGetFileSize(file, out var fileSize))
+            {
+                _logger.Debug("Leaving out a file that vanished while being listed: {0}", file);
+                return null;
+            }
+
             return new ManualImportItem
             {
                 DownloadId = downloadId,
                 Path = file,
                 RelativePath = rootFolder.GetRelativePath(file),
                 Name = Path.GetFileNameWithoutExtension(file),
-                Size = _diskProvider.GetFileSize(file),
+                Size = fileSize,
                 Rejections = new List<ImportRejection>()
             };
         }
@@ -361,12 +376,17 @@ namespace NzbDrone.Core.MediaFiles.GameImport.Manual
 
             foreach (var file in videoFiles)
             {
+                if (!_diskProvider.TryGetFileSize(file, out var size))
+                {
+                    continue;
+                }
+
                 var localGame = new LocalGame();
                 localGame.Path = file;
                 localGame.Quality = new QualityModel(Quality.Unknown);
                 localGame.Languages = new List<Language> { Language.Unknown };
                 localGame.ReleaseGroup = ReleaseGroupParser.ParseReleaseGroup(file);
-                localGame.Size = _diskProvider.GetFileSize(file);
+                localGame.Size = size;
 
                 items.Add(MapItem(new ImportDecision(localGame), rootFolder, null, null));
             }

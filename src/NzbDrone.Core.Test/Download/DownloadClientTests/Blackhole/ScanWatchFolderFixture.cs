@@ -112,5 +112,46 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Blackhole
 
             items.Count.Should().Be(0);
         }
+
+        [Test]
+        public void GetItems_should_leave_a_vanished_file_out_of_a_folders_size()
+        {
+            GivenCompletedItem();
+
+            var targetDir = Path.Combine(_completedDownloadFolder, _title);
+            var gone = Path.Combine(targetDir, "gone.mkv");
+
+            Mocker.GetMock<IDiskProvider>()
+                .Setup(c => c.GetFiles(targetDir, true))
+                .Returns(new[] { Path.Combine(targetDir, "somefile.mkv"), gone });
+
+            Mocker.GetMock<IDiskProvider>()
+                .Setup(c => c.GetFileSize(gone))
+                .Throws<FileNotFoundException>();
+
+            var items = Subject.GetItems(_completedDownloadFolder, TimeSpan.FromMilliseconds(50)).ToList();
+
+            items.Should().ContainSingle(i => i.TotalSize == 1000000);
+        }
+
+        [Test]
+        public void GetItems_should_leave_out_a_loose_file_that_vanished()
+        {
+            GivenCompletedItem();
+
+            var gone = Path.Combine(_completedDownloadFolder, "gone.iso");
+
+            Mocker.GetMock<IDiskScanService>()
+                .Setup(c => c.GetVideoFiles(_completedDownloadFolder, false))
+                .Returns(new[] { gone });
+
+            Mocker.GetMock<IDiskProvider>()
+                .Setup(c => c.GetFileSize(gone))
+                .Throws<FileNotFoundException>();
+
+            var items = Subject.GetItems(_completedDownloadFolder, TimeSpan.FromMilliseconds(50)).ToList();
+
+            items.Should().ContainSingle(i => i.Title == _title);
+        }
     }
 }

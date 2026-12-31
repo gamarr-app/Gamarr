@@ -318,6 +318,27 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.Blackhole
         }
 
         [Test]
+        public void RemoveItem_should_keep_a_folder_holding_a_file_that_cannot_be_opened()
+        {
+            GivenCompletedItem();
+
+            Mocker.GetMock<IDiskProvider>()
+                .Setup(c => c.FolderExists(It.IsAny<string>()))
+                .Returns(true);
+
+            Mocker.GetMock<IDiskProvider>()
+                .Setup(c => c.GetFiles(It.IsAny<string>(), true))
+                .Returns(new[] { Path.Combine(_completedDownloadFolder, "Pok\uFFFDmon.xci") });
+
+            Subject.RemoveItem(_downloadClientItem, true);
+
+            Mocker.GetMock<IDiskProvider>()
+                .Verify(c => c.DeleteFolder(It.IsAny<string>(), It.IsAny<bool>()), Times.Never());
+
+            ExceptionVerification.ExpectedWarns(1);
+        }
+
+        [Test]
         public void RemoveItem_should_ignore_if_unknown_item()
         {
             Subject.RemoveItem(_downloadClientItem, true);

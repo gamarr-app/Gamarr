@@ -47,6 +47,9 @@ namespace NzbDrone.Core.MediaFiles
         // records before either had written one would track every file twice.
         private readonly ConcurrentDictionary<int, object> _scanLocks = new ConcurrentDictionary<int, object>();
 
+        // Files already reported as unopenable, so each is warned about once.
+        private readonly ConcurrentDictionary<string, bool> _unopenableFiles = new ConcurrentDictionary<string, bool>();
+
         public DiskScanService(IDiskProvider diskProvider,
                                IConfigService configService,
                                IGameService gameService,
@@ -171,7 +174,7 @@ namespace NzbDrone.Core.MediaFiles
         {
             _logger.Debug("Scanning '{0}' for game files", CleanseLogMessage.SanitizeLogParam(path));
 
-            var filesOnDisk = _diskProvider.GetFilesOrNone(path, allDirectories, _logger);
+            var filesOnDisk = _diskProvider.GetFilesOrNone(path, allDirectories, _logger, _unopenableFiles);
 
             // The later volumes of a multi-volume archive are fragments of the
             // set the first volume stands for, never game files of their own.
@@ -190,7 +193,7 @@ namespace NzbDrone.Core.MediaFiles
         {
             _logger.Debug("Scanning '{0}' for non-game files", CleanseLogMessage.SanitizeLogParam(path));
 
-            var filesOnDisk = _diskProvider.GetFilesOrNone(path, allDirectories, _logger);
+            var filesOnDisk = _diskProvider.GetFilesOrNone(path, allDirectories, _logger, _unopenableFiles);
 
             // Fragments of a multi-volume archive are not extras either.
             var fragments = ArchiveVolumes.GetNonFirstVolumes(filesOnDisk);

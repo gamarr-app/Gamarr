@@ -77,7 +77,9 @@ namespace NzbDrone.Core.Download.Clients.Blackhole
                 {
                     var files = _diskProvider.GetFiles(folder, true);
 
-                    newWatchItem.TotalSize = files.Select(_diskProvider.GetFileSize).Sum();
+                    // A file that is gone, or whose name cannot be opened, counts
+                    // as nothing rather than failing the whole watch folder.
+                    newWatchItem.TotalSize = files.Sum(f => _diskProvider.TryGetFileSize(f, out var size) ? size : 0);
                     newWatchItem.Hash = GetHash(folder, files);
 
                     if (files.Any(_diskProvider.IsFileLocked))
@@ -111,7 +113,12 @@ namespace NzbDrone.Core.Download.Clients.Blackhole
 
                 if (PreCheckWatchItemExpiry(newWatchItem, oldWatchItem))
                 {
-                    newWatchItem.TotalSize = _diskProvider.GetFileSize(videoFile);
+                    if (!_diskProvider.TryGetFileSize(videoFile, out var size))
+                    {
+                        continue;
+                    }
+
+                    newWatchItem.TotalSize = size;
                     newWatchItem.Hash = GetHash(videoFile);
 
                     if (_diskProvider.IsFileLocked(videoFile))

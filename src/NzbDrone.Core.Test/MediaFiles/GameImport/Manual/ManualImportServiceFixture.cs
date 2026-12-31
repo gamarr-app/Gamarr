@@ -558,5 +558,39 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport.Manual
 
             roles.Should().Equal(ImportSetRole.Lead, ImportSetRole.Lead, ImportSetRole.Member);
         }
+
+        [Test]
+        public void should_leave_a_vanished_file_out_of_a_games_file_list()
+        {
+            var game = new Game { Id = 1, Path = @"C:\Games\Game".AsOsAgnostic() };
+            var kept = Path.Combine(game.Path, "Kept.iso");
+            var gone = Path.Combine(game.Path, "Gone.iso");
+
+            Mocker.GetMock<IGameService>()
+                  .Setup(s => s.GetGame(1))
+                  .Returns(game);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Setup(s => s.GetFilesByGame(1))
+                  .Returns(new List<GameFile>());
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.FolderExists(game.Path))
+                  .Returns(true);
+
+            Mocker.GetMock<IDiskScanService>()
+                  .Setup(s => s.GetVideoFiles(game.Path, It.IsAny<bool>()))
+                  .Returns(new[] { kept, gone });
+
+            Mocker.GetMock<IDiskScanService>()
+                  .Setup(s => s.FilterPaths(game.Path, It.IsAny<IEnumerable<string>>(), It.IsAny<bool>()))
+                  .Returns(new List<string> { kept, gone });
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.GetFileSize(gone))
+                  .Throws<FileNotFoundException>();
+
+            Subject.GetMediaFiles(1).Should().ContainSingle(i => i.Path == kept);
+        }
     }
 }

@@ -740,5 +740,23 @@ namespace NzbDrone.Core.Test.MediaFiles.GameImport
             Mocker.GetMock<IParsingService>()
                   .Verify(v => v.GetGame(It.IsAny<string>()), Times.AtLeast(1));
         }
+
+        [Test]
+        public void should_not_delete_a_folder_holding_a_file_that_cannot_be_opened()
+        {
+            GivenGameParsedFromFolder();
+            GivenSuccessfulFolderImport();
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.GetFiles(It.IsAny<string>(), true))
+                  .Returns(new[] { Path.Combine(_folderPath, "Pok\uFFFDmon.xci") });
+
+            Subject.ProcessPath(_folderPath, ImportMode.Move, _game, _downloadClientItem);
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Verify(v => v.DeleteFolder(It.IsAny<string>(), It.IsAny<bool>()), Times.Never());
+
+            ExceptionVerification.ExpectedWarns(1);
+        }
     }
 }

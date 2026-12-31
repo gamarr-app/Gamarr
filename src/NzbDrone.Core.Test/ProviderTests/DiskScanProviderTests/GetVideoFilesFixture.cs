@@ -196,5 +196,46 @@ namespace NzbDrone.Core.Test.ProviderTests.DiskScanProviderTests
             filteredFiles.Should().NotContain(specialFiles);
             filteredFiles.Count.Should().BeGreaterThan(0);
         }
+
+        [Test]
+        public void should_skip_a_file_whose_name_cannot_be_opened_and_warn_about_it_once()
+        {
+            var path = @"C:\Test\".AsOsAgnostic();
+
+            GivenFiles(new[] { path + "Pok\uFFFDmon.xci", path + "Pok\uFFFDmon.nfo", path + "Game.xci", path + "Game.nfo" });
+
+            Subject.GetVideoFiles(path).Select(Path.GetFileName).Should().BeEquivalentTo("Game.xci");
+            Subject.GetNonVideoFiles(path).Select(Path.GetFileName).Should().BeEquivalentTo("Game.nfo");
+            Subject.GetVideoFiles(path).Should().HaveCount(1);
+
+            ExceptionVerification.ExpectedWarns(2);
+        }
+
+        [Test]
+        public void should_keep_a_file_that_really_has_a_replacement_character_in_its_name()
+        {
+            var path = @"C:\Test\".AsOsAgnostic();
+            var file = path + "Pok\uFFFDmon.xci";
+
+            GivenFiles(new[] { file });
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.FileExists(file))
+                  .Returns(true);
+
+            Subject.GetVideoFiles(path).Should().Equal(file);
+        }
+
+        [Test]
+        public void should_not_look_up_ordinary_file_names()
+        {
+            var path = @"C:\Test\".AsOsAgnostic();
+
+            GivenFiles(GetFiles(path));
+
+            Subject.GetVideoFiles(path).Should().NotBeEmpty();
+
+            Mocker.GetMock<IDiskProvider>().Verify(s => s.FileExists(It.IsAny<string>()), Times.Never());
+        }
     }
 }
