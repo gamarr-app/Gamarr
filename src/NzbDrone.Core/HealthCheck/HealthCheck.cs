@@ -112,6 +112,7 @@ namespace NzbDrone.Core.HealthCheck
         RootFolderMissing,
         RootFolderMultipleMissing,
         ServerNotification,
+        SharedFrameworkRemoved,
         SlackUrl,
         SqliteVersion,
         SystemTime,

@@ -1852,6 +1852,7 @@
   "SetVersion": "Set Version",
   "SetVersionModalTitle": "{modalTitle} - Set Version",
   "Settings": "Settings",
+  "SharedFrameworkRemovedHealthCheckMessage": ".NET was updated while {appName} was running. Restart {appName}, or some features will keep failing.",
   "ShortDateFormat": "Short Date Format",
   "ShowAdvanced": "Show Advanced",
   "ShowCertification": "Show Certification",

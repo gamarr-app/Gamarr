@@ -116,6 +116,8 @@ namespace NzbDrone.Common.Instrumentation.Sentry
         private static readonly Regex Http5xxFailure =
             new (@"HTTP request failed:\s*\[5\d\d:", RegexOptions.Compiled);
 
+        private static readonly ISharedFramework RunningFramework = new SharedFramework();
+
         private static readonly string[] ExternalMetadataLoggers =
         {
             "RawgProxy",
@@ -287,6 +289,11 @@ namespace NzbDrone.Common.Instrumentation.Sentry
                     return true;
                 }
 
+                if (IsFromRemovedFramework(inner, RunningFramework))
+                {
+                    return true;
+                }
+
                 if (messages.Concat(FilteredExceptionMessages).Any(x => inner.Message.Contains(x)))
                 {
                     return true;
@@ -336,6 +343,19 @@ namespace NzbDrone.Common.Instrumentation.Sentry
             return ex is MissingPlatformAssemblyException &&
                    branch != null &&
                    branch.EndsWith("-dev", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // .NET was upgraded under the running process, so assemblies it hadn't
+        // loaded yet are gone until a restart; SharedFrameworkRemovedCheck tells
+        // the user. With the folders still there, a missing assembly is our
+        // packaging bug and still reports. A failed load names the assembly in
+        // full, unlike a missing data file.
+        public static bool IsFromRemovedFramework(Exception ex, ISharedFramework sharedFramework)
+        {
+            return ex is FileNotFoundException fileEx &&
+                   fileEx.FileName != null &&
+                   fileEx.FileName.Contains(", PublicKeyToken=", StringComparison.Ordinal) &&
+                   sharedFramework.IsRemoved();
         }
     }
 }

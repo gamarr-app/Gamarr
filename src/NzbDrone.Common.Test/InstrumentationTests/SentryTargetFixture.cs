@@ -28,6 +28,8 @@ namespace NzbDrone.Common.Test.InstrumentationTests
     [TestFixture]
     public class SentryTargetFixture : TestBase
     {
+        private const string HttpUtilityAssemblyName = "System.Web.HttpUtility, Version=6.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51";
+
         private static readonly string[] SelfCapturingIntegrations =
         {
             "AppDomainUnhandledExceptionIntegration",
@@ -520,6 +522,33 @@ namespace NzbDrone.Common.Test.InstrumentationTests
             var ex = new FileNotFoundException("Required assembly 'Gamarr.Windows.dll' is missing");
 
             SentryExceptionFilter.IsSelfBuiltMissingAssembly(ex, "Release-dev").Should().BeFalse();
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void should_drop_failed_assembly_load_only_when_the_framework_was_removed(bool removed)
+        {
+            var ex = new FileNotFoundException("Could not load file or assembly", HttpUtilityAssemblyName);
+            Mocker.GetMock<ISharedFramework>().Setup(s => s.IsRemoved()).Returns(removed);
+
+            SentryExceptionFilter.IsFromRemovedFramework(ex, Mocker.GetMock<ISharedFramework>().Object).Should().Be(removed);
+        }
+
+        [Test]
+        public void should_not_drop_missing_data_file_when_the_framework_was_removed()
+        {
+            var ex = new FileNotFoundException("Could not find file", "/config/config.xml");
+            Mocker.GetMock<ISharedFramework>().Setup(s => s.IsRemoved()).Returns(true);
+
+            SentryExceptionFilter.IsFromRemovedFramework(ex, Mocker.GetMock<ISharedFramework>().Object).Should().BeFalse();
+        }
+
+        [Test]
+        public void should_report_failed_assembly_load_while_the_framework_is_there()
+        {
+            var ex = new FileNotFoundException("Could not load file or assembly", HttpUtilityAssemblyName);
+
+            _subject.IsSentryMessage(GivenLogEvent(LogLevel.Error, ex, "test")).Should().BeTrue();
         }
 
         [Test]
