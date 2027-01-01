@@ -1,3 +1,4 @@
+using System;
 using System.Text.RegularExpressions;
 using NLog;
 using NzbDrone.Common.Extensions;
@@ -356,7 +357,7 @@ namespace NzbDrone.Core.Parser
         {
             var match = LanguagePackRegex.Match(normalizedName);
 
-            return match.Success && !ListedLanguagePackRegex.IsMatch(normalizedName.Substring(0, match.Index));
+            return match.Success && !ListedLanguagePackRegex.IsMatch(normalizedName.AsSpan(0, match.Index));
         }
 
         /// <summary>
@@ -379,7 +380,7 @@ namespace NzbDrone.Core.Parser
 
             if (inclusion.Success && ParseContentType(masked.Substring(0, inclusion.Index)).IncludesBaseGame())
             {
-                masked = masked.Substring(0, inclusion.Index) + IncludedUpdateRegex.Replace(masked.Substring(inclusion.Index), " ");
+                masked = string.Concat(masked.AsSpan(0, inclusion.Index), IncludedUpdateRegex.Replace(masked.Substring(inclusion.Index), " "));
             }
 
             var plusIndex = masked.IndexOf('+');
