@@ -27,6 +27,8 @@ namespace NzbDrone.Core.Parser
 
         private static readonly Regex TitleWordRegex = new Regex(@"[\p{L}\p{N}]+", RegexOptions.Compiled);
 
+        private static readonly Regex ReleaseYearRegex = new Regex(@"\b(?:19|20)\d{2}\b", RegexOptions.Compiled);
+
         // The dot separators of such a name, so the whole name can be respaced:
         // a run of two or more dots keeps one (it is the abbreviation's), a single
         // dot is only a separator and becomes a space. Restricted to dots between
@@ -194,6 +196,48 @@ namespace NzbDrone.Core.Parser
             }
 
             return abbreviationResult;
+        }
+
+        // A name nothing else reads because of the list of what it comes with
+        // ("Game incl DLC + Language Pack PS5 pkg"): read the name in front of
+        // the list. The last attempt, so it cannot change a name that parses.
+        // A year said after the list still says which game it is, so it goes
+        // with the name.
+        internal static ParsedGameInfo ParseWithoutContentList(string originalTitle, Func<string, ParsedGameInfo> parse)
+        {
+            var name = ReleaseContentTags.Cut(originalTitle);
+
+            if (name == originalTitle)
+            {
+                return null;
+            }
+
+            var year = ReleaseYearRegex.Match(originalTitle, name.Length);
+
+            if (year.Success)
+            {
+                name = $"{name} ({year.Value})";
+            }
+
+            Logger.Debug("Retrying without the list of included content: '{0}'", name);
+
+            var result = parse(name);
+
+            if (result == null)
+            {
+                return null;
+            }
+
+            RestoreFullReleaseName(result, originalTitle);
+
+            if (result.ReleaseGroup.IsNullOrWhiteSpace())
+            {
+                result.ReleaseGroup = ReleaseGroupParser.ParseReleaseGroup(originalTitle);
+            }
+
+            result.Languages = ParseReleaseLanguages(result.SimpleReleaseTitle, FileExtensions.RemoveFileExtension(originalTitle), result.ReleaseGroup);
+
+            return result;
         }
 
         // The languages a release name states. Every way of reading a name ends here, so

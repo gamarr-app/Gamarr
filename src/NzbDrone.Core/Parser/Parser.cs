@@ -175,7 +175,8 @@ namespace NzbDrone.Core.Parser
 
         public static ParsedGameInfo ParseGameTitle(string title, bool isDir = false)
         {
-            var result = ParseGameTitle(title, isDir, true, true, false, true);
+            var result = ParseGameTitle(title, isDir, true, true, false, true) ??
+                         ReleaseNameRetries.ParseWithoutContentList(title, name => ParseGameTitle(name, isDir, true, true));
 
             TrackerDecoration.FillPlatform(result, title);
 
@@ -334,7 +335,7 @@ namespace NzbDrone.Core.Parser
                             {
                                 var simpleReleaseTitle = SimpleReleaseTitleRegex.Replace(releaseTitle, string.Empty);
 
-                                var simpleTitleReplaceString = match[0].Groups["title"].Success ? match[0].Groups["title"].Value : result.PrimaryGameTitle;
+                                var simpleTitleReplaceString = match[0].Groups["title"].Success ? ReleaseContentTags.Cut(match[0].Groups["title"].Value) : result.PrimaryGameTitle;
 
                                 if (simpleTitleReplaceString.IsNotNullOrWhiteSpace())
                                 {
@@ -345,10 +346,10 @@ namespace NzbDrone.Core.Parser
                                     // its offsets only apply here when the text lines up.
                                     // Otherwise fall back to a plain replace.
                                     if (titleGroup.Success &&
-                                        titleGroup.Index + titleGroup.Length <= simpleReleaseTitle.Length &&
-                                        string.CompareOrdinal(simpleReleaseTitle, titleGroup.Index, titleGroup.Value, 0, titleGroup.Length) == 0)
+                                        titleGroup.Index + simpleTitleReplaceString.Length <= simpleReleaseTitle.Length &&
+                                        string.CompareOrdinal(simpleReleaseTitle, titleGroup.Index, simpleTitleReplaceString, 0, simpleTitleReplaceString.Length) == 0)
                                     {
-                                        simpleReleaseTitle = simpleReleaseTitle.Remove(titleGroup.Index, titleGroup.Length)
+                                        simpleReleaseTitle = simpleReleaseTitle.Remove(titleGroup.Index, simpleTitleReplaceString.Length)
                                                                                .Insert(titleGroup.Index, simpleTitleReplaceString.Contains('.') ? "A.Game" : "A Game");
                                     }
                                     else
@@ -572,7 +573,7 @@ namespace NzbDrone.Core.Parser
                 return null;
             }
 
-            var gameName = matchCollection[0].Groups["title"].Value.Replace('_', ' ');
+            var gameName = ReleaseContentTags.Cut(matchCollection[0].Groups["title"].Value).Replace('_', ' ');
             gameName = NormalizeAlternativeTitleRegex.Replace(gameName, " AKA ");
             gameName = RequestInfoRegex.Replace(gameName, "").Trim(' ');
 

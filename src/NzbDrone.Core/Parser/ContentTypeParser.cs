@@ -47,7 +47,24 @@ namespace NzbDrone.Core.Parser
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // Complete/GOTY editions (base game + all DLC)
-        private static readonly Regex CompleteEditionRegex = new (@"\b(?<complete>COMPLETE[\s._-]?(?:EDITION|PACK)|DEFINITIVE[\s._-]?EDITION|ULTIMATE[\s._-]?EDITION|GOTY|GAME[\s._-]?OF[\s._-]?THE[\s._-]?YEAR|GOLD[\s._-]?EDITION|LEGENDARY[\s._-]?EDITION|PREMIUM[\s._-]?EDITION|(?:INCL(?:UDES?)?|WITH)[\s._-]?(?:ALL[\s._-]?)?DLC[sS]?|ALL[\s._-]?DLC[sS]?\b(?![\s._-]?(?:BUNDLE|ONLY)))\b",
+        private static readonly Regex CompleteEditionRegex = new (@"\b(?<complete>COMPLETE[\s._-]?(?:EDITION|PACK)|DEFINITIVE[\s._-]?EDITION|ULTIMATE[\s._-]?EDITION|GOTY|GAME[\s._-]?OF[\s._-]?THE[\s._-]?YEAR|GOLD[\s._-]?EDITION|LEGENDARY[\s._-]?EDITION|PREMIUM[\s._-]?EDITION|(?:" + ReleaseContentTags.Inclusion + @"|WITH)[\s._-]*" + ReleaseContentTags.Qualifiers + @"(?:ALL)?DLC[sS]?|ALL[\s._-]?DLC[sS]?\b(?![\s._-]?(?:BUNDLE|ONLY)))\b",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // A language pack on its own is an add-on. One the name says comes with
+        // something ("incl DLC + Language Pack", "Language Pack Included") is not.
+        private static readonly Regex LanguagePackRegex = new (@"\bLANGUAGE[\s-]?PACKS?\b(?![\s\])}-]*INCL)",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // What stands in front of a language pack that is only listed. Anywhere
+        // after "incl" the name is a list; the other words are ordinary title
+        // words, so they count only right in front of it.
+        private static readonly Regex ListedLanguagePackRegex = new (@"(?:\b" + ReleaseContentTags.Inclusion + @"\b.*|(?:[+&,]|\b(?:WITH|AND|PLUS))\s*(?:(?:ALL|MULTI\d*|\d+)[\s-]*)?)$",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        private static readonly Regex InclusionRegex = new (@"\b" + ReleaseContentTags.Inclusion + @"\b",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        private static readonly Regex IncludedUpdateRegex = new (@"\b(?:UPDAT\w*|PATCH(?:ES)?|HOTFIX)\b(?![\s._-]*ONLY)(?:\s*v?\d+(?:[\s._]\d+)*)?(?:\s*(?:&|\+|,|AND\b))?",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // Kiosk / store-demo builds (#207). A demo is not the base game, so it
@@ -231,6 +248,13 @@ namespace NzbDrone.Core.Parser
                 return ReleaseContentType.UpdateOnly;
             }
 
+            // Before the editions: "<Game> GOTY Language Pack" is the pack.
+            if (IsStandaloneLanguagePack(normalizedName))
+            {
+                Logger.Trace("Detected standalone language pack: {0}", CleanseLogMessage.SanitizeLogParam(name));
+                return ReleaseContentType.DlcOnly;
+            }
+
             // Check for complete/GOTY editions (base game + all DLC) - before DLC-only
             if (CompleteEditionRegex.IsMatch(normalizedName))
             {
@@ -328,23 +352,39 @@ namespace NzbDrone.Core.Parser
                     !FullRepackerRegex.IsMatch(normalizedName));
         }
 
+        private static bool IsStandaloneLanguagePack(string normalizedName)
+        {
+            var match = LanguagePackRegex.Match(normalizedName);
+
+            return match.Success && !ListedLanguagePackRegex.IsMatch(normalizedName.Substring(0, match.Index));
+        }
+
         /// <summary>
         /// Blank out the parts of a name that list what a release contains rather
         /// than what it is (see <see cref="ContainerListGroupRegex"/>).
         /// </summary>
         /// <remarks>
-        /// A "+" list bundles its add-ons WITH a game only when what stands before
-        /// the first "+" is itself the game: "Fate/Samurai Remnant - DLC+Update" is
-        /// an add-on pair, so its markers are left alone.
+        /// A "+" or "incl" list bundles its add-ons WITH a game only when what
+        /// stands before it is itself the game: "Fate/Samurai Remnant - DLC+Update"
+        /// is an add-on pair, so its markers are left alone, and so is the update
+        /// in "Game Update v2.5 incl DLC". After "incl" only the updates are
+        /// blanked: the DLC there is what marks the game as complete.
         /// </remarks>
         private static string MaskBundledContent(string normalizedName)
         {
             // A port note says where the game came from ("(homebrew port + DLC)"),
             // not what this release adds to it.
             var masked = ContainerListGroupRegex.Replace(ConsoleTitleParser.RemovePortNote(normalizedName), " ");
+            var inclusion = InclusionRegex.Match(masked);
+
+            if (inclusion.Success && ParseContentType(masked.Substring(0, inclusion.Index)).IncludesBaseGame())
+            {
+                masked = masked.Substring(0, inclusion.Index) + IncludedUpdateRegex.Replace(masked.Substring(inclusion.Index), " ");
+            }
+
             var plusIndex = masked.IndexOf('+');
 
-            if (plusIndex < 0 || ParseContentType(masked.Substring(0, plusIndex)) != ReleaseContentType.Unknown)
+            if (plusIndex < 0 || !ParseContentType(masked.Substring(0, plusIndex)).IncludesBaseGame())
             {
                 return masked;
             }
